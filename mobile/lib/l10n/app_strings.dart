@@ -1,5 +1,5 @@
 abstract final class AppStrings {
-  static const String appName = 'Tel-Iseng';
+  static const String appName = 'SIAGA';
 
   static const String navHome = 'Beranda';
   static const String navEvacuation = 'Evakuasi';
