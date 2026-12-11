@@ -3,6 +3,7 @@ package region
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -42,7 +43,7 @@ func copySeed(t *testing.T) string {
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range packFiles {
+	for _, name := range append(slices.Clone(packFiles), hazardFile) {
 		b, err := os.ReadFile(filepath.Join(src, name))
 		if err != nil {
 			t.Fatal(err)
@@ -115,6 +116,8 @@ func TestValidationRejectsBadData(t *testing.T) {
 		"route to missing":     {"routes.geojson", `"to_shelter": "shl-barak-1"`, `"to_shelter": "nope"`},
 		"bad hazard":           {"routes.geojson", `"hazard_types": ["volcano"]`, `"hazard_types": ["fire"]`},
 		"slug mismatch":        {"region.json", `"slug": "magelang-sleman"`, `"slug": "other"`},
+		"bad zone kind":        {hazardFile, `"kind": "krb3"`, `"kind": "fire"`},
+		"zone outside bbox":    {hazardFile, `[110.4800, -7.5100]`, `[111.4800, -7.5100]`},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -143,5 +146,42 @@ func TestUnpublishedHidden(t *testing.T) {
 	}
 	if s.Get("magelang-sleman") != nil || len(s.Regions()) != 0 {
 		t.Fatal("unpublished region must be hidden")
+	}
+}
+
+func TestHazardZonesOptional(t *testing.T) {
+	dir := copySeed(t)
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	with := s.Get("magelang-sleman")
+	if len(with.HazardZones) != 1 || with.HazardZones[0].Kind != "krb3" || len(with.HazardZones[0].Geometry) == 0 {
+		t.Fatalf("seed hazard zones = %+v", with.HazardZones)
+	}
+
+	os.Remove(filepath.Join(dir, "regions", "magelang-sleman", hazardFile))
+	s, err = Load(dir)
+	if err != nil {
+		t.Fatalf("region without hazard zones must load: %v", err)
+	}
+	without := s.Get("magelang-sleman")
+	if without.HazardZones != nil || without.DataVersion == with.DataVersion {
+		t.Fatalf("removing hazard zones must drop them and change the version: %+v", without.HazardZones)
+	}
+}
+
+func TestHazardZoneRingMustClose(t *testing.T) {
+	reg := &Region{BBox: [4]float64{110, -8, 111, -7}}
+	zone := func(ring string) []byte {
+		return []byte(`{"type":"FeatureCollection","features":[{"type":"Feature",
+			"properties":{"id":"z","name":"Z","kind":"krb3","hazard_type":"volcano"},
+			"geometry":{"type":"Polygon","coordinates":[` + ring + `]}}]}`)
+	}
+	if _, err := parseHazardZones(zone(`[[110.1,-7.1],[110.2,-7.1],[110.2,-7.2],[110.1,-7.1]]`), reg); err != nil {
+		t.Fatalf("closed ring rejected: %v", err)
+	}
+	if _, err := parseHazardZones(zone(`[[110.1,-7.1],[110.2,-7.1],[110.2,-7.2],[110.15,-7.1]]`), reg); err == nil {
+		t.Fatal("open ring must be rejected")
 	}
 }

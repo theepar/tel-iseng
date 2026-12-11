@@ -143,13 +143,14 @@
       "get": {
         "tags": ["Wilayah"],
         "summary": "Cek dan ambil semua perubahan dalam satu permintaan",
-        "description": "Klien mengirim versi yang sudah tersimpan. Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server membalas 204 tanpa body. Paket dan tile bersifat publik. Status MAGMA dan peringatan hanya ditambahkan untuk permintaan bertanda tangan dari perangkat yang disetujui. Tanda tangan yang gagal tidak menghalangi bagian publik; alasannya ada di field auth. Tanda tangan dibuat ulang setiap kali mencoba lagi, karena tanda tangan yang sama ditolak sebagai replay.",
+        "description": "Klien mengirim versi yang sudah tersimpan. Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server membalas 204 tanpa body. Paket, tile, dan penutupan jalan bersifat publik. Status MAGMA dan peringatan hanya ditambahkan untuk permintaan bertanda tangan dari perangkat yang disetujui. Tanda tangan yang gagal tidak menghalangi bagian publik; alasannya ada di field auth. Tanda tangan dibuat ulang setiap kali mencoba lagi, karena tanda tangan yang sama ditolak sebagai replay.",
         "parameters": [
           {"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}},
           {"name": "pack", "in": "query", "required": false, "schema": {"type": "string"}, "description": "data_version paket yang tersimpan."},
           {"name": "tiles", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Versi tile yang tersimpan (tiles.version dari sync sebelumnya)."},
           {"name": "magma", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Versi status MAGMA yang tersimpan."},
           {"name": "alerts", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64", "minimum": 0}, "description": "Cursor peringatan terakhir. Kosong berarti 0."},
+          {"name": "closures", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64", "minimum": 0}, "description": "Cursor penutupan jalan terakhir. Kosong berarti 0."},
           {"name": "X-Device-Id", "in": "header", "required": false, "schema": {"type": "string"}},
           {"name": "X-Timestamp", "in": "header", "required": false, "schema": {"type": "string"}},
           {"name": "X-Signature", "in": "header", "required": false, "schema": {"type": "string"}}
@@ -174,6 +175,7 @@
                       "type": "object",
                       "properties": {"version": {"type": "string"}, "status": {"$ref": "#/components/schemas/HazardStatus"}}
                     },
+                    "closures": {"$ref": "#/components/schemas/ClosureDelta"},
                     "pack": {"$ref": "#/components/schemas/RegionPack"},
                     "tiles": {
                       "type": "object",
@@ -187,7 +189,7 @@
           },
           "204": {"description": "Tidak ada yang berubah."},
           "400": {
-            "description": "Cursor peringatan tidak valid Kode error: bad_cursor.",
+            "description": "Cursor tidak valid Kode error: bad_cursor.",
             "content": {
               "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_cursor"}}
             }
@@ -209,6 +211,416 @@
             "description": "Server gagal memproses permintaan Kode error: internal.",
             "content": {
               "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/regions/{slug}/closures": {
+      "get": {
+        "tags": [
+          "Wilayah"
+        ],
+        "summary": "Perubahan penutupan jalan sejak cursor",
+        "description": "Sama dengan bagian closures di sync. Tanpa cursor atau cursor yang terlalu lama, server mengirim daftar lengkap dengan reset=true.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Cursor terakhir dari respons sebelumnya."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perubahan setelah cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureDelta"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Tidak ada perubahan."
+          },
+          "400": {
+            "description": "Cursor tidak valid Kode error: bad_cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "bad_cursor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Wilayah tidak ditemukan Kode error: closure_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "closure_not_found"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Wilayah"
+        ],
+        "summary": "Laporkan jalan tertutup",
+        "description": "Laporan dalam radius 50 m dari laporan aktif dengan jenis sama dihitung sebagai konfirmasi. Penutupan baru tampil setelah 2 perangkat berbeda mengonfirmasi. Batas 20 laporan per jam per perangkat dan 60 per jam per IP.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "DeviceID": [],
+            "Timestamp": [],
+            "Signature": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "blocked",
+                      "flood",
+                      "landslide",
+                      "lahar",
+                      "debris"
+                    ]
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lng",
+                  "kind"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Penutupan setelah laporan dicatat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadClosure"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Jenis tidak dikenal, lokasi di luar wilayah, atau body tidak terbaca Kode error: bad_closure, bad_body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "bad_closure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "unsigned"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Wilayah tidak ditemukan Kode error: closure_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "closure_not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tanda tangan terulang Kode error: replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "replayed"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/regions/{slug}/closures/{closure}/votes": {
+      "post": {
+        "tags": [
+          "Wilayah"
+        ],
+        "summary": "Konfirmasi jalan masih tertutup atau sudah dibuka",
+        "description": "blocked=true memperpanjang penutupan 12 jam. Penutupan dihapus saat 2 perangkat berbeda mengirim blocked=false dan jumlahnya tidak kalah dari konfirmasi tertutup.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "closure",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "DeviceID": [],
+            "Timestamp": [],
+            "Signature": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "blocked": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "blocked"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Penutupan setelah suara dicatat. state=open berarti sudah dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadClosure"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Field blocked wajib diisi Kode error: bad_body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "bad_body"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "unsigned"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Penutupan tidak ditemukan atau sudah tidak aktif Kode error: closure_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "closure_not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tanda tangan terulang Kode error: replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "replayed"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
             }
           }
         }
@@ -1714,6 +2126,112 @@
           "tiles_size_bytes"
         ]
       },
+      "RoadClosure": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "open"
+            ]
+          },
+          "confirmations": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expires_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ClosureDelta": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "true: ganti seluruh daftar lokal dengan items."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoadClosure"
+            },
+            "description": "Penutupan aktif yang baru atau berubah."
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ID penutupan yang dihapus atau kedaluwarsa."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "true bila masih ada halaman berikutnya."
+          }
+        }
+      },
+      "HazardZone": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "krb3",
+              "krb2",
+              "krb1",
+              "lahar",
+              "landslide",
+              "tsunami",
+              "other"
+            ]
+          },
+          "hazard_type": {
+            "type": "string",
+            "enum": [
+              "volcano",
+              "earthquake",
+              "tsunami",
+              "ground_movement"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "geometry": {
+            "type": "object",
+            "description": "GeoJSON Polygon."
+          }
+        }
+      },
       "RegionPack": {
         "type": "object",
         "properties": {
@@ -1722,7 +2240,8 @@
           "region": {"$ref": "#/components/schemas/Region"},
           "shelters": {"type": "array", "items": {"$ref": "#/components/schemas/PackShelter"}},
           "routes": {"type": "array", "items": {"$ref": "#/components/schemas/EvacuationRoute"}},
-          "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/EmergencyContact"}}
+          "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/EmergencyContact"}},
+          "hazard_zones": {"type": "array", "items": {"$ref": "#/components/schemas/HazardZone"}, "description": "Zona bahaya tetap. Rute harus menghindarinya."}
         },
         "required": ["changed", "data_version"]
       },

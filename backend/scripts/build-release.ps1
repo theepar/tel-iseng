@@ -33,6 +33,10 @@ try {
         foreach ($file in $packFiles) {
             Copy-Item -LiteralPath (Join-Path $region.FullName $file) -Destination $target
         }
+        $hazardZones = Join-Path $region.FullName 'hazard_zones.geojson'
+        if (Test-Path -LiteralPath $hazardZones) {
+            Copy-Item -LiteralPath $hazardZones -Destination $target
+        }
     }
 
     $stagedArchive = Join-Path $stage $archiveName

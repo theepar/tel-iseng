@@ -32,7 +32,7 @@ func TestSwaggerDocumentsHTTPResponses(t *testing.T) {
 	params := strings.NewReplacer(
 		"{slug}", "magelang-sleman", "{code}", "MER", "{file}", "magelang-sleman.mbtiles",
 		"{id}", "sample-group", "{device}", "sample-device", "{site}", "sample-site",
-		"{sos}", "9f92c86a-be1b-47a0-ba82-2710ffd942bd",
+		"{sos}", "9f92c86a-be1b-47a0-ba82-2710ffd942bd", "{closure}", "sample-closure",
 	)
 	count := 0
 	for path, methods := range spec.Paths {
@@ -45,7 +45,7 @@ func TestSwaggerDocumentsHTTPResponses(t *testing.T) {
 			}
 		}
 	}
-	if count != 31 {
-		t.Fatalf("documented %d API operations, expected 31", count)
+	if count != 34 {
+		t.Fatalf("documented %d API operations, expected 34", count)
 	}
 }

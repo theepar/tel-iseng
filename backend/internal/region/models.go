@@ -57,10 +57,22 @@ type Contact struct {
 }
 
 type Pack struct {
-	Changed     bool      `json:"changed"`
-	DataVersion string    `json:"data_version"`
-	Region      *Region   `json:"region,omitempty"`
-	Shelters    []Shelter `json:"shelters,omitempty"`
-	Routes      []Route   `json:"routes,omitempty"`
-	Contacts    []Contact `json:"contacts,omitempty"`
+	Changed     bool         `json:"changed"`
+	DataVersion string       `json:"data_version"`
+	Region      *Region      `json:"region,omitempty"`
+	Shelters    []Shelter    `json:"shelters,omitempty"`
+	Routes      []Route      `json:"routes,omitempty"`
+	Contacts    []Contact    `json:"contacts,omitempty"`
+	HazardZones []HazardZone `json:"hazard_zones,omitempty"`
+}
+
+// HazardZone is a fixed danger area (for example a volcano hazard map zone).
+// Routing must avoid it. Live danger radii come from MAGMA status instead.
+type HazardZone struct {
+	ID         string          `json:"id"`
+	Name       string          `json:"name"`
+	Kind       string          `json:"kind"`
+	HazardType string          `json:"hazard_type"`
+	Notes      string          `json:"notes,omitempty"`
+	Geometry   json.RawMessage `json:"geometry"`
 }

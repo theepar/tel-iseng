@@ -23,6 +23,7 @@ var (
 	shelterTypes = []string{"assembly_point", "shelter", "posko", "health"}
 	facilities   = []string{"water", "toilet", "medical", "power", "kitchen", "accessible"}
 	hazardTypes  = []string{"volcano", "earthquake", "tsunami", "ground_movement"}
+	zoneKinds    = []string{"krb3", "krb2", "krb1", "lahar", "landslide", "tsunami", "other"}
 	contactTypes = []string{"bpbd", "sar", "police", "health", "posko"}
 )
 
@@ -112,6 +113,10 @@ func (s *Store) VolcanoCodes() []string {
 
 var packFiles = []string{"region.json", "shelters.json", "routes.geojson", "contacts.json"}
 
+// hazardFile is optional. It joins data_version only when present, so regions
+// without it keep their version.
+const hazardFile = "hazard_zones.geojson"
+
 func loadRegion(dir string) (*Pack, error) {
 	raw := map[string][]byte{}
 	h := sha256.New()
@@ -123,6 +128,13 @@ func loadRegion(dir string) (*Pack, error) {
 		raw[name] = b
 		fmt.Fprintf(h, "%s\x00%d\x00", name, len(b))
 		h.Write(b)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, hazardFile)); err == nil {
+		raw[hazardFile] = b
+		fmt.Fprintf(h, "%s\x00%d\x00", hazardFile, len(b))
+		h.Write(b)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
 	}
 
 	var reg Region
@@ -162,6 +174,13 @@ func loadRegion(dir string) (*Pack, error) {
 		}
 	}
 
+	var zones []HazardZone
+	if b, ok := raw[hazardFile]; ok {
+		if zones, err = parseHazardZones(b, &reg); err != nil {
+			return nil, fmt.Errorf("%s: %w", hazardFile, err)
+		}
+	}
+
 	return &Pack{
 		Changed:     true,
 		DataVersion: reg.DataVersion,
@@ -169,6 +188,7 @@ func loadRegion(dir string) (*Pack, error) {
 		Shelters:    shelters,
 		Routes:      routes,
 		Contacts:    contacts,
+		HazardZones: zones,
 	}, nil
 }
 
@@ -305,6 +325,84 @@ func parseRoutes(b []byte, r *Region, shelterIDs map[string]bool) ([]Route, erro
 		})
 	}
 	return routes, nil
+}
+
+type polygonCollection struct {
+	Type     string `json:"type"`
+	Features []struct {
+		Type       string          `json:"type"`
+		Properties json.RawMessage `json:"properties"`
+		Geometry   struct {
+			Type        string         `json:"type"`
+			Coordinates [][][2]float64 `json:"coordinates"`
+		} `json:"geometry"`
+	} `json:"features"`
+}
+
+type zoneProps struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`
+	HazardType string `json:"hazard_type"`
+	Notes      string `json:"notes"`
+}
+
+// maxZonePoints keeps the pack small for weak signal. Simplify bigger shapes
+// (for example with mapshaper -simplify) before adding them.
+const maxZonePoints = 2000
+
+func parseHazardZones(b []byte, r *Region) ([]HazardZone, error) {
+	var fc polygonCollection
+	if err := json.Unmarshal(b, &fc); err != nil {
+		return nil, err
+	}
+	if fc.Type != "FeatureCollection" {
+		return nil, errors.New("must be a FeatureCollection")
+	}
+
+	ids := map[string]bool{}
+	points := 0
+	zones := make([]HazardZone, 0, len(fc.Features))
+	for i, f := range fc.Features {
+		var p zoneProps
+		if err := decodeStrict(f.Properties, &p); err != nil {
+			return nil, fmt.Errorf("feature %d properties: %w", i, err)
+		}
+		g := f.Geometry
+		switch {
+		case p.ID == "" || ids[p.ID]:
+			return nil, fmt.Errorf("feature %d: missing or duplicate id %q", i, p.ID)
+		case strings.TrimSpace(p.Name) == "":
+			return nil, fmt.Errorf("feature %d: name is required", i)
+		case !slices.Contains(zoneKinds, p.Kind):
+			return nil, fmt.Errorf("feature %d: bad kind %q", i, p.Kind)
+		case !slices.Contains(hazardTypes, p.HazardType):
+			return nil, fmt.Errorf("feature %d: bad hazard_type %q", i, p.HazardType)
+		case g.Type != "Polygon" || len(g.Coordinates) == 0:
+			return nil, fmt.Errorf("feature %d: geometry must be a Polygon", i)
+		}
+		for _, ring := range g.Coordinates {
+			if len(ring) < 4 || ring[0] != ring[len(ring)-1] {
+				return nil, fmt.Errorf("feature %d: each ring needs 4+ points and must be closed", i)
+			}
+			for _, c := range ring {
+				if !geo.InBBox(r.BBox, c[1], c[0]) {
+					return nil, fmt.Errorf("feature %d: point outside region bbox", i)
+				}
+			}
+			points += len(ring)
+		}
+		if points > maxZonePoints {
+			return nil, fmt.Errorf("more than %d points in total; simplify the shapes", maxZonePoints)
+		}
+		ids[p.ID] = true
+
+		geom, _ := json.Marshal(g)
+		zones = append(zones, HazardZone{
+			ID: p.ID, Name: p.Name, Kind: p.Kind, HazardType: p.HazardType, Notes: p.Notes, Geometry: geom,
+		})
+	}
+	return zones, nil
 }
 
 func decodeStrict(b []byte, v any) error {

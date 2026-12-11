@@ -2,6 +2,8 @@
 
 Backend Go untuk aplikasi mitigasi bencana Tel-Iseng. API menyediakan paket wilayah, kelompok, posko komunitas, ringkasan SOS, dan data PVMBG / MAGMA Indonesia.
 
+Server produksi: `https://tel-iseng.my.id` di belakang Cloudflare. Cek [status](https://tel-iseng.my.id/healthz) atau buka [Swagger](https://tel-iseng.my.id/swagger).
+
 Mau langsung menjalankan? Lihat [Menjalankan lokal](#menjalankan-lokal). Cukup Docker, tanpa Go.
 
 Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ada login, admin, atau peran relawan. Akses dibatasi oleh tanda tangan perangkat, keanggotaan kelompok, dan untuk data MAGMA, daftar perangkat tim. Pengelola server merawat data lewat CLI di VPS, bukan lewat API.
@@ -36,7 +38,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 | --- | --- |
 | Runtime | Go 1.27.0, `net/http`, satu binary statis |
 | Database | SQLite via `modernc.org/sqlite`. Default `var/app.db`. Migrasi SQL tertanam dalam binary dan dijalankan saat database dibuka. |
-| HTTP | Default port `8090`. Untuk VPS, HTTPS dapat ditangani reverse proxy. |
+| HTTP | Default port `8090`. Produksi melayani HTTPS di `https://tel-iseng.my.id` lewat Cloudflare. |
 | Autentikasi perangkat | Identitas anonim dari kunci P-256. Permintaan privat memakai tanda tangan dan proteksi replay. |
 | Peringatan | Payload JSON bertanda tangan Ed25519. |
 | Batas API | Body maksimal 64 KiB. Batas umum 240 permintaan/menit/IP. Unduhan tile dikecualikan dari batas umum. |
@@ -67,16 +69,34 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 `GET /api/regions/{slug}/sync` mengecek semua bagian dalam satu permintaan. Pakai endpoint ini setiap kali HP mendapat sinyal lagi. Klien mengirim versi yang tersimpan:
 
 ```
-GET /api/regions/magelang-sleman/sync?pack=<data_version>&tiles=<tiles.version>&magma=<magma.version>&alerts=<cursor>
+GET https://tel-iseng.my.id/api/regions/magelang-sleman/sync?pack=<data_version>&tiles=<tiles.version>&magma=<magma.version>&alerts=<cursor>&closures=<cursor>
 ```
 
 - Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server menjawab `204` tanpa body.
 - `pack` berisi paket lengkap. `tiles` hanya berisi versi, URL, dan ukuran. Unduh file MBTiles secara terpisah lewat Wi-Fi atau atas izin pengguna.
 - `magma` dan `alerts` hanya ditambahkan untuk permintaan bertanda tangan dari perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. Versi `magma` dihitung dari isi status saja, jadi poll baru dengan isi sama tidak dikirim ulang.
 - `alerts` memakai cursor. Bila `more` bernilai `true`, sync lagi dengan cursor baru.
-- Tanda tangan yang gagal, misalnya karena jam HP salah, tidak menghalangi paket dan tile. Alasannya ada di field `auth`, misalnya `bad_timestamp`. Perbaiki jam dari header `Date`, lalu tanda tangani ulang. Tanda tangan lama ditolak sebagai replay.
+- `closures` bersifat publik dan memakai cursor. Lihat [Zona bahaya dan penutupan jalan](#zona-bahaya-dan-penutupan-jalan).
+- Tanda tangan yang gagal, misalnya karena jam HP salah, tidak menghalangi paket, tile, dan penutupan jalan. Alasannya ada di field `auth`, misalnya `bad_timestamp`. Perbaiki jam dari header `Date`, lalu tanda tangani ulang. Tanda tangan lama ditolak sebagai replay.
 
 Respons teks di atas 512 byte dikompresi gzip bila klien mengirim `Accept-Encoding: gzip`. Respons kecil dan `/tiles/` dikirim apa adanya.
+
+HP hanya memanggil backend ini, tidak pernah MAGMA atau sumber lain secara langsung. Backend mengambil data sekali untuk semua perangkat, dan sync hanya membaca salinan di server.
+
+### Zona bahaya dan penutupan jalan
+
+**Zona bahaya tetap** dibaca dari `data/regions/<slug>/hazard_zones.geojson` (opsional) dan dikirim di paket sebagai `hazard_zones`. Isinya `FeatureCollection` berisi `Polygon` dengan properti `id`, `name`, `kind` (`krb3`, `krb2`, `krb1`, `lahar`, `landslide`, `tsunami`, `other`), `hazard_type`, dan `notes`. Semua titik harus di dalam bbox wilayah dan totalnya paling banyak 2000 titik. Sederhanakan bentuk besar, misalnya dengan `mapshaper -simplify`, agar paket tetap kecil. Radius bahaya yang berubah mengikuti status gunung api datang dari bagian `magma`, bukan dari file ini. Zona contoh di `magelang-sleman` adalah data simulasi, bukan peta KRB resmi.
+
+**Penutupan jalan** dilaporkan warga lewat `POST /api/regions/{slug}/closures` dengan `{"lat","lng","kind"}`. Jenisnya `blocked`, `flood`, `landslide`, `lahar`, atau `debris`.
+
+- Laporan dalam radius 50 m dari laporan aktif dengan jenis sama dihitung sebagai konfirmasi, bukan laporan baru.
+- Penutupan baru tampil setelah 2 perangkat berbeda mengonfirmasi. Laporan yang belum terkonfirmasi hilang setelah 2 jam.
+- `POST /api/regions/{slug}/closures/{closure}/votes` dengan `{"blocked":true}` memperpanjang penutupan 12 jam. Dengan `{"blocked":false}`, penutupan dihapus setelah 2 perangkat menyatakan jalan sudah dibuka.
+- Penutupan yang tidak dikonfirmasi ulang kedaluwarsa setelah 12 jam. Server membersihkannya saat ada permintaan, tanpa job latar belakang.
+- Batas laporan dan suara: 20 per jam per perangkat dan 60 per jam per IP.
+- `GET /api/regions/{slug}/closures?since=<cursor>` dan bagian `closures` di sync mengirim `items` (aktif, baru atau berubah) dan `removed` (ID yang dihapus). Dengan `reset: true`, ganti seluruh daftar lokal. Ini terjadi pada cursor kosong atau cursor yang lebih lama dari 3 hari.
+
+Batasan: perangkat didaftarkan sendiri, jadi satu orang bisa membuat beberapa perangkat untuk memalsukan konfirmasi. Batas per IP mengurangi risiko ini, tetapi tidak menghapusnya. Tampilkan penutupan sebagai laporan warga, bukan informasi resmi.
 
 ### Kelompok dan posko komunitas
 
@@ -155,7 +175,7 @@ Jika Docker terpasang di WSL, jalankan perintah `docker compose` dari shell WSL,
 
 Tanpa Docker, jalankan perintah yang sama dengan Go 1.27, misalnya `go run ./cmd/server keygen` lalu `go run ./cmd/server serve`.
 
-Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](http://localhost:8090/healthz). Swagger memuat aset versi tetap dari jsDelivr. [Spesifikasi JSON](internal/controllers/swagger/openapi.json) tersedia di repo dan ikut tertanam di binary.
+Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](http://localhost:8090/healthz). Untuk produksi, pakai [Swagger](https://tel-iseng.my.id/swagger) dan [status](https://tel-iseng.my.id/healthz) di `tel-iseng.my.id`. Swagger memuat aset versi tetap dari jsDelivr. [Spesifikasi JSON](internal/controllers/swagger/openapi.json) tersedia di repo dan ikut tertanam di binary.
 
 ### Konfigurasi
 
@@ -175,12 +195,13 @@ Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binar
 
 ## Referensi API
 
-Swagger memuat parameter, skema respons, dan kode HTTP untuk 31 operasi.
+Swagger memuat parameter, skema respons, dan kode HTTP untuk 34 operasi.
 
 | Area | Endpoint utama | Akses |
 | --- | --- | --- |
 | Server | `GET /healthz` | Publik |
 | Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /api/regions/{slug}/sync`, `GET /tiles/{file}` | Publik. Sync menambah MAGMA dan peringatan untuk perangkat bertanda tangan yang disetujui. |
+| Penutupan jalan | `GET /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures/{closure}/votes` | Baca publik. Lapor dan suara memakai tanda tangan perangkat. |
 | Bahaya | `GET /api/magma/status`, `GET /api/magma/var/{code}`, `GET /api/alerts` | Perangkat terdaftar dalam daftar akses MAGMA |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
 | Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. |
@@ -283,11 +304,11 @@ chmod +x server
 ./server serve
 ```
 
-Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum menjalankan `serve`. Pakai `./server keygen` untuk instalasi baru. Gunakan HTTPS pada reverse proxy dan cek `GET /healthz` setelah proses aktif.
+Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum menjalankan `serve`. Pakai `./server keygen` untuk instalasi baru. Gunakan HTTPS pada reverse proxy dan cek `GET /healthz` setelah proses aktif. Produksi memakai domain `tel-iseng.my.id` lewat Cloudflare, jadi cek `https://tel-iseng.my.id/healthz` setelah deploy.
 
 | Perintah pengelola server | Hasil |
 | --- | --- |
-| `./server check-data` | Validasi JSON wilayah, titik, kontak, dan GeoJSON rute. |
+| `./server check-data` | Validasi JSON wilayah, titik, kontak, GeoJSON rute, dan zona bahaya. |
 | `./server shelters pending` | Lihat usulan posko beserta detail untuk ditinjau. |
 | `./server shelters publish <id>` | Terbitkan usulan ke paket wilayah. |
 | `./server purge-magma` | Hapus cache MAGMA dan peringatan yang tersimpan. |
@@ -327,4 +348,4 @@ go vet ./...
 go build ./...
 ```
 
-Tes mencakup verifikasi tanda tangan, undangan dan voucher, saklar undangan, forum terenkripsi dan rotasi kunci, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, sinkronisasi ringan dan gzip, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.
+Tes mencakup verifikasi tanda tangan, undangan dan voucher, saklar undangan, forum terenkripsi dan rotasi kunci, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, sinkronisasi ringan dan gzip, zona bahaya, siklus penutupan jalan, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.

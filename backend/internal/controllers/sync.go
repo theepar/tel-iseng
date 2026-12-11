@@ -12,6 +12,7 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
@@ -25,12 +26,13 @@ const alertPage = 100
 // that just got signal back pays one round trip and, when nothing changed,
 // an empty 204.
 //
-// Pack and tiles are public. MAGMA status and alerts are added only for a
+// Pack, tiles and road closures are public. MAGMA status and alerts are added only for a
 // signed request from an approved device. A signature that fails (for
 // example a wrong phone clock) never blocks the public parts.
 type Sync struct {
 	Regions      *region.Store
 	Sites        *community.Store
+	Closures     *closures.Store
 	Magma        *magma.Aggregator
 	Alerts       *alerts.Store
 	Auth         *auth.Auth
@@ -56,10 +58,11 @@ type syncAlerts struct {
 }
 
 type syncResponse struct {
-	Alerts *syncAlerts  `json:"alerts,omitempty"`
-	Magma  *syncMagma   `json:"magma,omitempty"`
-	Pack   *region.Pack `json:"pack,omitempty"`
-	Tiles  *syncTiles   `json:"tiles,omitempty"`
+	Alerts   *syncAlerts     `json:"alerts,omitempty"`
+	Magma    *syncMagma      `json:"magma,omitempty"`
+	Closures *closures.Delta `json:"closures,omitempty"`
+	Pack     *region.Pack    `json:"pack,omitempty"`
+	Tiles    *syncTiles      `json:"tiles,omitempty"`
 	// Auth explains why the signed parts were skipped, e.g. bad_timestamp.
 	Auth string `json:"auth,omitempty"`
 }
@@ -67,14 +70,11 @@ type syncResponse struct {
 func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	q := r.URL.Query()
-	var cursor int64
-	if raw := q.Get("alerts"); raw != "" {
-		n, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || n < 0 {
-			httpx.Error(w, http.StatusBadRequest, "bad_cursor", "")
-			return
-		}
-		cursor = n
+	cursor, okAlerts := parseCursor(q.Get("alerts"))
+	closureCursor, okClosures := parseCursor(q.Get("closures"))
+	if !okAlerts || !okClosures {
+		httpx.Error(w, http.StatusBadRequest, "bad_cursor", "")
+		return
 	}
 
 	pack, err := c.Sites.Pack(r.Context(), slug, q.Get("pack"))
@@ -96,6 +96,16 @@ func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 		if version != q.Get("tiles") {
 			out.Tiles = &syncTiles{Version: version, URL: base.Region.TilesURL, SizeBytes: base.Region.TilesSizeBytes}
 		}
+	}
+
+	if c.Closures != nil {
+		d, err := c.Closures.Changes(r.Context(), slug, closureCursor)
+		if err != nil {
+			c.Log.Warn("sync closures", "err", err)
+			httpx.Error(w, http.StatusInternalServerError, "internal", "")
+			return
+		}
+		out.Closures = d
 	}
 
 	if r.Header.Get(auth.HeaderDeviceID) != "" {

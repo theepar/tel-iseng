@@ -11,6 +11,7 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/chat"
+	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/controllers"
 	"github.com/theepar/tel-iseng/backend/internal/groups"
@@ -39,8 +40,13 @@ func New(d Deps) http.Handler {
 	regions := controllers.Regions{Store: d.Regions, Sites: sites, Log: d.Log}
 	magmaAPI := controllers.Magma{Service: d.Magma, Log: d.Log}
 	alertAPI := controllers.Alerts{Store: d.Alerts}
+	closureStore := closures.NewStore(d.DB, d.Regions)
+	closureAPI := controllers.Closures{
+		Store: closureStore, Log: d.Log, TrustProxy: d.TrustProxy,
+		DeviceLimit: ratelimit.New(20, time.Hour), IPLimit: ratelimit.New(60, time.Hour),
+	}
 	syncAPI := controllers.Sync{
-		Regions: d.Regions, Sites: sites, Magma: d.Magma, Alerts: d.Alerts, Auth: d.Auth,
+		Regions: d.Regions, Sites: sites, Closures: closureStore, Magma: d.Magma, Alerts: d.Alerts, Auth: d.Auth,
 		MagmaAllowed: d.MagmaAllowedDevices, Log: d.Log,
 	}
 	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
@@ -87,6 +93,9 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/alerts/public-key", alertAPI.PublicKey)
 	mux.HandleFunc("POST /api/devices/register", d.Auth.Register)
 	mux.HandleFunc("GET /api/regions/{slug}/sos-summary", communityAPI.SOSSummary)
+	mux.HandleFunc("GET /api/regions/{slug}/closures", closureAPI.Index)
+	signed("POST /api/regions/{slug}/closures", closureAPI.Report)
+	signed("POST /api/regions/{slug}/closures/{closure}/votes", closureAPI.Vote)
 
 	signed("POST /api/groups", groupAPI.Create)
 	signed("GET /api/groups", groupAPI.Index)

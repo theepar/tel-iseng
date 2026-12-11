@@ -17,6 +17,7 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 )
@@ -31,8 +32,9 @@ type syncBody struct {
 		Version string        `json:"version"`
 		Status  *magma.Status `json:"status"`
 	} `json:"magma"`
-	Pack  *region.Pack `json:"pack"`
-	Tiles *struct {
+	Closures *closures.Delta `json:"closures"`
+	Pack     *region.Pack    `json:"pack"`
+	Tiles    *struct {
 		Version   string `json:"version"`
 		URL       string `json:"url"`
 		SizeBytes int64  `json:"size_bytes"`
@@ -201,5 +203,65 @@ func TestSyncIsGzipped(t *testing.T) {
 	resp, _ = get("/tiles/magelang-sleman.mbtiles", "gzip")
 	if resp.Header.Get("Content-Encoding") != "" || resp.Header.Get("Accept-Ranges") != "bytes" {
 		t.Fatalf("tiles must pass through: %v", resp.Header)
+	}
+}
+
+func TestClosuresOverHTTP(t *testing.T) {
+	ts := newTestServer(t, false)
+	a, _ := ts.newDevice()
+	b, _ := ts.newDevice()
+	report := map[string]any{"lat": -7.6, "lng": 110.4, "kind": "landslide"}
+
+	if code := ts.call("POST", "/api/regions/magelang-sleman/closures", report, nil, nil); code != http.StatusUnauthorized {
+		t.Fatalf("unsigned report: HTTP %d", code)
+	}
+	if code := ts.call("POST", "/api/regions/magelang-sleman/closures", map[string]any{"lat": -7.6, "lng": 110.4, "kind": "meteor"}, a, nil); code != http.StatusBadRequest {
+		t.Fatalf("bad kind: HTTP %d", code)
+	}
+
+	var first, second struct {
+		ID    string `json:"id"`
+		State string `json:"state"`
+	}
+	ts.call("POST", "/api/regions/magelang-sleman/closures", report, a, &first)
+	if code := ts.call("GET", "/api/regions/magelang-sleman/closures", nil, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("pending closure must stay hidden: HTTP %d", code)
+	}
+	ts.call("POST", "/api/regions/magelang-sleman/closures", report, b, &second)
+	if second.ID != first.ID || second.State != "active" {
+		t.Fatalf("second report: %+v", second)
+	}
+
+	var pack region.Pack
+	ts.call("GET", "/api/pack/magelang-sleman", nil, nil, &pack)
+	var synced syncBody
+	ts.call("GET", syncPath(url.Values{"pack": {pack.DataVersion}}), nil, nil, &synced)
+	if synced.Closures == nil || !synced.Closures.Reset || len(synced.Closures.Items) != 1 || synced.Pack != nil {
+		t.Fatalf("sync closures: %+v", synced)
+	}
+	have := url.Values{"pack": {pack.DataVersion}, "closures": {strconv.FormatInt(synced.Closures.Cursor, 10)}}
+	if code := ts.call("GET", syncPath(have), nil, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("sync after cursor: HTTP %d", code)
+	}
+
+	votes := "/api/regions/magelang-sleman/closures/" + first.ID + "/votes"
+	if code := ts.call("POST", votes, map[string]any{}, a, nil); code != http.StatusBadRequest {
+		t.Fatalf("vote without blocked: HTTP %d", code)
+	}
+	ts.call("POST", votes, map[string]any{"blocked": false}, a, nil)
+	var opened struct {
+		State string `json:"state"`
+	}
+	ts.call("POST", votes, map[string]any{"blocked": false}, b, &opened)
+	if opened.State != "open" {
+		t.Fatalf("two open votes: %+v", opened)
+	}
+	var removed syncBody
+	ts.call("GET", syncPath(have), nil, nil, &removed)
+	if removed.Closures == nil || len(removed.Closures.Removed) != 1 || removed.Closures.Removed[0] != first.ID {
+		t.Fatalf("sync removal: %+v", removed.Closures)
+	}
+	if code := ts.call("POST", "/api/regions/magelang-sleman/closures/nope/votes", map[string]any{"blocked": true}, a, nil); code != http.StatusNotFound {
+		t.Fatalf("vote on missing closure: HTTP %d", code)
 	}
 }
