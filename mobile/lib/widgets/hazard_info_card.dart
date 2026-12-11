@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -60,7 +61,10 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
       onVerticalDragCancel: () => setState(() => _dragOffsetY = 0),
       child: Transform.translate(
         offset: Offset(0, _dragOffsetY.clamp(0.0, 220.0)),
-        child: Container(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
         borderRadius: BorderRadius.circular(24),
@@ -175,22 +179,34 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                   iconColor: AppColors.iconRed,
                   text: summary.advisoryText,
                 ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  child: _isExpanded
-                      ? const Padding(
-                          padding: EdgeInsets.only(top: 14),
-                          child: _SwipeFeltButton(),
-                        )
-                      : const SizedBox(width: double.infinity, height: 0),
-                ),
               ],
             ),
           ),
         ],
         ),
       ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                opacity: _isExpanded ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                child: _isExpanded
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: _SwipeFeltButton(
+                          onConfirmed: () {
+                            if (!mounted) return;
+                            setState(() => _isExpanded = false);
+                          },
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity, height: 0),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -315,7 +331,9 @@ class _SeismicPulsePainter extends CustomPainter {
 }
 
 class _SwipeFeltButton extends StatefulWidget {
-  const _SwipeFeltButton();
+  const _SwipeFeltButton({required this.onConfirmed});
+
+  final VoidCallback onConfirmed;
 
   @override
   State<_SwipeFeltButton> createState() => _SwipeFeltButtonState();
@@ -323,11 +341,32 @@ class _SwipeFeltButton extends StatefulWidget {
 
 class _SwipeFeltButtonState extends State<_SwipeFeltButton> {
   double _dragOffset = 0;
+  bool _isDragging = false;
   bool _confirmed = false;
+  Timer? _resetTimer;
 
   static const double _trackHeight = 48;
   static const double _thumbSize = 38;
   static const double _horizontalPadding = 5;
+
+  @override
+  void dispose() {
+    _resetTimer?.cancel();
+    super.dispose();
+  }
+
+  void _confirmSwipe(double maxOffset) {
+    setState(() {
+      _dragOffset = maxOffset;
+      _isDragging = false;
+      _confirmed = true;
+    });
+    _resetTimer?.cancel();
+    _resetTimer = Timer(const Duration(milliseconds: 1100), () {
+      if (!mounted) return;
+      widget.onConfirmed();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -339,99 +378,123 @@ class _SwipeFeltButtonState extends State<_SwipeFeltButton> {
         final progress =
             maxOffset == 0 ? 0.0 : (_dragOffset / maxOffset).clamp(0.0, 1.0);
 
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: Container(
-              height: _trackHeight,
-              decoration: BoxDecoration(
-                color: _confirmed
-                    ? AppColors.primaryBlue.withValues(alpha: 0.85)
-                    : AppColors.primaryBlue.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
+        return SizedBox(
+          width: double.infinity,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                width: double.infinity,
+                height: _trackHeight,
+                decoration: BoxDecoration(
                   color: _confirmed
-                      ? AppColors.primaryBlue
-                      : AppColors.primaryBlue.withValues(alpha: 0.32),
-                  width: 1.2,
+                      ? AppColors.primaryBlue.withValues(alpha: 0.85)
+                      : Colors.white.withValues(alpha: 0.62),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(
+                    color: _confirmed
+                        ? Colors.white.withValues(alpha: 0.7)
+                        : Colors.white.withValues(alpha: 0.85),
+                    width: 1.2,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x18000000),
+                      blurRadius: 14,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
                 ),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Opacity(
-                    opacity: _confirmed ? 1.0 : (1.0 - progress * 0.65),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 48),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_confirmed) ...[
-                            const Icon(
-                              Icons.check_circle_outline,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          Flexible(
-                            child: Text(
-                              _confirmed
-                                  ? AppStrings.feltButtonConfirmed
-                                  : AppStrings.feltButtonLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: _confirmed
-                                    ? Colors.white
-                                    : AppColors.primaryBlue,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    AnimatedOpacity(
+                      duration: const Duration(milliseconds: 200),
+                      opacity: _confirmed ? 1.0 : (1.0 - progress * 0.65),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 52),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_confirmed) ...[
+                              const Icon(
+                                Icons.check_circle_outline,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(
+                              child: Text(
+                                _confirmed
+                                    ? AppStrings.feltButtonConfirmed
+                                    : AppStrings.feltButtonLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _confirmed
+                                      ? Colors.white
+                                      : AppColors.textPrimary,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (!_confirmed)
-                    Positioned(
-                      left: _horizontalPadding + _dragOffset,
-                      child: GestureDetector(
-                        onHorizontalDragUpdate: (details) {
-                          setState(() {
-                            _dragOffset = (_dragOffset + details.delta.dx)
-                                .clamp(0.0, maxOffset);
-                          });
-                        },
-                        onHorizontalDragEnd: (_) {
-                          if (_dragOffset >= maxOffset * 0.7) {
-                            setState(() {
-                              _dragOffset = maxOffset;
-                              _confirmed = true;
-                            });
-                          } else {
-                            setState(() => _dragOffset = 0);
-                          }
-                        },
-                        child: Container(
-                          width: _thumbSize,
-                          height: _thumbSize,
-                          decoration: const BoxDecoration(
-                            color: AppColors.primaryBlue,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.double_arrow_rounded,
-                            size: 18,
-                            color: Colors.white,
-                          ),
+                          ],
                         ),
                       ),
                     ),
-                ],
+                    if (!_confirmed)
+                      AnimatedPositioned(
+                        duration: _isDragging
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        left: _horizontalPadding + _dragOffset,
+                        child: GestureDetector(
+                          onHorizontalDragStart: (_) =>
+                              setState(() => _isDragging = true),
+                          onHorizontalDragUpdate: (details) {
+                            setState(() {
+                              _dragOffset = (_dragOffset + details.delta.dx)
+                                  .clamp(0.0, maxOffset);
+                            });
+                          },
+                          onHorizontalDragEnd: (_) {
+                            if (_dragOffset >= maxOffset * 0.7) {
+                              _confirmSwipe(maxOffset);
+                            } else {
+                              setState(() {
+                                _dragOffset = 0;
+                                _isDragging = false;
+                              });
+                            }
+                          },
+                          onHorizontalDragCancel: () => setState(() {
+                            _dragOffset = 0;
+                            _isDragging = false;
+                          }),
+                          child: Container(
+                            width: _thumbSize,
+                            height: _thumbSize,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primaryBlue,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.double_arrow_rounded,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
