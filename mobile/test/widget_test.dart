@@ -8,12 +8,20 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(const TelIsengApp());
 
-    expect(find.text(AppStrings.merapiName), findsOneWidget);
-    expect(find.text(AppStrings.merapiLocation), findsOneWidget);
     expect(find.text(AppStrings.osmAttribution), findsOneWidget);
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
     expect(find.text(AppStrings.metricScaleLabel), findsOneWidget);
     expect(find.text(AppStrings.metricDistanceLabel), findsOneWidget);
+    expect(find.text(AppStrings.merapiName), findsNothing);
+
+    await tester.drag(
+      find.text(AppStrings.metricScaleLabel),
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.merapiName), findsOneWidget);
+    expect(find.text(AppStrings.merapiLocation), findsOneWidget);
 
     expect(find.text(AppStrings.navHome), findsOneWidget);
     expect(find.text(AppStrings.navEvacuation), findsOneWidget);
