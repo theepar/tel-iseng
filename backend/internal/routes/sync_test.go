@@ -4,9 +4,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -39,7 +36,6 @@ type syncBody struct {
 		URL       string `json:"url"`
 		SizeBytes int64  `json:"size_bytes"`
 	} `json:"tiles"`
-	Auth string `json:"auth"`
 }
 
 func syncPath(v url.Values) string {
@@ -59,8 +55,8 @@ func TestSyncPublicParts(t *testing.T) {
 	if first.Tiles == nil || first.Tiles.SizeBytes != 1000 || first.Tiles.URL != "/tiles/magelang-sleman.mbtiles" {
 		t.Fatalf("tiles = %+v", first.Tiles)
 	}
-	if first.Magma != nil || first.Alerts != nil || first.Auth != "" {
-		t.Fatalf("unsigned sync must not carry signed parts: %+v", first)
+	if first.Magma != nil || first.Alerts != nil {
+		t.Fatalf("no MAGMA snapshot and no alerts: nothing to send: %+v", first)
 	}
 
 	same := url.Values{"pack": {first.Pack.DataVersion}, "tiles": {first.Tiles.Version}}
@@ -82,15 +78,12 @@ func TestSyncPublicParts(t *testing.T) {
 	}
 }
 
-func TestSyncSignedParts(t *testing.T) {
-	reader, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+func TestSyncHazardParts(t *testing.T) {
 	var cache *magma.Cache
 	ts := newTestServer(t, false, func(d *Deps) {
 		cache = magma.NewCache(d.DB)
 		d.Magma = &magma.Aggregator{Cache: cache, Now: time.Now}
-		d.MagmaAllowedDevices = map[string]struct{}{auth.DeviceID(&reader.PublicKey): {}}
 	})
-	ts.registerDevice(reader)
 	ctx := context.Background()
 	putStatus := func(level int, fetched time.Time) {
 		st := magma.Status{FetchedAt: fetched, ExpiresAt: fetched.Add(time.Hour), Source: magma.Source,
@@ -104,10 +97,10 @@ func TestSyncSignedParts(t *testing.T) {
 	ts.alerts.Add(ctx, alerts.Alert{Kind: "volcano_level", Code: "MER", From: 2, To: 3})
 
 	var first syncBody
-	if code := ts.call("GET", syncPath(nil), nil, reader, &first); code != http.StatusOK {
-		t.Fatalf("signed sync: HTTP %d", code)
+	if code := ts.call("GET", syncPath(nil), nil, nil, &first); code != http.StatusOK {
+		t.Fatalf("unsigned sync: HTTP %d", code)
 	}
-	if first.Auth != "" || first.Magma == nil || first.Magma.Status.VolcanoLevels[0].Level != 3 {
+	if first.Magma == nil || first.Magma.Status.VolcanoLevels[0].Level != 3 {
 		t.Fatalf("magma part: %+v", first)
 	}
 	if first.Alerts == nil || len(first.Alerts.Items) != 1 || first.Alerts.More {
@@ -121,33 +114,26 @@ func TestSyncSignedParts(t *testing.T) {
 	}
 	// A new poll with the same content must not resend the status.
 	putStatus(3, time.Now().Add(time.Minute))
-	if code := ts.call("GET", syncPath(have), nil, reader, nil); code != http.StatusNoContent {
+	if code := ts.call("GET", syncPath(have), nil, nil, nil); code != http.StatusNoContent {
 		t.Fatalf("unchanged content after a new poll: HTTP %d, want 204", code)
 	}
 
 	putStatus(4, time.Now().Add(2*time.Minute))
 	var changed syncBody
-	ts.call("GET", syncPath(have), nil, reader, &changed)
+	ts.call("GET", syncPath(have), nil, nil, &changed)
 	if changed.Pack != nil || changed.Alerts != nil || changed.Magma == nil || changed.Magma.Status.VolcanoLevels[0].Level != 4 {
 		t.Fatalf("only magma changed: %+v", changed)
 	}
 }
 
-func TestSyncFailedSignatureKeepsPublicParts(t *testing.T) {
-	ts := newTestServer(t, false, func(d *Deps) { d.Magma = &magma.Aggregator{} })
-	unapproved, _ := ts.newDevice()
+func TestSyncIgnoresSignature(t *testing.T) {
+	ts := newTestServer(t, false)
+	device, _ := ts.newDevice()
+	ts.alerts.Add(context.Background(), alerts.Alert{Kind: "volcano_level", Code: "MER", From: 2, To: 3})
 
-	var denied syncBody
-	if code := ts.call("GET", syncPath(nil), nil, unapproved, &denied); code != http.StatusOK {
-		t.Fatalf("unapproved device: HTTP %d", code)
-	}
-	if denied.Auth != "magma_access_denied" || denied.Pack == nil || denied.Magma != nil {
-		t.Fatalf("unapproved device: %+v", denied)
-	}
-
-	// A phone with a wrong clock still gets the public parts and the reason.
+	// A phone with a wrong clock signs badly; sync must not care.
 	req, _ := http.NewRequest("GET", ts.URL+syncPath(nil), nil)
-	if err := auth.SignRequest(req, nil, unapproved, time.Now().Add(-time.Hour)); err != nil {
+	if err := auth.SignRequest(req, nil, device, time.Now().Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	resp, err := http.DefaultClient.Do(req)
@@ -155,10 +141,10 @@ func TestSyncFailedSignatureKeepsPublicParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	var skewed syncBody
-	json.NewDecoder(resp.Body).Decode(&skewed)
-	if resp.StatusCode != http.StatusOK || skewed.Auth != "bad_timestamp" || skewed.Pack == nil {
-		t.Fatalf("wrong clock: HTTP %d %+v", resp.StatusCode, skewed)
+	var body syncBody
+	json.NewDecoder(resp.Body).Decode(&body)
+	if resp.StatusCode != http.StatusOK || body.Pack == nil || body.Alerts == nil {
+		t.Fatalf("wrong clock: HTTP %d %+v", resp.StatusCode, body)
 	}
 }
 

@@ -6,7 +6,7 @@ Server produksi: `https://tel-iseng.my.id` di belakang Cloudflare. Cek [status](
 
 Mau langsung menjalankan? Lihat [Menjalankan lokal](#menjalankan-lokal). Cukup Docker, tanpa Go.
 
-Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ada login, admin, atau peran relawan. Akses dibatasi oleh tanda tangan perangkat, keanggotaan kelompok, dan untuk data MAGMA, daftar perangkat tim. Pengelola server merawat data lewat CLI di VPS, bukan lewat API.
+Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ada login, admin, atau peran relawan. Akses dibatasi oleh tanda tangan perangkat dan keanggotaan kelompok. Status bahaya dan peringatan terbuka untuk semua perangkat. Hanya laporan VAR rinci yang dibatasi ke daftar perangkat tim. Pengelola server merawat data lewat CLI di VPS, bukan lewat API.
 
 ## Arsitektur
 
@@ -74,10 +74,10 @@ GET https://tel-iseng.my.id/api/regions/magelang-sleman/sync?pack=<data_version>
 
 - Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server menjawab `204` tanpa body.
 - `pack` berisi paket lengkap. `tiles` hanya berisi versi, URL, dan ukuran. Unduh file MBTiles secara terpisah lewat Wi-Fi atau atas izin pengguna.
-- `magma` dan `alerts` hanya ditambahkan untuk permintaan bertanda tangan dari perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. Versi `magma` dihitung dari isi status saja, jadi poll baru dengan isi sama tidak dikirim ulang.
+- `magma` (status bahaya) dan `alerts` terbuka untuk semua perangkat. Versi `magma` dihitung dari isi status saja, jadi poll baru dengan isi sama tidak dikirim ulang.
 - `alerts` memakai cursor. Bila `more` bernilai `true`, sync lagi dengan cursor baru.
 - `closures` bersifat publik dan memakai cursor. Lihat [Zona bahaya dan penutupan jalan](#zona-bahaya-dan-penutupan-jalan).
-- Tanda tangan yang gagal, misalnya karena jam HP salah, tidak menghalangi paket, tile, dan penutupan jalan. Alasannya ada di field `auth`, misalnya `bad_timestamp`. Perbaiki jam dari header `Date`, lalu tanda tangani ulang. Tanda tangan lama ditolak sebagai replay.
+- Sync tidak memerlukan tanda tangan. HP yang belum terdaftar atau jamnya salah tetap mendapat semua bagian.
 
 Respons teks di atas 512 byte dikompresi gzip bila klien mengirim `Accept-Encoding: gzip`. Respons kecil dan `/tiles/` dikirim apa adanya.
 
@@ -148,7 +148,7 @@ Jika menjalankan backend dengan Docker, ganti `go run ./cmd/server magma-import-
 
 Backend memberi jarak minimal 5 detik antar-GET dan membatasi satu percobaan login per jam, termasuk saat percobaan gagal. Batas tersimpan di SQLite dan diperpanjang sesuai `Retry-After` saat menerima HTTP `429`. Gunakan satu backend aktif dan satu database persisten per kredensial. `server purge-magma` menghapus snapshot, VAR, dan peringatan. Token dan batas login tetap ada. [Koleksi MAGMA](https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW)
 
-Status, VAR, dan daftar peringatan memakai tanda tangan perangkat. Daftarkan ID perangkat tim di `MAGMA_ALLOWED_DEVICE_IDS`. Daftar kosong menolak semua perangkat. Kunci publik verifikasi peringatan tetap tersedia di `/api/alerts/public-key`.
+Status bahaya (`GET /api/magma/status`) dan daftar peringatan (`GET /api/alerts`) publik, tanpa tanda tangan. Setiap HP hanya membaca salinan di server, jadi jumlah pengguna tidak menambah panggilan ke MAGMA. Peringatan tetap ditandatangani Ed25519; verifikasi dengan kunci dari `/api/alerts/public-key`. Laporan VAR rinci (`GET /api/magma/var/{code}`) tetap memakai tanda tangan dan hanya untuk perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. Daftar kosong menolak semua perangkat untuk VAR. Pastikan ketentuan kredensial MAGMA mengizinkan data status ditampilkan ke publik.
 
 ## Menjalankan lokal
 
@@ -196,7 +196,7 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `SIGNING_KEY` | Wajib | Seed Ed25519 untuk menandatangani peringatan. |
 | `MAGMA_BASE_URL` | Kosong | URL HTTPS upstream MAGMA. Isi `https://vsi.esdm.go.id/data` untuk mengaktifkan integrasi. |
 | `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Kredensial untuk login otomatis setelah token tidak tersedia. Backend dapat memakai token yang diimpor tanpa kedua nilai ini. |
-| `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca data MAGMA dan peringatan. Pisahkan dengan koma. |
+| `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca laporan VAR rinci. Status dan peringatan publik. Pisahkan dengan koma. |
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
 | `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. |
 
@@ -211,7 +211,7 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 34 operasi.
 | Server | `GET /healthz` | Publik |
 | Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /api/regions/{slug}/sync`, `GET /tiles/{file}` | Publik. Sync menambah MAGMA dan peringatan untuk perangkat bertanda tangan yang disetujui. |
 | Penutupan jalan | `GET /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures/{closure}/votes` | Baca publik. Lapor dan suara memakai tanda tangan perangkat. |
-| Bahaya | `GET /api/magma/status`, `GET /api/magma/var/{code}`, `GET /api/alerts` | Perangkat terdaftar dalam daftar akses MAGMA |
+| Bahaya | `GET /api/magma/status`, `GET /api/alerts`, `GET /api/magma/var/{code}` | Status dan peringatan publik. VAR untuk perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
 | Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. |
 | Kelompok | `/api/groups` dan subroute bergabung, undangan, saklar undangan, anggota, serta riwayat | Tanda tangan perangkat |
@@ -225,7 +225,7 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 34 operasi.
 | `200`, `201`, `204` | Berhasil. `201` untuk kelompok baru. `204` tanpa body. |
 | `206` | Sebagian file MBTiles berhasil dikirim sesuai `Range`. |
 | `400`, `413` | Masukan tidak valid atau body terlalu besar. |
-| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses MAGMA yang ditolak, undangan dan voucher yang tidak valid, atau undangan yang dimatikan (`invites_disabled`). |
+| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses VAR MAGMA yang ditolak, undangan dan voucher yang tidak valid, atau undangan yang dimatikan (`invites_disabled`). |
 | `404` | Wilayah, file, kelompok, atau posko tidak ditemukan atau tidak dapat diakses. |
 | `409` | Konflik seperti tanda tangan terulang, batas kelompok, UUID SOS milik wilayah lain, atau epoch kunci forum yang tidak dikenal. |
 | `429` | Batas permintaan tercapai. Ikuti header `Retry-After`. |

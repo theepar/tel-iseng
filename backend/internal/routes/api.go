@@ -46,8 +46,8 @@ func New(d Deps) http.Handler {
 		DeviceLimit: ratelimit.New(20, time.Hour), IPLimit: ratelimit.New(60, time.Hour),
 	}
 	syncAPI := controllers.Sync{
-		Regions: d.Regions, Sites: sites, Closures: closureStore, Magma: d.Magma, Alerts: d.Alerts, Auth: d.Auth,
-		MagmaAllowed: d.MagmaAllowedDevices, Log: d.Log,
+		Regions: d.Regions, Sites: sites, Closures: closureStore, Magma: d.Magma, Alerts: d.Alerts,
+		Log: d.Log,
 	}
 	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
 	groupAPI := controllers.Groups{
@@ -82,14 +82,16 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/pack/{slug}", regions.Pack)
 	mux.HandleFunc("GET /api/regions/{slug}/sync", syncAPI.Show)
 	mux.HandleFunc("GET /tiles/{file}", regions.Tiles)
+	// Status and alerts are public: every phone needs them to stay safe.
+	// Phones only read the server's cached copy; MAGMA is polled once.
+	// Detailed VAR reports stay limited to MAGMA_ALLOWED_DEVICE_IDS.
+	mux.HandleFunc("GET /api/magma/status", magmaAPI.Status)
 	if d.Magma == nil {
-		mux.HandleFunc("GET /api/magma/status", magmaAPI.Status)
 		mux.HandleFunc("GET /api/magma/var/{code}", magmaAPI.VAR)
 	} else {
-		magmaReader("GET /api/magma/status", magmaAPI.Status)
 		magmaReader("GET /api/magma/var/{code}", magmaAPI.VAR)
 	}
-	magmaReader("GET /api/alerts", alertAPI.Index)
+	mux.HandleFunc("GET /api/alerts", alertAPI.Index)
 	mux.HandleFunc("GET /api/alerts/public-key", alertAPI.PublicKey)
 	mux.HandleFunc("POST /api/devices/register", d.Auth.Register)
 	mux.HandleFunc("GET /api/regions/{slug}/sos-summary", communityAPI.SOSSummary)

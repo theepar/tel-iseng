@@ -141,19 +141,69 @@
     },
     "/api/regions/{slug}/sync": {
       "get": {
-        "tags": ["Wilayah"],
+        "tags": [
+          "Wilayah"
+        ],
         "summary": "Cek dan ambil semua perubahan dalam satu permintaan",
-        "description": "Klien mengirim versi yang sudah tersimpan. Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server membalas 204 tanpa body. Paket, tile, dan penutupan jalan bersifat publik. Status MAGMA dan peringatan hanya ditambahkan untuk permintaan bertanda tangan dari perangkat yang disetujui. Tanda tangan yang gagal tidak menghalangi bagian publik; alasannya ada di field auth. Tanda tangan dibuat ulang setiap kali mencoba lagi, karena tanda tangan yang sama ditolak sebagai replay.",
+        "description": "Klien mengirim versi yang sudah tersimpan. Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server membalas 204 tanpa body. Semua bagian publik dan tidak memerlukan tanda tangan, jadi HP dengan jam salah atau belum terdaftar tetap mendapat status dan peringatan terbaru.",
         "parameters": [
-          {"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "pack", "in": "query", "required": false, "schema": {"type": "string"}, "description": "data_version paket yang tersimpan."},
-          {"name": "tiles", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Versi tile yang tersimpan (tiles.version dari sync sebelumnya)."},
-          {"name": "magma", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Versi status MAGMA yang tersimpan."},
-          {"name": "alerts", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64", "minimum": 0}, "description": "Cursor peringatan terakhir. Kosong berarti 0."},
-          {"name": "closures", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64", "minimum": 0}, "description": "Cursor penutupan jalan terakhir. Kosong berarti 0."},
-          {"name": "X-Device-Id", "in": "header", "required": false, "schema": {"type": "string"}},
-          {"name": "X-Timestamp", "in": "header", "required": false, "schema": {"type": "string"}},
-          {"name": "X-Signature", "in": "header", "required": false, "schema": {"type": "string"}}
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "data_version paket yang tersimpan."
+          },
+          {
+            "name": "tiles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Versi tile yang tersimpan (tiles.version dari sync sebelumnya)."
+          },
+          {
+            "name": "magma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Versi status MAGMA yang tersimpan."
+          },
+          {
+            "name": "alerts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Cursor peringatan terakhir. Kosong berarti 0."
+          },
+          {
+            "name": "closures",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Cursor penutupan jalan terakhir. Kosong berarti 0."
+          }
         ],
         "responses": {
           "200": {
@@ -166,51 +216,120 @@
                     "alerts": {
                       "type": "object",
                       "properties": {
-                        "cursor": {"type": "integer", "format": "int64"},
-                        "items": {"type": "array", "items": {"$ref": "#/components/schemas/SignedAlert"}},
-                        "more": {"type": "boolean", "description": "true bila masih ada peringatan; sync lagi dengan cursor baru."}
+                        "cursor": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/SignedAlert"
+                          }
+                        },
+                        "more": {
+                          "type": "boolean",
+                          "description": "true bila masih ada peringatan; sync lagi dengan cursor baru."
+                        }
                       }
                     },
                     "magma": {
                       "type": "object",
-                      "properties": {"version": {"type": "string"}, "status": {"$ref": "#/components/schemas/HazardStatus"}}
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "$ref": "#/components/schemas/HazardStatus"
+                        }
+                      }
                     },
-                    "closures": {"$ref": "#/components/schemas/ClosureDelta"},
-                    "pack": {"$ref": "#/components/schemas/RegionPack"},
+                    "closures": {
+                      "$ref": "#/components/schemas/ClosureDelta"
+                    },
+                    "pack": {
+                      "$ref": "#/components/schemas/RegionPack"
+                    },
                     "tiles": {
                       "type": "object",
-                      "properties": {"version": {"type": "string"}, "url": {"type": "string"}, "size_bytes": {"type": "integer", "format": "int64"}}
-                    },
-                    "auth": {"type": "string", "description": "Alasan bagian bertanda tangan dilewati, misalnya bad_timestamp atau magma_access_denied."}
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      }
+                    }
                   }
                 }
               }
             }
           },
-          "204": {"description": "Tidak ada yang berubah."},
+          "204": {
+            "description": "Tidak ada yang berubah."
+          },
           "400": {
             "description": "Cursor tidak valid Kode error: bad_cursor.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_cursor"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "bad_cursor"
+                }
+              }
             }
           },
           "404": {
             "description": "Wilayah tidak ditemukan Kode error: region_not_found.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "region_not_found"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "region_not_found"
+                }
+              }
             }
           },
           "429": {
             "description": "Batas permintaan tercapai Kode error: rate_limited.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
             },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server gagal memproses permintaan Kode error: internal.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
             }
           }
         }
@@ -670,48 +789,67 @@
     },
     "/api/magma/status": {
       "get": {
-        "tags": ["MAGMA & Peringatan"],
+        "tags": [
+          "MAGMA & Peringatan"
+        ],
         "summary": "Status bahaya dari MAGMA",
-        "description": "Jika MAGMA dikonfigurasi, akses memerlukan perangkat yang disetujui.",
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "description": "Publik, tanpa tanda tangan. Membaca salinan di server; backend mengambil data MAGMA sekali untuk semua perangkat.",
         "responses": {
           "200": {
             "description": "Status bahaya, termasuk penanda stale dan partial.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HazardStatus"}}}
-          },
-          "400": {
-            "description": "Body JSON tidak valid Kode error: bad_body.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}}
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}}
-          },
-          "403": {
-            "description": "Perangkat tidak ada di daftar akses MAGMA.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "magma_access_denied"}}}
-          },
-          "409": {
-            "description": "Tanda tangan telah dipakai Kode error: replayed.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}}
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HazardStatus"
+                }
+              }
+            }
           },
           "429": {
             "description": "Batas permintaan tercapai Kode error: rate_limited.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
             },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server gagal memproses permintaan Kode error: internal.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
             }
           },
           "503": {
             "description": "Integrasi MAGMA belum dikonfigurasi atau sedang tidak tersedia Kode error: magma_disabled, magma_unavailable.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "magma_disabled"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "magma_disabled"
+                }
+              }
             }
           }
         }
@@ -773,19 +911,23 @@
     },
     "/api/alerts": {
       "get": {
-        "tags": ["MAGMA & Peringatan"],
+        "tags": [
+          "MAGMA & Peringatan"
+        ],
         "summary": "Daftar peringatan bertanda tangan",
         "parameters": [
           {
             "name": "after",
             "in": "query",
             "required": false,
-            "schema": {"type": "integer", "format": "int64"},
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
             "description": "Nomor urut terakhir yang sudah diterima."
           }
         ],
-        "description": "Daftar peringatan memerlukan perangkat yang disetujui.",
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "description": "Publik, tanpa tanda tangan. Setiap peringatan ditandatangani Ed25519; verifikasi dengan /api/alerts/public-key sebelum ditampilkan.",
         "responses": {
           "200": {
             "description": "Daftar peringatan.",
@@ -793,39 +935,54 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": {"alerts": {"type": "array", "items": {"$ref": "#/components/schemas/SignedAlert"}, "nullable": true}},
-                  "required": ["alerts"]
+                  "properties": {
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SignedAlert"
+                      },
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "alerts"
+                  ]
                 }
               }
             }
           },
-          "400": {
-            "description": "Body JSON tidak valid Kode error: bad_body.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}}
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}}
-          },
-          "403": {
-            "description": "Perangkat tidak ada di daftar akses MAGMA.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "magma_access_denied"}}}
-          },
-          "409": {
-            "description": "Tanda tangan telah dipakai Kode error: replayed.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}}
-          },
           "429": {
             "description": "Batas permintaan tercapai Kode error: rate_limited.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
             },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server gagal memproses permintaan Kode error: internal.",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
             }
           }
         }

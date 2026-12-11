@@ -263,16 +263,26 @@ func TestAlertsEndpoints(t *testing.T) {
 	}
 }
 
-func TestMagmaReadsRequireApprovedDevice(t *testing.T) {
-	ts := newTestServer(t, false, func(d *Deps) { d.Magma = &magma.Aggregator{} })
+func TestMagmaStatusAndAlertsArePublic(t *testing.T) {
+	ts := newTestServer(t, false, func(d *Deps) {
+		d.Magma = &magma.Aggregator{Cache: magma.NewCache(d.DB), Now: time.Now}
+	})
 	unapproved, _ := ts.newDevice()
-	for _, path := range []string{"/api/magma/status", "/api/magma/var/MER", "/api/alerts"} {
-		if code := ts.call(http.MethodGet, path, nil, nil, nil); code != http.StatusUnauthorized {
-			t.Errorf("%s: unsigned request returned %d", path, code)
-		}
-		if code := ts.call(http.MethodGet, path, nil, unapproved, nil); code != http.StatusForbidden {
-			t.Errorf("%s: unapproved device returned %d", path, code)
-		}
+
+	// No snapshot yet: 503, never 401 or 403.
+	if code := ts.call(http.MethodGet, "/api/magma/status", nil, nil, nil); code != http.StatusServiceUnavailable {
+		t.Errorf("status without signature: HTTP %d, want 503", code)
+	}
+	if code := ts.call(http.MethodGet, "/api/alerts", nil, nil, nil); code != http.StatusOK {
+		t.Errorf("alerts without signature: HTTP %d, want 200", code)
+	}
+
+	// Detailed VAR reports stay limited to MAGMA_ALLOWED_DEVICE_IDS.
+	if code := ts.call(http.MethodGet, "/api/magma/var/MER", nil, nil, nil); code != http.StatusUnauthorized {
+		t.Errorf("VAR without signature: HTTP %d, want 401", code)
+	}
+	if code := ts.call(http.MethodGet, "/api/magma/var/MER", nil, unapproved, nil); code != http.StatusForbidden {
+		t.Errorf("VAR from unapproved device: HTTP %d, want 403", code)
 	}
 }
 

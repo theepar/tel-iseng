@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
-	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
@@ -26,18 +25,15 @@ const alertPage = 100
 // that just got signal back pays one round trip and, when nothing changed,
 // an empty 204.
 //
-// Pack, tiles and road closures are public. MAGMA status and alerts are added only for a
-// signed request from an approved device. A signature that fails (for
-// example a wrong phone clock) never blocks the public parts.
+// Every part is public and needs no signature, so a phone with a wrong
+// clock or no registration still gets the latest status and alerts.
 type Sync struct {
-	Regions      *region.Store
-	Sites        *community.Store
-	Closures     *closures.Store
-	Magma        *magma.Aggregator
-	Alerts       *alerts.Store
-	Auth         *auth.Auth
-	MagmaAllowed map[string]struct{}
-	Log          *slog.Logger
+	Regions  *region.Store
+	Sites    *community.Store
+	Closures *closures.Store
+	Magma    *magma.Aggregator
+	Alerts   *alerts.Store
+	Log      *slog.Logger
 }
 
 type syncTiles struct {
@@ -63,8 +59,6 @@ type syncResponse struct {
 	Closures *closures.Delta `json:"closures,omitempty"`
 	Pack     *region.Pack    `json:"pack,omitempty"`
 	Tiles    *syncTiles      `json:"tiles,omitempty"`
-	// Auth explains why the signed parts were skipped, e.g. bad_timestamp.
-	Auth string `json:"auth,omitempty"`
 }
 
 func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
@@ -108,20 +102,10 @@ func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 		out.Closures = d
 	}
 
-	if r.Header.Get(auth.HeaderDeviceID) != "" {
-		id, err := c.Auth.Identify(r)
-		switch {
-		case err != nil:
-			out.Auth = err.Error()
-		case !c.allowed(id):
-			out.Auth = "magma_access_denied"
-		default:
-			if err := c.addSigned(r, &out, q.Get("magma"), cursor); err != nil {
-				c.Log.Warn("sync signed parts", "err", err)
-				httpx.Error(w, http.StatusInternalServerError, "internal", "")
-				return
-			}
-		}
+	if err := c.addHazards(r, &out, q.Get("magma"), cursor); err != nil {
+		c.Log.Warn("sync hazards", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "internal", "")
+		return
 	}
 
 	if out == (syncResponse{}) {
@@ -131,12 +115,7 @@ func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, out)
 }
 
-func (c Sync) allowed(id string) bool {
-	_, ok := c.MagmaAllowed[id]
-	return ok
-}
-
-func (c Sync) addSigned(r *http.Request, out *syncResponse, magmaVersion string, cursor int64) error {
+func (c Sync) addHazards(r *http.Request, out *syncResponse, magmaVersion string, cursor int64) error {
 	if c.Magma != nil {
 		// Status reads only the local cache; it never calls MAGMA upstream.
 		if st, err := c.Magma.Status(r.Context()); err == nil {
