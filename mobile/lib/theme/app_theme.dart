@@ -11,7 +11,7 @@ abstract final class AppColors {
   static const Color dragHandle = Color(0xFFD1D5DB);
 
   // Status / icon accents from design
-  static const Color iconBlue = Color(0xFF0040FF);
+  static const Color iconBlue = primaryBlue;
   static const Color iconRed = Color(0xFFE11D1D);
   static const Color iconAmber = Color(0xFFFACC15);
   static const Color shadow = Color(0x1F000000);

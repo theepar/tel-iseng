@@ -46,61 +46,49 @@ class HazardInfoCard extends StatelessWidget {
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _MetricSlot(
-                      label: AppStrings.metricTimeLabel,
-                      icon: const Icon(
-                        Icons.access_time,
-                        color: AppColors.iconBlue,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _MetricSlot(
+                    label: AppStrings.metricTimeLabel,
+                    icon: const Icon(
+                      Icons.access_time,
+                      color: AppColors.iconBlue,
+                      size: 24,
+                    ),
+                    value: summary.timeValue,
+                  ),
+                ),
+                Expanded(
+                  child: _MetricSlot(
+                    label: AppStrings.metricScaleLabel,
+                    icon: const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CustomPaint(
+                        painter: _SeismicPulsePainter(
+                          color: AppColors.iconRed,
+                        ),
+                      ),
+                    ),
+                    value: summary.scaleValue,
+                  ),
+                ),
+                Expanded(
+                  child: _MetricSlot(
+                    label: AppStrings.metricDistanceLabel,
+                    icon: Transform.rotate(
+                      angle: -math.pi / 4,
+                      child: const Icon(
+                        Icons.straighten,
+                        color: AppColors.iconAmber,
                         size: 24,
                       ),
-                      value: summary.timeValue,
                     ),
+                    value: summary.distanceValue,
                   ),
-                  const VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: AppColors.divider,
-                  ),
-                  Expanded(
-                    child: _MetricSlot(
-                      label: AppStrings.metricScaleLabel,
-                      icon: const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CustomPaint(
-                          painter: _SeismicPulsePainter(
-                            color: AppColors.iconRed,
-                          ),
-                        ),
-                      ),
-                      value: summary.scaleValue,
-                    ),
-                  ),
-                  const VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: AppColors.divider,
-                  ),
-                  Expanded(
-                    child: _MetricSlot(
-                      label: AppStrings.metricDistanceLabel,
-                      icon: Transform.rotate(
-                        angle: -math.pi / 4,
-                        child: const Icon(
-                          Icons.straighten,
-                          color: AppColors.iconAmber,
-                          size: 24,
-                        ),
-                      ),
-                      value: summary.distanceValue,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),

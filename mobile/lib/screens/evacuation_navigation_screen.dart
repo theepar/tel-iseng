@@ -102,6 +102,20 @@ class _EvacuationNavigationScreenState
     Navigator.of(context).pop();
   }
 
+  void _openExpandedMap() {
+    final current = _steps[_activeStepIndex];
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _FullScreenRouteMap(
+          stepNumber: _activeStepIndex + 1,
+          totalSteps: _steps.length,
+          step: current,
+          routePoints: _steps.map((s) => s.point).toList(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = _steps[_activeStepIndex];
@@ -147,6 +161,7 @@ class _EvacuationNavigationScreenState
               activePoint: current.point,
               onZoomIn: () => _zoomBy(1),
               onZoomOut: () => _zoomBy(-1),
+              onExpand: _openExpandedMap,
             ),
             const SizedBox(height: 14),
             _DestinationActionCard(
@@ -229,7 +244,7 @@ class _DarkInstructionBanner extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF3898FF),
+                    color: AppColors.primaryBlue,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -266,6 +281,7 @@ class _EmbeddedRouteMap extends StatelessWidget {
     required this.activePoint,
     required this.onZoomIn,
     required this.onZoomOut,
+    required this.onExpand,
   });
 
   final MapController mapController;
@@ -273,6 +289,7 @@ class _EmbeddedRouteMap extends StatelessWidget {
   final LatLng activePoint;
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
+  final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
@@ -358,6 +375,12 @@ class _EmbeddedRouteMap extends StatelessWidget {
                     icon: Icons.remove,
                     semanticLabel: AppStrings.zoomOutLabel,
                     onPressed: onZoomOut,
+                  ),
+                  const SizedBox(height: 6),
+                  _MiniZoomButton(
+                    icon: Icons.open_in_full_rounded,
+                    semanticLabel: AppStrings.activeNavExpandMap,
+                    onPressed: onExpand,
                   ),
                 ],
               ),
@@ -604,6 +627,139 @@ class _RouteStepTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FullScreenRouteMap extends StatefulWidget {
+  const _FullScreenRouteMap({
+    required this.stepNumber,
+    required this.totalSteps,
+    required this.step,
+    required this.routePoints,
+  });
+
+  final int stepNumber;
+  final int totalSteps;
+  final _NavStep step;
+  final List<LatLng> routePoints;
+
+  @override
+  State<_FullScreenRouteMap> createState() => _FullScreenRouteMapState();
+}
+
+class _FullScreenRouteMapState extends State<_FullScreenRouteMap> {
+  final MapController _mapController = MapController();
+
+  void _zoomBy(double delta) {
+    final camera = _mapController.camera;
+    final nextZoom = (camera.zoom + delta).clamp(4.0, 18.0);
+    _mapController.move(camera.center, nextZoom);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final topPadding = MediaQuery.paddingOf(context).top;
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: widget.step.point,
+              initialZoom: 14.0,
+              minZoom: 4.0,
+              maxZoom: 18.0,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'id.teliseng.tel_iseng',
+              ),
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: widget.routePoints,
+                    strokeWidth: 5.0,
+                    color: AppColors.primaryBlue,
+                  ),
+                ],
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: widget.step.point,
+                    width: 24,
+                    height: 24,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryBlue,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Positioned(
+            top: topPadding + 12,
+            left: 16,
+            right: 16,
+            child: _DarkInstructionBanner(
+              stepNumber: widget.stepNumber,
+              totalSteps: widget.totalSteps,
+              step: widget.step,
+            ),
+          ),
+          Positioned(
+            right: 16,
+            bottom: bottomPadding + 24,
+            child: Column(
+              children: [
+                _MiniZoomButton(
+                  icon: Icons.add,
+                  semanticLabel: AppStrings.zoomInLabel,
+                  onPressed: () => _zoomBy(1),
+                ),
+                const SizedBox(height: 8),
+                _MiniZoomButton(
+                  icon: Icons.remove,
+                  semanticLabel: AppStrings.zoomOutLabel,
+                  onPressed: () => _zoomBy(-1),
+                ),
+                const SizedBox(height: 8),
+                _MiniZoomButton(
+                  icon: Icons.close_fullscreen_rounded,
+                  semanticLabel: AppStrings.activeNavCollapseMap,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 16,
+            bottom: bottomPadding + 24,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                AppStrings.osmAttribution,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

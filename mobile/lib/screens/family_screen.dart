@@ -11,7 +11,7 @@ class _FamilyMember {
   const _FamilyMember({
     required this.initial,
     required this.name,
-    required this.relationAndUpdated,
+    required this.lastUpdated,
     required this.location,
     required this.distance,
     required this.status,
@@ -19,19 +19,19 @@ class _FamilyMember {
 
   final String initial;
   final String name;
-  final String relationAndUpdated;
+  final String lastUpdated;
   final String location;
   final String distance;
   final FamilyMemberStatus status;
 
   _FamilyMember copyWith({
     FamilyMemberStatus? status,
-    String? relationAndUpdated,
+    String? lastUpdated,
   }) {
     return _FamilyMember(
       initial: initial,
       name: name,
-      relationAndUpdated: relationAndUpdated ?? this.relationAndUpdated,
+      lastUpdated: lastUpdated ?? this.lastUpdated,
       location: location,
       distance: distance,
       status: status ?? this.status,
@@ -49,17 +49,17 @@ class FamilyScreen extends StatefulWidget {
 class _FamilyScreenState extends State<FamilyScreen> {
   final List<_FamilyMember> _members = [
     const _FamilyMember(
-      initial: 'I',
-      name: 'Ibu Sari Wulandari',
-      relationAndUpdated: 'Ibu · 2 menit lalu',
+      initial: 'S',
+      name: 'Sari Wulandari',
+      lastUpdated: '2 menit lalu',
       location: 'GOR Pakem – Posko Medis',
       distance: '11.2 km',
       status: FamilyMemberStatus.safe,
     ),
     const _FamilyMember(
-      initial: 'B',
-      name: 'Bapak Hendra Pratama',
-      relationAndUpdated: 'Ayah · 5 menit lalu',
+      initial: 'H',
+      name: 'Hendra Pratama',
+      lastUpdated: '5 menit lalu',
       location: 'Jl. Kaliurang KM 15 (Rute Hijau)',
       distance: '8.6 km',
       status: FamilyMemberStatus.evacuating,
@@ -67,7 +67,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     const _FamilyMember(
       initial: 'N',
       name: 'Nadia Kusuma',
-      relationAndUpdated: 'Anak · 12 menit lalu',
+      lastUpdated: '12 menit lalu',
       location: 'Universitas Islam Indonesia',
       distance: '5.4 km',
       status: FamilyMemberStatus.safe,
@@ -104,7 +104,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     setState(() {
       _members[index] = _members[index].copyWith(
         status: FamilyMemberStatus.safe,
-        relationAndUpdated: 'Ayah · Baru saja',
+        lastUpdated: 'Baru saja',
       );
     });
   }
@@ -228,7 +228,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 _FamilyMember(
                   initial: displayName[0].toUpperCase(),
                   name: displayName,
-                  relationAndUpdated: 'Anggota · Baru bergabung',
+                  lastUpdated: 'Baru bergabung',
                   location: 'Terhubung via kode $code',
                   distance: '0.1 km',
                   status: FamilyMemberStatus.checkIn,
@@ -587,7 +587,7 @@ class _GatheringPointBanner extends StatelessWidget {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.4,
-                    color: Color(0xFF3898FF),
+                    color: AppColors.primaryBlue,
                   ),
                 ),
                 SizedBox(height: 2),
@@ -704,7 +704,7 @@ class _FamilyMemberCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      member.relationAndUpdated,
+                      member.lastUpdated,
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textMuted,
@@ -732,39 +732,32 @@ class _FamilyMemberCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F6),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.location_on,
-                  size: 16,
-                  color: AppColors.primaryBlue,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    member.location,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                Text(
-                  member.distance,
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on,
+                size: 16,
+                color: AppColors.primaryBlue,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  member.location,
                   style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textMuted,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-              ],
-            ),
+              ),
+              Text(
+                member.distance,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
           ),
           if (!isSafe) ...[
             const SizedBox(height: 10),

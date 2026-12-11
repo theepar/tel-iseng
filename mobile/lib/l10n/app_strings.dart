@@ -66,6 +66,7 @@ abstract final class AppStrings {
   static const String evacuationMetricCapacityValue = '285 slot';
   static const String evacuationMetricCapacityLabel = 'Kapasitas';
   static const String evacuationCardTitle = 'Rute Menuju Posko';
+  static const String evacuationShelterCardTitle = 'Posko Evakuasi Terdekat';
   static const String evacuationShelterAddress =
       'Barak Pengungsian Glagaharjo — Jl. Cangkringan KM 4, Sleman';
   static const String evacuationRouteNote =
@@ -73,6 +74,13 @@ abstract final class AppStrings {
   static const String evacuationOfficialDisclaimer =
       'Rute resmi — perhatikan kondisi jalan';
   static const String evacuationStartButton = 'Mulai Navigasi Evakuasi';
+  static const String safeDistanceTitle = 'Status Jarak Aman (GPS)';
+  static const String safeDistanceOutsideStatus =
+      'Sudah Aman · Di Luar Radius 7 km';
+  static const String safeDistanceInsideStatus =
+      'Belum Aman · Di Dalam Radius 7 km';
+  static const String safeDistanceLimitLabel = 'Batas aman: 7.0 km dari puncak';
+  static const String safeDistanceAutoGps = 'Deteksi GPS otomatis aktif';
 
   // Active evacuation navigation screen
   static const String activeNavTitle = 'Navigasi Evakuasi Aktif';
@@ -86,6 +94,8 @@ abstract final class AppStrings {
   static const String activeNavMarkedSafeMsg =
       'Status aman di posko tercatat.';
   static const String activeNavAllStepsTitle = 'Panduan Jalur Lengkap';
+  static const String activeNavExpandMap = 'Perluas peta';
+  static const String activeNavCollapseMap = 'Kecilkan peta';
 
   // Family screen (Lingkar Keluarga)
   static const String familyTitle = 'Lingkar Keluarga';

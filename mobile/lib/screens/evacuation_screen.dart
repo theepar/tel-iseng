@@ -24,6 +24,10 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
   static const double _initialZoom = 12.5;
+  static const double _safeRadiusKm = 7.0;
+
+  static const LatLng _merapiPeak = LatLng(-7.5407, 110.4457);
+  static const LatLng _userPosition = LatLng(-7.6267, 110.4567);
 
   // Glagaharjo shelter & sample official route near Merapi (Sleman)
   static const LatLng _shelterPoint = LatLng(-7.6267, 110.4567);
@@ -33,6 +37,11 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
     LatLng(-7.6165, 110.4545),
     _shelterPoint,
   ];
+
+  double get _distanceFromHazardKm {
+    const distance = Distance();
+    return distance.as(LengthUnit.Meter, _userPosition, _merapiPeak) / 1000.0;
+  }
 
   void _zoomBy(double delta) {
     final camera = _mapController.camera;
@@ -81,7 +90,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
               CircleLayer(
                 circles: [
                   CircleMarker(
-                    point: const LatLng(-7.5407, 110.4457),
+                    point: _merapiPeak,
                     radius: 7000,
                     useRadiusInMeter: true,
                     color: AppColors.iconRed.withValues(alpha: 0.14),
@@ -92,30 +101,51 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
               ),
             MarkerLayer(
               markers: [
-                Marker(
-                  point: _shelterPoint,
-                  width: 38,
-                  height: 38,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF16A34A),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2.5),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.shadow,
-                          blurRadius: 6,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
+                if (_selectedFilter == EvacuationFilter.safeDistance)
+                  Marker(
+                    point: _userPosition,
+                    width: 26,
+                    height: 26,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryBlue,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: AppColors.shadow,
+                            blurRadius: 6,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.shield,
-                      color: Colors.white,
-                      size: 18,
+                  )
+                else
+                  Marker(
+                    point: _shelterPoint,
+                    width: 38,
+                    height: 38,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF16A34A),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2.5),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: AppColors.shadow,
+                            blurRadius: 6,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.shield,
+                        color: Colors.white,
+                        size: 18,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ],
@@ -186,14 +216,26 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
           left: 16,
           right: 16,
           bottom: 16,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const _EvacuationMetricsCard(),
-              const SizedBox(height: 10),
-              _EvacuationRouteCard(onStartNavigation: _startNavigation),
-            ],
-          ),
+          child: _selectedFilter == EvacuationFilter.safeDistance
+              ? _SafeDistanceGpsCard(
+                  distanceKm: _distanceFromHazardKm,
+                  safeRadiusKm: _safeRadiusKm,
+                  userPosition: _userPosition,
+                  onStartNavigation: _startNavigation,
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _EvacuationMetricsCard(),
+                    const SizedBox(height: 10),
+                    _EvacuationRouteCard(
+                      title: _selectedFilter == EvacuationFilter.shelter
+                          ? AppStrings.evacuationShelterCardTitle
+                          : AppStrings.evacuationCardTitle,
+                      onStartNavigation: _startNavigation,
+                    ),
+                  ],
+                ),
         ),
       ],
     );
@@ -214,7 +256,7 @@ class _TopFilterPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFF5494FF) : AppColors.surfaceWhite,
+      color: selected ? AppColors.primaryBlue : AppColors.surfaceWhite,
       borderRadius: BorderRadius.circular(22),
       elevation: 3,
       shadowColor: AppColors.shadow,
@@ -362,9 +404,11 @@ class _EvacMetricSlot extends StatelessWidget {
 
 class _EvacuationRouteCard extends StatelessWidget {
   const _EvacuationRouteCard({
+    required this.title,
     required this.onStartNavigation,
   });
 
+  final String title;
   final VoidCallback onStartNavigation;
 
   @override
@@ -386,9 +430,9 @@ class _EvacuationRouteCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            AppStrings.evacuationCardTitle,
-            style: TextStyle(
+          Text(
+            title,
+            style: const TextStyle(
               fontSize: 16.5,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -424,7 +468,7 @@ class _EvacuationRouteCard extends StatelessWidget {
             height: 46,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF5494FF),
+                backgroundColor: AppColors.primaryBlue,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),
@@ -479,6 +523,181 @@ class _RouteInfoRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SafeDistanceGpsCard extends StatelessWidget {
+  const _SafeDistanceGpsCard({
+    required this.distanceKm,
+    required this.safeRadiusKm,
+    required this.userPosition,
+    required this.onStartNavigation,
+  });
+
+  final double distanceKm;
+  final double safeRadiusKm;
+  final LatLng userPosition;
+  final VoidCallback onStartNavigation;
+
+  @override
+  Widget build(BuildContext context) {
+    final isSafe = distanceKm >= safeRadiusKm;
+    final badgeBg =
+        isSafe ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
+    final badgeFg =
+        isSafe ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+
+    final lat = userPosition.latitude.abs().toStringAsFixed(4);
+    final lng = userPosition.longitude.abs().toStringAsFixed(4);
+    final latDir = userPosition.latitude < 0 ? 'LS' : 'LU';
+    final lngDir = userPosition.longitude >= 0 ? 'BT' : 'BB';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                AppStrings.safeDistanceTitle,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Icon(
+                isSafe ? Icons.verified_user : Icons.warning_amber_rounded,
+                size: 20,
+                color: badgeFg,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: badgeBg,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              isSafe
+                  ? AppStrings.safeDistanceOutsideStatus
+                  : AppStrings.safeDistanceInsideStatus,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: badgeFg,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${distanceKm.toStringAsFixed(1)} km',
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'dari puncak',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            AppStrings.safeDistanceLimitLabel,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'GPS: $lat° $latDir, $lng° $lngDir',
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF16A34A),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                AppStrings.safeDistanceAutoGps,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          if (!isSafe) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryBlue,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: onStartNavigation,
+                icon: const Icon(
+                  Icons.near_me,
+                  size: 17,
+                  color: Colors.white,
+                ),
+                label: const Text(
+                  AppStrings.evacuationStartButton,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
