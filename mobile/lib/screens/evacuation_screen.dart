@@ -20,6 +20,8 @@ class EvacuationScreen extends StatefulWidget {
 }
 
 class _EvacuationScreenState extends State<EvacuationScreen> {
+  late final TileProvider _tileProvider = AppData.instance.tileProvider();
+
   final MapController _mapController = MapController();
 
   EvacuationFilter _selectedFilter = EvacuationFilter.shelter;
@@ -122,6 +124,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'id.teliseng.tel_iseng',
+              tileProvider: _tileProvider,
             ),
             if (hasActiveEvac &&
                 _selectedFilter == EvacuationFilter.route &&

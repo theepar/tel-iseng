@@ -626,6 +626,8 @@ class _DisasterEventMapScreen extends StatefulWidget {
 }
 
 class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen> {
+  late final TileProvider _tileProvider = AppData.instance.tileProvider();
+
   final MapController _mapController = MapController();
 
   void _zoomBy(double delta) {
@@ -654,6 +656,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen> {
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'id.teliseng.tel_iseng',
+                tileProvider: _tileProvider,
               ),
               MarkerLayer(
                 markers: [

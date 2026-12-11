@@ -41,6 +41,8 @@ class EvacuationNavigationScreen extends StatefulWidget {
 
 class _EvacuationNavigationScreenState
     extends State<EvacuationNavigationScreen> {
+  late final TileProvider _tileProvider = AppData.instance.tileProvider();
+
   final MapController _mapController = MapController();
   int _activeStepIndex = 0;
 
@@ -235,6 +237,7 @@ class _EvacuationNavigationScreenState
               step: current,
               routePoints: _steps.map((s) => s.point).toList(),
               activePoint: current.point,
+              tileProvider: _tileProvider,
               onZoomIn: () => _zoomBy(1),
               onZoomOut: () => _zoomBy(-1),
               onExpand: _openExpandedMap,
@@ -358,11 +361,13 @@ class _EmbeddedRouteMap extends StatelessWidget {
     required this.step,
     required this.routePoints,
     required this.activePoint,
+    required this.tileProvider,
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onExpand,
   });
 
+  final TileProvider tileProvider;
   final MapController mapController;
   final int stepNumber;
   final int totalSteps;
@@ -394,6 +399,7 @@ class _EmbeddedRouteMap extends StatelessWidget {
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'id.teliseng.tel_iseng',
+                  tileProvider: tileProvider,
                 ),
                 PolylineLayer(
                   polylines: [
@@ -739,6 +745,8 @@ class _FullScreenRouteMap extends StatefulWidget {
 }
 
 class _FullScreenRouteMapState extends State<_FullScreenRouteMap> {
+  late final TileProvider _tileProvider = AppData.instance.tileProvider();
+
   final MapController _mapController = MapController();
 
   void _zoomBy(double delta) {
@@ -767,6 +775,7 @@ class _FullScreenRouteMapState extends State<_FullScreenRouteMap> {
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'id.teliseng.tel_iseng',
+                tileProvider: _tileProvider,
               ),
               PolylineLayer(
                 polylines: [

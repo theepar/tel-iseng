@@ -17,6 +17,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  late final TileProvider _tileProvider = AppData.instance.tileProvider();
+
   final MapController _mapController = MapController();
 
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
@@ -101,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'id.teliseng.tel_iseng',
+              tileProvider: _tileProvider,
             ),
             MarkerLayer(
               markers: [

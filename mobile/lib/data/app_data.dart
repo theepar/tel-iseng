@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -18,6 +19,7 @@ import 'services/notification_service.dart';
 import 'services/sos_service.dart';
 import 'store/local_store.dart';
 import 'sync/sync_service.dart';
+import 'tiles/offline_tiles.dart';
 
 class HazardEvent {
   const HazardEvent({
@@ -52,6 +54,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     required this.forums,
     required this.location,
     required this.notifications,
+    required this.tiles,
   }) : isLive = true;
 
   static AppData instance = AppData._demo();
@@ -66,6 +69,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   late final ForumService forums;
   late final LocationService location;
   late final NotificationService notifications;
+  late final OfflineTiles tiles;
 
   Timer? _timer;
   StreamSubscription<List<ConnectivityResult>>? _connectivity;
@@ -89,6 +93,11 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       forums: ForumService(api),
       location: LocationService(),
       notifications: NotificationService(),
+      tiles: createOfflineTiles(
+        regionSlug: AppConfig.defaultRegionSlug,
+        apiBaseUrl: AppConfig.apiBaseUrl,
+        store: store,
+      ),
     );
     data._rebuild();
     return data;
@@ -119,7 +128,17 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       forums: ForumService(api),
       location: LocationService(),
       notifications: NotificationService(),
+      tiles: createOfflineTiles(
+        regionSlug: AppConfig.defaultRegionSlug,
+        apiBaseUrl: AppConfig.apiBaseUrl,
+        store: store,
+      ),
     );
+    try {
+      await data.tiles.init();
+    } catch (e) {
+      debugPrint('offline tiles init failed: $e');
+    }
     instance = data;
     data._rebuild();
     data._start();
@@ -127,6 +146,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   void _start() {
     location.addListener(_onLocation);
+    tiles.addListener(notifyListeners);
     family.addListener(notifyListeners);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_bootstrap());
@@ -184,6 +204,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
       await sos.flush();
+      unawaited(tiles.ensure(sync.tiles));
     } finally {
       _syncing = false;
       notifyListeners();
@@ -196,6 +217,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   static const LatLng _demoUser = LatLng(-7.6267, 110.4567);
+
+  TileProvider tileProvider() =>
+      isLive ? tiles.provider() : NetworkTileProvider();
 
   bool get useGps => isLive && store.getBool('settings.precise_location', true);
 
