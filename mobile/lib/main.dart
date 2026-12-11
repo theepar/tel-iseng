@@ -5,7 +5,7 @@ import 'l10n/app_strings.dart';
 import 'screens/evacuation_screen.dart';
 import 'screens/family_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/placeholder_tab_screen.dart';
+import 'screens/volunteer_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/sos_sheet.dart';
 import 'widgets/tel_iseng_bottom_nav.dart';
@@ -66,11 +66,7 @@ class _AppShellState extends State<AppShell> {
           HomeScreen(),
           EvacuationScreen(),
           FamilyScreen(),
-          PlaceholderTabScreen(
-            icon: Icons.verified_user_outlined,
-            title: AppStrings.volunteerTitle,
-            subtitle: '',
-          ),
+          VolunteerScreen(),
         ],
       ),
       bottomNavigationBar: TelIsengBottomNav(

@@ -127,7 +127,11 @@ abstract final class AppStrings {
   static const String familyCodeCopied = 'Kode keluarga disalin.';
   static const String familyJoinedSuccess =
       'Terhubung ke Lingkar Keluarga dengan kode.';
-  static const String volunteerTitle = 'Relawan';
+  // Volunteer screen (Relawan Lapangan)
+  static const String volunteerTitle = 'Relawan Lapangan';
+  static const String volunteerNeedLabel = 'Kebutuhan Relawan';
+  static const String volunteerLogisticsLabel =
+      'Kebutuhan Logistik & Peralatan';
   static const String volunteerSubtitle =
       'Pantau laporan SOS dari perangkat sekitar dan validasi tanda tangan paket.';
 }

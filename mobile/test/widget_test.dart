@@ -70,5 +70,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.familyCodeSheetTitle), findsOneWidget);
     expect(find.text(AppStrings.familyJoinButton), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.navVolunteer));
+    await tester.pump();
+    expect(find.text(AppStrings.volunteerTitle), findsOneWidget);
+    expect(find.text('Gunung Api'), findsOneWidget);
+    expect(
+      find.text('Distribusi Masker N95 & Logistik Posko'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Distribusi Masker N95 & Logistik Posko'));
+    await tester.pumpAndSettle();
+    expect(find.text('14/20 orang'), findsOneWidget);
+    expect(find.text('Masker N95'), findsOneWidget);
   });
 }
