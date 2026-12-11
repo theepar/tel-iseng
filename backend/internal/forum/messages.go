@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -49,11 +48,6 @@ type NewMessage struct {
 	Text        string
 }
 
-type body struct {
-	Name string `json:"n"`
-	Text string `json:"t"`
-}
-
 func Tag(deviceID string) string {
 	r := []rune(strings.ToUpper(deviceID))
 	if len(r) > 4 {
@@ -62,8 +56,24 @@ func Tag(deviceID string) string {
 	return string(r)
 }
 
-func aad(forumID, deviceID, clientID string) []byte {
-	return []byte(strings.Join([]string{"tel-iseng-v1", "forum-msg", forumID, deviceID, clientID}, "\n"))
+func validID(id string) bool {
+	if len(id) < 8 || len(id) > 64 {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func cleanName(s string) (string, error) {
+	out, err := textsafe.Line(s, 0, MaxDisplayName, textsafe.NeedVisible)
+	if err != nil {
+		return "", ErrBadMessage
+	}
+	return out, nil
 }
 
 func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessage) (*Message, error) {
@@ -72,7 +82,7 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	}
 	text := strings.TrimSpace(in.Text)
 	for _, r := range text {
-		if unsafeRune(r, false) {
+		if textsafe.UnsafeRune(r, false) {
 			return nil, ErrBadMessage
 		}
 	}
@@ -80,16 +90,18 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	if n := utf8.RuneCountInString(text); n < 1 || n > MaxText || !textsafe.Visible(text) {
 		return nil, ErrBadMessage
 	}
-	name, err := cleanLine(in.DisplayName, 0, MaxDisplayName, textsafe.NeedVisible)
+	name, err := cleanName(in.DisplayName)
 	if err != nil {
-		return nil, ErrBadMessage
+		return nil, err
 	}
 	if name == "" {
 		name = groups.DefaultDisplayName(deviceID)
 	}
+	if err := s.syncRegion(ctx, regionOf(forumID)); err != nil {
+		return nil, err
+	}
 	nowT := s.Now()
 	now := nowT.Unix()
-
 	if err := s.sweep(ctx, now, false); err != nil {
 		return nil, err
 	}
@@ -100,10 +112,8 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	}
 	defer tx.Rollback()
 
-	var status, creator string
-	var activity int64
-	err = tx.QueryRowContext(ctx, `SELECT status, last_activity_at, device_id FROM forums WHERE id = ?`, forumID).
-		Scan(&status, &activity, &creator)
+	var status string
+	err = tx.QueryRowContext(ctx, `SELECT status FROM forums WHERE id = ?`, forumID).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -111,22 +121,27 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 		return nil, err
 	}
 
-	if m, err := s.readOwn(ctx, tx, forumID, deviceID, in.ClientID); err == nil {
-		return m, nil
-	} else if !errors.Is(err, sql.ErrNoRows) {
+	var own Message
+	err = tx.QueryRowContext(ctx, `SELECT id, name, text, created_at FROM forum_messages
+		WHERE forum_id = ? AND device_id = ? AND client_id = ?`, forumID, deviceID, in.ClientID).
+		Scan(&own.ID, &own.Name, &own.Text, &own.CreatedAt)
+	if err == nil {
+		own.Tag = Tag(deviceID)
+		return &own, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
 
-	if status != "open" || activity <= now-int64(IdleClose/time.Second) {
+	if status != "open" {
 		return nil, ErrClosed
 	}
 	if s.recent.seen(deviceID, text, nowT) {
 		return nil, ErrDuplicateText
 	}
 
-	sealed := s.seal.Seal(mustJSON(body{Name: name, Text: text}), aad(forumID, deviceID, in.ClientID))
-	res, err := tx.ExecContext(ctx, `INSERT INTO forum_messages (forum_id, device_id, client_id, body, created_at)
-		VALUES (?, ?, ?, ?, ?)`, forumID, deviceID, in.ClientID, sealed, now)
+	res, err := tx.ExecContext(ctx, `INSERT INTO forum_messages (forum_id, device_id, client_id, name, text, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, forumID, deviceID, in.ClientID, name, text, now)
 	if err != nil {
 		return nil, err
 	}
@@ -134,17 +149,12 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	if err != nil {
 		return nil, err
 	}
-	refresh, err := countsAsActivity(ctx, tx, deviceID, creator, now)
-	if err != nil {
-		return nil, err
-	}
 	trimmed, err := trimForum(ctx, tx, forumID, s.MaxMessagesPerForum)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE forums SET message_count = message_count + 1 - ?,
-		last_activity_at = CASE WHEN ? THEN ? ELSE last_activity_at END WHERE id = ?`,
-		trimmed, refresh, now, forumID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE forums SET message_count = message_count + 1 - ? WHERE id = ?`,
+		trimmed, forumID); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -152,21 +162,6 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	}
 	s.recent.remember(deviceID, text, nowT)
 	return &Message{ID: id, Name: name, Tag: Tag(deviceID), Text: text, CreatedAt: now}, nil
-}
-
-func countsAsActivity(ctx context.Context, tx *sql.Tx, deviceID, creator string, now int64) (bool, error) {
-	if deviceID == creator {
-		return false, nil
-	}
-	var created int64
-	err := tx.QueryRowContext(ctx, `SELECT created_at FROM devices WHERE device_id = ?`, deviceID).Scan(&created)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return now-created >= int64(MinActivityDeviceAge/time.Second), nil
 }
 
 func trimForum(ctx context.Context, tx *sql.Tx, forumID string, max int) (int64, error) {
@@ -181,35 +176,11 @@ func trimForum(ctx context.Context, tx *sql.Tx, forumID string, max int) (int64,
 	return res.RowsAffected()
 }
 
-func (s *Store) readOwn(ctx context.Context, tx *sql.Tx, forumID, deviceID, clientID string) (*Message, error) {
-	var m Message
-	var sealed []byte
-	err := tx.QueryRowContext(ctx, `SELECT id, body, created_at FROM forum_messages
-		WHERE forum_id = ? AND device_id = ? AND client_id = ?`, forumID, deviceID, clientID).Scan(&m.ID, &sealed, &m.CreatedAt)
-	if err != nil {
-		return nil, err
-	}
-	if !s.open(&m, sealed, forumID, deviceID, clientID) {
-		return nil, errors.New("forum: stored message cannot be opened")
-	}
-	return &m, nil
-}
-
-func (s *Store) open(m *Message, sealed []byte, forumID, deviceID, clientID string) bool {
-	plain, err := s.seal.Open(sealed, aad(forumID, deviceID, clientID))
-	if err != nil {
-		return false
-	}
-	var b body
-	if json.Unmarshal(plain, &b) != nil {
-		return false
-	}
-	m.Name, m.Text, m.Tag = b.Name, b.Text, Tag(deviceID)
-	return true
-}
-
 func (s *Store) Messages(ctx context.Context, forumID string, after int64, limit int) (*Page, error) {
 	limit = min(max(limit, 1), MaxPage)
+	if err := s.syncRegion(ctx, regionOf(forumID)); err != nil {
+		return nil, err
+	}
 	now := s.Now().Unix()
 
 	var one int
@@ -222,7 +193,7 @@ func (s *Store) Messages(ctx context.Context, forumID string, after int64, limit
 		return nil, err
 	}
 
-	rows, err := s.db.QueryContext(ctx, `SELECT id, device_id, client_id, body, created_at FROM forum_messages
+	rows, err := s.db.QueryContext(ctx, `SELECT id, device_id, name, text, created_at FROM forum_messages
 		WHERE forum_id = ? AND id > ? AND created_at > ? ORDER BY id LIMIT ?`,
 		forumID, max(after, 0), now-int64(MessageRetention/time.Second), limit+1)
 	if err != nil {
@@ -230,32 +201,20 @@ func (s *Store) Messages(ctx context.Context, forumID string, after int64, limit
 	}
 	defer rows.Close()
 	page := &Page{Items: []Message{}}
-	n := 0
 	for rows.Next() {
 		var m Message
-		var device, client string
-		var sealed []byte
-		if err := rows.Scan(&m.ID, &device, &client, &sealed, &m.CreatedAt); err != nil {
+		var device string
+		if err := rows.Scan(&m.ID, &device, &m.Name, &m.Text, &m.CreatedAt); err != nil {
 			return nil, err
 		}
-		n++
-		if n > limit {
+		if len(page.Items) == limit {
 			page.More = true
 			break
 		}
-		if s.open(&m, sealed, forumID, device, client) {
-			page.Items = append(page.Items, m)
-		}
+		m.Tag = Tag(device)
+		page.Items = append(page.Items, m)
 	}
 	return page, rows.Err()
-}
-
-func mustJSON(v any) []byte {
-	b, err := json.Marshal(v)
-	if err != nil {
-		panic(err)
-	}
-	return b
 }
 
 type recentTexts struct {

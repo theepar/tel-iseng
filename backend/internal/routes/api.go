@@ -1,7 +1,7 @@
 package routes
 
 import (
-	"crypto/rand"
+	"context"
 	"database/sql"
 	"log/slog"
 	"net/http"
@@ -11,7 +11,6 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
-	"github.com/theepar/tel-iseng/backend/internal/chat"
 	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/controllers"
@@ -21,7 +20,6 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/ratelimit"
 	"github.com/theepar/tel-iseng/backend/internal/region"
-	"github.com/theepar/tel-iseng/backend/internal/seal"
 )
 
 const RegisterPerIPPerHour = 60
@@ -32,11 +30,7 @@ type Deps struct {
 	Regions *region.Store
 	Auth    *auth.Auth
 	Groups  *groups.Service
-	Chat    *chat.Service
-	// Seal seals public forum messages at rest. Tests may leave it nil, which
-	// uses a random key that is lost on restart. Forum overrides the store.
-	Seal                *seal.Sealer
-	Forum               *forum.Store
+	Forum   *forum.Store
 	Magma               *magma.Aggregator
 	MagmaAllowedDevices map[string]struct{}
 	Alerts              *alerts.Store
@@ -55,16 +49,10 @@ func New(d Deps) http.Handler {
 		DeviceLimit: ratelimit.New(20, time.Hour), IPLimit: ratelimit.New(60, time.Hour),
 	}
 	if d.Forum == nil {
-		if d.Seal == nil {
-			key := make([]byte, 32)
-			rand.Read(key)
-			d.Seal, _ = seal.New(key)
-		}
-		d.Forum = forum.NewStore(d.DB, d.Regions, d.Seal)
+		d.Forum = forum.NewStore(d.DB, d.Regions, PoskoSource(sites))
 	}
 	forumAPI := controllers.Forums{
-		Store: d.Forum, Log: d.Log, Identify: d.Auth.Identify, TrustProxy: d.TrustProxy,
-		CreateDeviceLimit: ratelimit.New(10, time.Hour), CreateIPLimit: ratelimit.New(30, time.Hour),
+		Store: d.Forum, Log: d.Log, TrustProxy: d.TrustProxy,
 		PostDeviceLimit: ratelimit.New(20, time.Minute), PostIPLimit: ratelimit.New(120, time.Minute),
 		PostIPDayLimit: ratelimit.New(3000, 24*time.Hour),
 	}
@@ -84,10 +72,6 @@ func New(d Deps) http.Handler {
 		ChangeGroupLim:  ratelimit.New(10, 10*time.Minute),
 	}
 	communityAPI := controllers.Community{Store: sites, Log: d.Log}
-	if d.Chat == nil {
-		d.Chat = chat.NewService(d.DB)
-	}
-	chatAPI := controllers.Chat{Svc: d.Chat, Log: d.Log, PostLimit: ratelimit.New(60, time.Minute)}
 
 	mux := http.NewServeMux()
 	signed := func(pattern string, handler http.HandlerFunc) {
@@ -134,10 +118,7 @@ func New(d Deps) http.Handler {
 	signed("POST /api/regions/{slug}/closures", closureAPI.Report)
 	signed("POST /api/regions/{slug}/closures/{closure}/votes", closureAPI.Vote)
 
-	// Public forums: reads need no signature, writes need a registered device.
 	mux.HandleFunc("GET /api/regions/{slug}/forums", forumAPI.Index)
-	signed("POST /api/regions/{slug}/forums", forumAPI.Create)
-	signed("POST /api/forums/{id}/close", forumAPI.Close)
 	mux.HandleFunc("GET /api/forums/{id}/messages", forumAPI.Messages)
 	signed("POST /api/forums/{id}/messages", forumAPI.Post)
 
@@ -152,12 +133,6 @@ func New(d Deps) http.Handler {
 	signed("POST /api/groups/{id}/kick/{device}", groupAPI.Kick)
 	signed("POST /api/groups/{id}/leave", groupAPI.Leave)
 	signed("GET /api/groups/{id}/events", groupAPI.Events)
-
-	signed("PUT /api/devices/me/enc-key", chatAPI.SetEncKey)
-	signed("GET /api/groups/{id}/keys", chatAPI.Keys)
-	signed("POST /api/groups/{id}/keys", chatAPI.PutKeys)
-	signed("GET /api/groups/{id}/messages", chatAPI.List)
-	signed("POST /api/groups/{id}/messages", chatAPI.Post)
 
 	signed("GET /api/groups/{id}/shelters", communityAPI.Shelters)
 	signed("POST /api/groups/{id}/shelters", communityAPI.Submit)
@@ -181,4 +156,23 @@ func limitByIP(next http.Handler, trustProxy bool) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func PoskoSource(sites *community.Store) forum.Source {
+	return func(ctx context.Context, slug string) ([]forum.Posko, error) {
+		pack, err := sites.Pack(ctx, slug, "")
+		if err != nil {
+			return nil, err
+		}
+		var out []forum.Posko
+		for _, s := range pack.Shelters {
+			if s.Type == "posko" && s.Active {
+				out = append(out, forum.Posko{
+					ID: s.ID, Name: s.Name, Address: s.Address, Description: s.Description, Needs: s.Needs,
+					Lat: s.Lat, Lng: s.Lng,
+				})
+			}
+		}
+		return out, nil
+	}
 }

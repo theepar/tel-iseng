@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Tel-Iseng API",
+    "title": "SIAGA API",
     "version": "1.0.0",
-    "description": "API backend **Tel-Iseng**, aplikasi siaga bencana (gunung api, gempa, tsunami, gerakan tanah) untuk wilayah `magelang-sleman`. HP menyimpan data untuk dipakai offline dan hanya mengambil perubahan saat ada sinyal.\n\n## Cara pakai\n1. `GET /api/regions`, lalu pilih `slug` wilayah.\n2. `GET /api/regions/{slug}/sync`, lalu simpan semua versi dan cursor di respons. Panggil lagi dengan nilai itu. Balasan `204` berarti tidak ada perubahan.\n3. Unduh peta offline dari `tiles.url`.\n4. Untuk menulis data, daftarkan HP dengan `POST /api/devices/register`, lalu tanda tangani setiap permintaan.\n\n## Tanda tangan\nEndpoint bergembok butuh header `X-Device-Id`, `X-Timestamp` dan `X-Signature`. Tanda tangani enam baris ini dengan ECDSA P-256:\n\n```\ntel-iseng-v1\nPOST\n/api/groups/zhc7gvblwq/messages?after=0\n1797000000\n5se37le5puaqsqvd\n<hex SHA-256 body>\n```\n\nJam HP boleh selisih paling banyak ±5 menit. Satu tanda tangan hanya bisa dipakai sekali.\n\n## Error dan batas\n- Error berbentuk `{\"error\": \"kode\"}`. Pakai `error` untuk logika aplikasi.\n- Terlalu sering mengirim permintaan dibalas `429 rate_limited` dengan header `Retry-After`. Batas umum 240 permintaan per menit per IP. Batas khusus ada di deskripsi endpoint.\n"
+    "description": "API backend **SIAGA** (Sistem Informasi Ancaman dan Navigasi Garda Aman), aplikasi siaga bencana (gunung api, gempa, tsunami, gerakan tanah) untuk wilayah `magelang-sleman`. HP menyimpan data untuk dipakai offline dan hanya mengambil perubahan saat ada sinyal.\n\n## Cara pakai\n1. `GET /api/regions`, lalu pilih `slug` wilayah.\n2. `GET /api/regions/{slug}/sync`, lalu simpan semua versi dan cursor di respons. Panggil lagi dengan nilai itu. Balasan `204` berarti tidak ada perubahan.\n3. Unduh peta offline dari `tiles.url`.\n4. Untuk menulis data, daftarkan HP dengan `POST /api/devices/register`, lalu tanda tangani setiap permintaan.\n\n## Tanda tangan\nEndpoint bergembok butuh header `X-Device-Id`, `X-Timestamp` dan `X-Signature`. Tanda tangani enam baris ini dengan ECDSA P-256:\n\n```\ntel-iseng-v1\nPOST\n/api/forums/magelang-sleman:shl-posko-1/messages\n1797000000\n5se37le5puaqsqvd\n<hex SHA-256 body>\n```\n\nJam HP boleh selisih paling banyak ±5 menit. Satu tanda tangan hanya bisa dipakai sekali.\n\n## Error dan batas\n- Error berbentuk `{\"error\": \"kode\"}`. Pakai `error` untuk logika aplikasi.\n- Terlalu sering mengirim permintaan dibalas `429 rate_limited` dengan header `Retry-After`. Batas umum 240 permintaan per menit per IP. Batas khusus ada di deskripsi endpoint.\n"
   },
   "tags": [
     {"name": "Server", "description": "Status proses server dan versi build yang sedang berjalan."},
@@ -24,12 +24,8 @@
       "description": "Kelompok keluarga atau warga, maksimal 100 anggota dan 20 kelompok per perangkat. Anggota baru masuk lewat kode undangan 6 karakter atau voucher offline. Kode berganti tiap 10 menit, atau tetap bila kelompok memilih kode sendiri. Anggota dikeluarkan lewat pemungutan suara dari anggota yang lebih lama."
     },
     {
-      "name": "Forum Kelompok",
-      "description": "Forum keluarga: obrolan kelompok yang terenkripsi end-to-end. Server hanya menyimpan ciphertext dan kunci grup yang sudah dibungkus. Pesan disimpan 30 hari."
-    },
-    {
-      "name": "Forum Publik",
-      "description": "Forum terbuka per wilayah untuk koordinasi warga, misalnya posko atau titik kumpul. Siapa pun boleh membaca tanpa tanda tangan. Perangkat terdaftar boleh membuat forum dan menulis. Pesan tidak dienkripsi end-to-end: disegel di database dengan kunci server, tetapi server dan semua pembaca API bisa membacanya. Tidak ada moderator, hanya pembuat forum yang bisa menutupnya."
+      "name": "Forum Posko",
+      "description": "Satu forum terbuka untuk setiap posko, dibuat dan ditutup otomatis oleh server mengikuti daftar posko. Forum membawa nama, alamat, titik di peta dan kebutuhan posko, jadi warga langsung tahu posko mana dan perlu apa. Siapa pun boleh membaca tanpa tanda tangan. Perangkat terdaftar boleh menulis. Pesan tidak dienkripsi dan bisa dibaca siapa saja. Tidak ada forum keluarga atau forum lain."
     },
     {
       "name": "Posko & SOS",
@@ -300,7 +296,7 @@
       "get": {
         "tags": ["Wilayah"],
         "summary": "Cek dan ambil semua perubahan dalam satu permintaan",
-        "description": "Klien mengirim versi yang sudah tersimpan. Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server membalas 204 tanpa body. Semua bagian publik dan tidak memerlukan tanda tangan, jadi HP dengan jam salah atau belum terdaftar tetap mendapat status dan peringatan terbaru.\n\n**Cara pakai:**\n1. Kirim semua versi dan cursor yang tersimpan dari respons sebelumnya.\n2. Bila `204`, tidak ada yang perlu diubah.\n3. Bila `200`, perbarui hanya bagian yang ada di respons.\n4. Bila `alerts.more`, `closures.more` atau `forums.more` bernilai `true`, langsung sync lagi dengan cursor baru.\n5. Bila `closures.reset` atau `forums.reset` bernilai `true`, hapus daftar lokal bagian itu lalu ganti dengan `items`.\n6. Bagian `forums` sama dengan `GET /api/regions/{slug}/forums`, tetapi `mine` selalu `false` karena sync tidak memakai tanda tangan. Pesan baru tidak mengubah cursor forum.\n\nRespons ini kecil dan dikompres gzip, sehingga cocok dijalankan diam-diam di latar belakang setiap kali sinyal kembali.\n\nPublik, tanpa tanda tangan.",
+        "description": "Klien mengirim versi yang sudah tersimpan. Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server membalas 204 tanpa body. Semua bagian publik dan tidak memerlukan tanda tangan, jadi HP dengan jam salah atau belum terdaftar tetap mendapat status dan peringatan terbaru.\n\n**Cara pakai:**\n1. Kirim semua versi dan cursor yang tersimpan dari respons sebelumnya.\n2. Bila `204`, tidak ada yang perlu diubah.\n3. Bila `200`, perbarui hanya bagian yang ada di respons.\n4. Bila `alerts.more`, `closures.more` atau `forums.more` bernilai `true`, langsung sync lagi dengan cursor baru.\n5. Bila `closures.reset` atau `forums.reset` bernilai `true`, hapus daftar lokal bagian itu lalu ganti dengan `items`.\n6. Bagian `forums` sama dengan `GET /api/regions/{slug}/forums`. Pesan baru tidak mengubah cursor forum.\n\nRespons ini kecil dan dikompres gzip, sehingga cocok dijalankan diam-diam di latar belakang setiap kali sinyal kembali.\n\nPublik, tanpa tanda tangan.",
         "parameters": [
           {
             "name": "slug",
@@ -350,7 +346,7 @@
             "in": "query",
             "required": false,
             "schema": {"type": "integer", "format": "int64", "minimum": 0},
-            "description": "Cursor forum publik terakhir. Kosong berarti 0."
+            "description": "Cursor forum posko terakhir. Kosong berarti 0."
           }
         ],
         "responses": {
@@ -556,18 +552,19 @@
                         "reset": true,
                         "items": [
                           {
-                            "id": "c212b9944bd233a0",
+                            "id": "magelang-sleman:shl-posko-1",
                             "region": "magelang-sleman",
-                            "title": "Posko Dukuh",
-                            "description": "Dekat balai desa",
-                            "address": "Jl. Raya 1",
-                            "lat": -7.6,
-                            "lng": 110.4,
+                            "posko_id": "shl-posko-1",
+                            "name": "Posko Relawan 1",
+                            "address": "Kantor Kecamatan C",
+                            "description": "",
+                            "needs": "",
+                            "lat": -7.6455,
+                            "lng": 110.3951,
                             "status": "open",
                             "created_at": 1797000068,
                             "updated_at": 1797000068,
-                            "message_count": 0,
-                            "mine": false
+                            "message_count": 0
                           }
                         ],
                         "removed": []
@@ -603,7 +600,7 @@
                             "expires_at": 1797043200
                           }
                         ],
-                        "removed": ["4c1d2e9a0b7f6e55"],
+                        "removed": ["magelang-sleman:community-4c1d2e9a0b7f"],
                         "more": false
                       }
                     }
@@ -685,7 +682,7 @@
                       "expires_at": 1797043200
                     }
                   ],
-                  "removed": ["4c1d2e9a0b7f6e55"],
+                  "removed": ["magelang-sleman:community-4c1d2e9a0b7f"],
                   "more": false
                 }
               }
@@ -910,9 +907,9 @@
     },
     "/api/regions/{slug}/forums": {
       "get": {
-        "tags": ["Forum Publik"],
-        "summary": "Daftar forum publik terbuka sejak cursor",
-        "description": "Daftar forum terbuka di satu wilayah, dengan pola cursor yang sama seperti penutupan jalan. Cursor berupa nomor perubahan yang berlaku untuk semua wilayah, dikirim sebagai angka.\n\n- Cursor kosong atau `0`, cursor lebih lama dari batas pembersihan (3 hari), atau cursor lebih besar dari cursor tertinggi di server: server mengirim daftar lengkap (paling banyak 500 forum terbuka) dengan `reset: true` dan `removed: []`.\n- Selain itu server mengirim `items` (forum terbuka yang baru atau berubah) dan `removed` (ID forum yang ditutup atau kedaluwarsa), 200 baris per halaman. Bila `more` bernilai `true`, panggil lagi dengan cursor baru.\n- `204` bila tidak ada perubahan. Juga `204` bila server belum pernah memiliki forum sama sekali.\n- Pesan baru tidak mengubah cursor, jadi `message_count` pada item hanya akurat saat item dikirim.\n\nPublik, tanpa tanda tangan. Tanda tangan bersifat opsional dan hanya mengisi `mine`. Tanda tangan yang salah diabaikan, bukan ditolak.",
+        "tags": ["Forum Posko"],
+        "summary": "Daftar forum posko sejak cursor",
+        "description": "Satu forum per posko (jenis `posko`, resmi maupun usulan warga yang sudah terbit) di satu wilayah. Server membuat forum saat posko muncul, memperbarui nama, alamat, titik, deskripsi dan `needs` bila posko berubah, dan menutupnya bila posko diarsipkan atau hilang. Daftar posko dibaca ulang paling sering tiap 5 detik. Cursor berupa nomor perubahan yang berlaku untuk semua wilayah, dikirim sebagai angka lewat `since`. Forum yang ditutup muncul di `removed` sampai 3 hari.\n\nPublik, tanpa tanda tangan.",
         "parameters": [
           {
             "name": "slug",
@@ -930,7 +927,6 @@
             "description": "Cursor terakhir dari respons sebelumnya. Kosong berarti 0."
           }
         ],
-        "security": [{}, {"DeviceID": [], "Timestamp": [], "Signature": []}],
         "responses": {
           "200": {
             "description": "Perubahan setelah cursor, atau daftar lengkap dengan `reset: true`.",
@@ -941,21 +937,22 @@
                   "cursor": 12,
                   "items": [
                     {
-                      "id": "9a1c4e7b20d83f56",
+                      "id": "magelang-sleman:shl-posko-1",
                       "region": "magelang-sleman",
-                      "title": "Posko Dusun Kinahrejo",
-                      "description": "Butuh relawan dan selimut.",
-                      "address": "Jl. Kinahrejo",
-                      "lat": -7.6,
-                      "lng": 110.4,
+                      "posko_id": "shl-posko-1",
+                      "name": "Posko Relawan 1",
+                      "address": "Kantor Kecamatan C",
+                      "description": "",
+                      "needs": "Butuh relawan dan selimut.",
+                      "lat": -7.6455,
+                      "lng": 110.3951,
                       "status": "open",
                       "created_at": 1797000000,
                       "updated_at": 1797000000,
-                      "message_count": 3,
-                      "mine": false
+                      "message_count": 3
                     }
                   ],
-                  "removed": ["4c1d2e9a0b7f6e55"]
+                  "removed": ["magelang-sleman:community-4c1d2e9a0b7f"]
                 }
               }
             }
@@ -988,210 +985,21 @@
           }
         },
         "operationId": "get_api_regions_slug_forums"
-      },
-      "post": {
-        "tags": ["Forum Publik"],
-        "summary": "Buat forum publik",
-        "description": "Forum langsung tampil, tanpa peninjauan.\n\n- `title` 3-80 karakter, `description` paling banyak 500 karakter (baris baru boleh), `address` paling banyak 160 karakter. Panjang dihitung per karakter, bukan byte. Spasi berlebih dipadatkan.\n- Karakter kontrol, karakter format tak terlihat (bidi, spasi lebar nol), pemisah baris (U+2028, U+2029), dan karakter pengisi tak terlihat (U+2800, U+3164, U+115F, U+1160, U+FFA0) ditolak. ZWJ untuk emoji boleh. `title` wajib memuat minimal satu huruf atau angka, dan `description` serta `address` bila diisi wajib memuat karakter yang terlihat.\n- `lat` dan `lng` wajib berada di dalam bbox wilayah. Koordinat yang kosong dianggap 0,0 sehingga ditolak `out_of_region`.\n- `request_id` opsional (8-64 karakter `A-Za-z0-9_-`). Dengan `request_id` yang sama, perangkat yang sama mendapat forum pertama lagi dengan `201`, tanpa forum baru dan tanpa memeriksa batas.\n- Batas: 3 forum terbuka per perangkat, 200 forum terbuka per wilayah. Forum tertutup tidak dihitung. Bila wilayah penuh, server menutup forum terbuka yang paling lama tanpa aktivitas, asal sudah sepi minimal 24 jam. Bila tidak ada yang memenuhi syarat, jawabannya `409 region_forum_limit`.\n- Laju: 10 per jam per perangkat dan 30 per jam per IP. Setiap percobaan dihitung, termasuk yang tidak valid dan pengulangan.\n- Forum tanpa aktivitas selama 7 hari ditutup otomatis. Pesan dari pembuat forum, atau dari perangkat yang terdaftar kurang dari 1 jam, tidak dihitung sebagai aktivitas.\n\nWajib bertanda tangan.\n\n**Batas:** 10 per jam per perangkat dan 30 per jam per IP.",
-        "parameters": [
-          {
-            "name": "slug",
-            "in": "path",
-            "required": true,
-            "schema": {"type": "string"},
-            "description": "Slug wilayah dari `GET /api/regions`, misalnya `magelang-sleman`.",
-            "example": "magelang-sleman"
-          }
-        ],
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {"type": "string", "minLength": 3, "maxLength": 80},
-                  "lat": {"type": "number"},
-                  "lng": {"type": "number"},
-                  "description": {"type": "string", "maxLength": 500},
-                  "address": {"type": "string", "maxLength": 160},
-                  "request_id": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
-                    "description": "Opsional. Pakai nilai yang sama saat mengulang pengiriman."
-                  }
-                },
-                "required": ["title", "lat", "lng"]
-              },
-              "example": {
-                "title": "Posko Dusun Kinahrejo",
-                "lat": -7.6,
-                "lng": 110.4,
-                "description": "Butuh relawan dan selimut.",
-                "address": "Jl. Kinahrejo",
-                "request_id": "a1b2c3d4e5f6"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Forum dibuat, atau forum yang sudah ada untuk `request_id` yang sama. `mine` bernilai `true`.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/Forum"},
-                "example": {
-                  "id": "9a1c4e7b20d83f56",
-                  "region": "magelang-sleman",
-                  "title": "Posko Dusun Kinahrejo",
-                  "description": "Butuh relawan dan selimut.",
-                  "address": "Jl. Kinahrejo",
-                  "lat": -7.6,
-                  "lng": 110.4,
-                  "status": "open",
-                  "created_at": 1797000000,
-                  "updated_at": 1797000000,
-                  "message_count": 0,
-                  "mine": true
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Judul, deskripsi, alamat, atau `request_id` tidak valid, koordinat di luar wilayah, atau body tidak terbaca. Kode error: bad_forum, out_of_region, bad_body.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_forum"}}
-            }
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
-            }
-          },
-          "404": {
-            "description": "Wilayah tidak ditemukan. Kode error: region_not_found.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "region_not_found"}}
-            }
-          },
-          "409": {
-            "description": "Batas forum terbuka per perangkat (3) tercapai, atau per wilayah (200) tercapai dan belum ada forum yang sepi 24 jam untuk diganti, atau tanda tangan terulang. Kode error: too_many_open_forums, region_forum_limit, replayed.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "too_many_open_forums"}}
-            }
-          },
-          "429": {
-            "description": "Batas permintaan tercapai. Kode error: rate_limited.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
-            },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
-          },
-          "500": {
-            "description": "Server gagal memproses permintaan. Kode error: internal.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
-            }
-          }
-        },
-        "operationId": "post_api_regions_slug_forums"
-      }
-    },
-    "/api/forums/{id}/close": {
-      "post": {
-        "tags": ["Forum Publik"],
-        "summary": "Tutup forum publik",
-        "description": "Hanya perangkat pembuat forum, tanpa body. Forum yang ditutup menjadi hanya-baca untuk semua orang, termasuk pembuatnya, lalu muncul di `removed` pada daftar atau sync berikutnya. Arsip pesannya masih bisa dibaca 30 hari. Menutup forum yang sudah tertutup tidak mengubah apa pun dan tetap menjawab `200`.\n\nWajib bertanda tangan.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {"type": "string"},
-            "description": "ID forum publik (16 karakter hex).",
-            "example": "9a1c4e7b20d83f56"
-          }
-        ],
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
-        "responses": {
-          "200": {
-            "description": "Forum dengan `status` `closed`. `mine` bernilai `true`.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/Forum"},
-                "example": {
-                  "id": "9a1c4e7b20d83f56",
-                  "region": "magelang-sleman",
-                  "title": "Posko Dusun Kinahrejo",
-                  "description": "Butuh relawan dan selimut.",
-                  "address": "Jl. Kinahrejo",
-                  "lat": -7.6,
-                  "lng": 110.4,
-                  "status": "closed",
-                  "created_at": 1797000000,
-                  "updated_at": 1797003600,
-                  "message_count": 3,
-                  "mine": true
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
-            }
-          },
-          "403": {
-            "description": "Perangkat bukan pembuat forum. Kode error: not_forum_owner.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_forum_owner"}}
-            }
-          },
-          "404": {
-            "description": "Forum tidak ditemukan atau sudah dihapus. Kode error: forum_not_found.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "forum_not_found"}}
-            }
-          },
-          "409": {
-            "description": "Tanda tangan telah dipakai. Kode error: replayed.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
-            }
-          },
-          "429": {
-            "description": "Batas permintaan tercapai. Kode error: rate_limited.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
-            },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
-          },
-          "500": {
-            "description": "Server gagal memproses permintaan. Kode error: internal.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
-            }
-          }
-        },
-        "operationId": "post_api_forums_id_close"
       }
     },
     "/api/forums/{id}/messages": {
       "get": {
-        "tags": ["Forum Publik"],
-        "summary": "Baca pesan forum publik",
-        "description": "Pesan dari yang terlama, ID naik. Forum tertutup tetap bisa dibaca sebagai arsip sampai 30 hari setelah ditutup, dan pesan yang lebih lama dari 30 hari disembunyikan. Pesan **tidak dienkripsi end-to-end**: server menyimpannya tersegel dengan kunci server, tetapi server dan semua pembaca API bisa membacanya.\n\nPublik, tanpa tanda tangan. Tidak ada batas khusus selain batas umum 240 permintaan per menit per IP.",
+        "tags": ["Forum Posko"],
+        "summary": "Baca pesan forum posko",
+        "description": "Pesan dari yang terlama, ID naik. Forum yang ditutup tetap bisa dibaca sebagai arsip sampai 30 hari setelah ditutup, dan pesan yang lebih lama dari 30 hari disembunyikan. Pesan **tidak dienkripsi**: tersimpan sebagai teks biasa dan bisa dibaca siapa saja.\n\nPublik, tanpa tanda tangan. Tidak ada batas khusus selain batas umum 240 permintaan per menit per IP.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "schema": {"type": "string"},
-            "description": "ID forum publik (16 karakter hex).",
-            "example": "9a1c4e7b20d83f56"
+            "description": "ID forum posko, `<slug wilayah>:<posko_id>`.",
+            "example": "magelang-sleman:shl-posko-1"
           },
           {
             "name": "after",
@@ -1265,17 +1073,17 @@
         "operationId": "get_api_forums_id_messages"
       },
       "post": {
-        "tags": ["Forum Publik"],
-        "summary": "Kirim pesan ke forum publik",
-        "description": "Perangkat terdaftar mana pun boleh menulis, tidak perlu anggota. Pesan tidak dienkripsi end-to-end.\n\n- `text` 1-500 karakter setelah dipangkas. Semua karakter kontrol ditolak, termasuk baris baru dan tab, begitu juga karakter format tak terlihat (bidi, spasi lebar nol), pemisah baris (U+2028, U+2029), dan karakter pengisi tak terlihat (U+2800, U+3164, U+115F, U+1160, U+FFA0). ZWJ untuk emoji boleh. Spasi berlebih dipadatkan, dan teks wajib memuat minimal satu karakter yang terlihat (emoji saja boleh).\n- `display_name` opsional, paling banyak 24 karakter, dengan aturan karakter yang sama. Bawaannya `Warga-XXXX` dari 4 karakter pertama device ID.\n- `client_id` wajib (8-64 karakter `A-Za-z0-9_-`). Mengirim ulang `client_id` yang sama dari perangkat yang sama mengembalikan pesan pertama dengan `201`, walau teksnya berbeda atau forum sudah tertutup, dan tidak menambah pesan.\n- Laju: 20 per menit per perangkat, 120 per menit per IP, dan 3000 per hari per IP. Teks yang sama (huruf besar atau kecil sama saja) dari perangkat yang sama dalam 10 detik ditolak dengan `429 duplicate_text` dan `Retry-After: 10`.\n- Forum yang ditutup, ditutup otomatis, atau tanpa aktivitas 7 hari menolak pesan baru dengan `409 forum_closed`. Pesan dari perangkat selain pembuat, yang sudah terdaftar minimal 1 jam, memperpanjang umur forum. Pesan dari pembuat atau dari perangkat yang lebih baru tidak memperpanjangnya.\n- Satu forum menyimpan paling banyak 1000 pesan terbaru dan seluruh server paling banyak 100000 pesan. Pesan terlama dihapus lebih dulu.\n\nWajib bertanda tangan.\n\n**Batas:** 20 per menit per perangkat, 120 per menit per IP, dan 3000 per hari per IP. Teks yang sama dari perangkat yang sama ditolak selama 10 detik.",
+        "tags": ["Forum Posko"],
+        "summary": "Kirim pesan ke forum posko",
+        "description": "Perangkat terdaftar mana pun boleh menulis, tidak perlu anggota. Pesan tidak dienkripsi dan bisa dibaca siapa saja.\n\n- `text` 1-500 karakter setelah dipangkas. Semua karakter kontrol ditolak, termasuk baris baru dan tab, begitu juga karakter format tak terlihat (bidi, spasi lebar nol), pemisah baris (U+2028, U+2029), dan karakter pengisi tak terlihat (U+2800, U+3164, U+115F, U+1160, U+FFA0). ZWJ untuk emoji boleh. Spasi berlebih dipadatkan, dan teks wajib memuat minimal satu karakter yang terlihat (emoji saja boleh).\n- `display_name` opsional, paling banyak 24 karakter, dengan aturan karakter yang sama. Bawaannya `Warga-XXXX` dari 4 karakter pertama device ID.\n- `client_id` wajib (8-64 karakter `A-Za-z0-9_-`). Mengirim ulang `client_id` yang sama dari perangkat yang sama mengembalikan pesan pertama dengan `201`, walau teksnya berbeda atau forum sudah tertutup, dan tidak menambah pesan.\n- Laju: 20 per menit per perangkat, 120 per menit per IP, dan 3000 per hari per IP. Teks yang sama (huruf besar atau kecil sama saja) dari perangkat yang sama dalam 10 detik ditolak dengan `429 duplicate_text` dan `Retry-After: 10`.\n- Forum yang ditutup karena poskonya diarsipkan atau hilang menolak pesan baru dengan `409 forum_closed`.\n- Satu forum menyimpan paling banyak 1000 pesan terbaru dan seluruh server paling banyak 100000 pesan. Pesan terlama dihapus lebih dulu.\n\nWajib bertanda tangan.\n\n**Batas:** 20 per menit per perangkat, 120 per menit per IP, dan 3000 per hari per IP. Teks yang sama dari perangkat yang sama ditolak selama 10 detik.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "schema": {"type": "string"},
-            "description": "ID forum publik (16 karakter hex).",
-            "example": "9a1c4e7b20d83f56"
+            "description": "ID forum posko, `<slug wilayah>:<posko_id>`.",
+            "example": "magelang-sleman:shl-posko-1"
           }
         ],
         "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
@@ -1329,13 +1137,13 @@
             }
           },
           "404": {
-            "description": "Forum tidak ditemukan atau sudah dihapus. Kode error: forum_not_found.",
+            "description": "Forum tidak ditemukan, sudah dihapus, atau arsipnya kedaluwarsa. Kode error: forum_not_found.",
             "content": {
               "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "forum_not_found"}}
             }
           },
           "409": {
-            "description": "Forum sudah tertutup, ditutup otomatis, atau tanpa aktivitas 7 hari, atau tanda tangan terulang. Kode error: forum_closed, replayed.",
+            "description": "Forum sudah tertutup karena poskonya diarsipkan atau hilang, atau tanda tangan terulang. Kode error: forum_closed, replayed.",
             "content": {
               "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "forum_closed"}}
             }
@@ -2387,7 +2195,7 @@
             }
           }
         },
-        "description": "Perangkat pemanggil keluar dari kelompok. `secret` diganti dan `secret_version` naik agar perangkat yang keluar tidak bisa membaca pesan baru. Kelompok yang tidak punya anggota lagi ikut dihapus.\n\nWajib bertanda tangan.",
+        "description": "Perangkat pemanggil keluar dari kelompok. `secret` diganti dan `secret_version` naik. Kelompok yang tidak punya anggota lagi ikut dihapus.\n\nWajib bertanda tangan.",
         "operationId": "post_api_groups_id_leave"
       }
     },
@@ -2672,410 +2480,6 @@
           }
         },
         "operationId": "put_api_groups_id_code"
-      }
-    },
-    "/api/devices/me/enc-key": {
-      "put": {
-        "tags": ["Forum Kelompok"],
-        "summary": "Daftarkan kunci enkripsi X25519 perangkat",
-        "description": "sig = ECDSA P-256 (kunci identitas) atas SHA-256 dari: tel-iseng-v1, enc-key, device ID, enc_pub Base64. Pisahkan dengan newline. Mengganti kunci menghapus salinan kunci grup untuk perangkat ini.\n\nWajib bertanda tangan.",
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "enc_pub": {"type": "string", "description": "32 byte X25519, Base64."},
-                  "sig": {"type": "string", "description": "ASN.1 DER, Base64."}
-                },
-                "required": ["enc_pub", "sig"]
-              },
-              "example": {
-                "enc_pub": "kfytCYxNPu33sMwy5eXkgiIoMAJ0Tq+4JkrdTN7UBR0=",
-                "sig": "MEYCIQDRFZlcrrgM2wtRGYqO0OC/XNrHk4HpdB2LoZOVqUqXDgIhAO4AsmZOdqReCcaWkQ95r2+qb8CClF49Qykl6M7NtntF"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {"description": "Kunci tersimpan."},
-          "400": {
-            "description": "Body JSON tidak valid atau isi tidak sah. Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
-            }
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
-            }
-          },
-          "404": {
-            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota. Kode error: not_found.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
-            }
-          },
-          "409": {
-            "description": "Tanda tangan telah dipakai. Kode error: replayed.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
-            }
-          },
-          "429": {
-            "description": "Batas permintaan tercapai. Kode error: rate_limited.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
-            },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
-          },
-          "500": {
-            "description": "Server gagal memproses permintaan. Kode error: internal.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
-            }
-          }
-        },
-        "operationId": "put_api_devices_me_enc_key"
-      }
-    },
-    "/api/groups/{id}/keys": {
-      "get": {
-        "tags": ["Forum Kelompok"],
-        "summary": "Salinan kunci grup milik saya",
-        "description": "missing berisi anggota yang belum punya salinan kunci epoch sekarang. Hanya diisi bila perangkat ini memegang kunci epoch sekarang.\n\nWajib bertanda tangan.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {"type": "string"},
-            "description": "ID kelompok.",
-            "example": "zhc7gvblwq"
-          }
-        ],
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
-        "responses": {
-          "200": {
-            "description": "Status kunci.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/ChatKeyState"},
-                "example": {
-                  "current_epoch": 1,
-                  "envelopes": [
-                    {
-                      "epoch": 1,
-                      "sender": "3mummvewxyd7pqqd",
-                      "wrapped": "jNPlBD8p8xHzpDPtjHFHdFHJAG9gr1WP8xwjS+9x4WrtA2HQbkdAn5g1QRGqk5+opoSyCcaRKel2jrsu"
-                    }
-                  ],
-                  "missing": ["f3abeaiddb72e4la", "bjaknxz7fciju7xc"]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Body JSON tidak valid atau isi tidak sah. Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
-            }
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
-            }
-          },
-          "404": {
-            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota. Kode error: not_found.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
-            }
-          },
-          "409": {
-            "description": "Tanda tangan telah dipakai. Kode error: replayed.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
-            }
-          },
-          "429": {
-            "description": "Batas permintaan tercapai. Kode error: rate_limited.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
-            },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
-          },
-          "500": {
-            "description": "Server gagal memproses permintaan. Kode error: internal.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
-            }
-          }
-        },
-        "operationId": "get_api_groups_id_keys"
-      },
-      "post": {
-        "tags": ["Forum Kelompok"],
-        "summary": "Unggah kunci grup terbungkus",
-        "description": "Pengunggah pertama sebuah epoch harus di epoch sekarang dan menyertakan salinan untuk dirinya. Setelah itu hanya pemegang kunci epoch tersebut yang boleh membungkus untuk anggota lain. Server tidak pernah melihat kunci grup.\n\nWajib bertanda tangan.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {"type": "string"},
-            "description": "ID kelompok.",
-            "example": "zhc7gvblwq"
-          }
-        ],
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {"$ref": "#/components/schemas/ChatKeyUpload"},
-              "example": {
-                "epoch": 1,
-                "envelopes": [
-                  {
-                    "recipient": "3mummvewxyd7pqqd",
-                    "wrapped": "jNPlBD8p8xHzpDPtjHFHdFHJAG9gr1WP8xwjS+9x4WrtA2HQbkdAn5g1QRGqk5+opoSyCcaRKel2jrsu"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Jumlah salinan baru yang tersimpan.",
-            "content": {
-              "application/json": {
-                "schema": {"type": "object", "properties": {"stored": {"type": "integer"}}, "required": ["stored"]},
-                "example": {"stored": 1}
-              }
-            }
-          },
-          "400": {
-            "description": "Body JSON tidak valid atau isi tidak sah. Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
-            }
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
-            }
-          },
-          "404": {
-            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota. Kode error: not_found.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
-            }
-          },
-          "409": {
-            "description": "Tanda tangan telah dipakai, atau epoch kunci tidak dikenal/sudah dipegang anggota lain. Kode error: replayed, unknown_key_epoch, key_epoch_taken.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
-            }
-          },
-          "429": {
-            "description": "Batas permintaan tercapai. Kode error: rate_limited.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
-            },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
-          },
-          "500": {
-            "description": "Server gagal memproses permintaan. Kode error: internal.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
-            }
-          }
-        },
-        "operationId": "post_api_groups_id_keys"
-      }
-    },
-    "/api/groups/{id}/messages": {
-      "get": {
-        "tags": ["Forum Kelompok"],
-        "summary": "Pesan forum kelompok (terenkripsi)",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {"type": "string"},
-            "description": "ID kelompok.",
-            "example": "zhc7gvblwq"
-          },
-          {
-            "name": "after",
-            "in": "query",
-            "required": false,
-            "schema": {"type": "integer", "format": "int64"},
-            "description": "ID pesan terakhir yang sudah diterima. Server mengirim paling banyak 200 pesan per halaman. Ulangi dengan ID terakhir sampai daftar kosong."
-          }
-        ],
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
-        "responses": {
-          "200": {
-            "description": "Maksimal 200 pesan setelah ID after. Isi tetap ciphertext.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {"messages": {"type": "array", "items": {"$ref": "#/components/schemas/ChatMessage"}}},
-                  "required": ["messages"]
-                },
-                "example": {
-                  "messages": [
-                    {
-                      "id": 1,
-                      "client_id": "msg-0001-b",
-                      "sender": "f3abeaiddb72e4la",
-                      "epoch": 1,
-                      "nonce": "veM+N7+VPEv5n8S+",
-                      "ciphertext": "mycOWvL5rYPFrISO1hSTauVPBVggEM1HV26J+MzGZHvAoczywVbyonyTFisH",
-                      "created_at": 1797000068
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Body JSON tidak valid atau isi tidak sah. Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
-            }
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
-            }
-          },
-          "404": {
-            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota. Kode error: not_found.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
-            }
-          },
-          "409": {
-            "description": "Tanda tangan telah dipakai. Kode error: replayed.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
-            }
-          },
-          "429": {
-            "description": "Batas permintaan tercapai. Kode error: rate_limited.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
-            },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
-          },
-          "500": {
-            "description": "Server gagal memproses permintaan. Kode error: internal.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
-            }
-          }
-        },
-        "description": "Pesan forum terenkripsi sejak `after`, diurutkan dari yang terlama. Server tidak bisa membaca isi pesan. Pesan lebih dari 30 hari dihapus otomatis.\n\nWajib bertanda tangan.",
-        "operationId": "get_api_groups_id_messages"
-      },
-      "post": {
-        "tags": ["Forum Kelompok"],
-        "summary": "Kirim pesan terenkripsi",
-        "description": "Pengirim harus memegang kunci epoch yang dipakai. client_id yang sama tidak membuat pesan kedua. Batas 60 pesan per menit per perangkat.\n\nWajib bertanda tangan.\n\n**Batas:** 60 per menit per perangkat.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {"type": "string"},
-            "description": "ID kelompok.",
-            "example": "zhc7gvblwq"
-          }
-        ],
-        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {"$ref": "#/components/schemas/ChatPost"},
-              "example": {
-                "client_id": "msg-0001-b",
-                "epoch": 1,
-                "nonce": "veM+N7+VPEv5n8S+",
-                "ciphertext": "mycOWvL5rYPFrISO1hSTauVPBVggEM1HV26J+MzGZHvAoczywVbyonyTFisH"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Pesan tersimpan.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/ChatMessage"},
-                "example": {
-                  "id": 1,
-                  "client_id": "msg-0001-b",
-                  "sender": "f3abeaiddb72e4la",
-                  "epoch": 1,
-                  "nonce": "veM+N7+VPEv5n8S+",
-                  "ciphertext": "mycOWvL5rYPFrISO1hSTauVPBVggEM1HV26J+MzGZHvAoczywVbyonyTFisH",
-                  "created_at": 1797000068
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Body JSON tidak valid atau isi tidak sah. Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
-            }
-          },
-          "401": {
-            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
-            }
-          },
-          "404": {
-            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota. Kode error: not_found.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
-            }
-          },
-          "409": {
-            "description": "Tanda tangan telah dipakai, atau epoch kunci tidak dikenal/sudah dipegang anggota lain. Kode error: replayed, unknown_key_epoch, key_epoch_taken.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
-            }
-          },
-          "429": {
-            "description": "Batas permintaan tercapai. Kode error: rate_limited.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
-            },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
-          },
-          "500": {
-            "description": "Server gagal memproses permintaan. Kode error: internal.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
-            }
-          }
-        },
-        "operationId": "post_api_groups_id_messages"
       }
     },
     "/api/groups/{id}/shelters": {
@@ -3956,9 +3360,7 @@
           "pubkey": {
             "type": "string",
             "description": "Kunci identitas P-256 tak terkompresi, Base64. SHA-256-nya harus menghasilkan device_id."
-          },
-          "enc_pub": {"type": "string", "description": "Kunci X25519, Base64. Kosong bila belum didaftarkan."},
-          "enc_sig": {"type": "string", "description": "Tanda tangan pengikat enc_pub, Base64."}
+          }
         },
         "required": ["device_id", "display_name", "joined_at", "pubkey"],
         "description": "Anggota kelompok."
@@ -3974,7 +3376,7 @@
           },
           "secret_version": {
             "type": "integer",
-            "description": "Versi rahasia. Naik setiap kali anggota keluar atau dikeluarkan. Juga dipakai sebagai epoch kunci forum."
+            "description": "Versi rahasia. Naik setiap kali anggota keluar atau dikeluarkan."
           },
           "invites_enabled": {"type": "boolean", "description": "`false` bila undangan sedang dimatikan."},
           "code_mode": {
@@ -3991,83 +3393,6 @@
         },
         "required": ["id", "name", "secret", "secret_version", "invites_enabled", "code_mode", "created_at", "members"],
         "description": "Detail kelompok. Hanya untuk anggota."
-      },
-      "ChatEnvelope": {
-        "type": "object",
-        "properties": {
-          "epoch": {"type": "integer", "description": "Epoch kunci, sama dengan `secret_version` kelompok."},
-          "sender": {"type": "string", "description": "Device ID yang membungkus kunci."},
-          "wrapped": {"type": "string", "description": "Kunci grup terbungkus, Base64. Isi tidak dibaca server."}
-        },
-        "required": ["epoch", "sender", "wrapped"],
-        "description": "Kunci grup yang dibungkus untuk satu penerima."
-      },
-      "ChatKeyState": {
-        "type": "object",
-        "properties": {
-          "current_epoch": {"type": "integer", "description": "Epoch yang berlaku saat ini."},
-          "envelopes": {
-            "type": "array",
-            "items": {"$ref": "#/components/schemas/ChatEnvelope"},
-            "description": "Kunci grup yang dibungkus untuk perangkat pemanggil."
-          },
-          "missing": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Anggota yang belum menerima kunci epoch saat ini. Perangkat yang punya kunci sebaiknya membungkus dan mengunggahnya."
-          }
-        },
-        "required": ["current_epoch", "envelopes", "missing"],
-        "description": "Status kunci forum untuk perangkat pemanggil."
-      },
-      "ChatKeyUpload": {
-        "type": "object",
-        "properties": {
-          "epoch": {"type": "integer", "description": "Harus sama dengan `current_epoch`."},
-          "envelopes": {
-            "type": "array",
-            "maxItems": 100,
-            "items": {
-              "type": "object",
-              "properties": {
-                "recipient": {"type": "string"},
-                "wrapped": {"type": "string", "description": "Base64, maksimal 512 byte."}
-              },
-              "required": ["recipient", "wrapped"]
-            },
-            "description": "Paling banyak 100 penerima per permintaan."
-          }
-        },
-        "required": ["epoch", "envelopes"],
-        "description": "Unggahan kunci grup yang sudah dibungkus untuk beberapa anggota."
-      },
-      "ChatPost": {
-        "type": "object",
-        "properties": {
-          "client_id": {"type": "string", "description": "8-64 karakter [A-Za-z0-9_-], unik per pengirim."},
-          "epoch": {"type": "integer", "description": "Epoch kunci yang dipakai untuk mengenkripsi."},
-          "nonce": {"type": "string", "description": "12 atau 24 byte, Base64."},
-          "ciphertext": {"type": "string", "description": "16 byte sampai 16 KiB, Base64."}
-        },
-        "required": ["client_id", "epoch", "nonce", "ciphertext"],
-        "description": "Pesan forum terenkripsi yang dikirim klien. AAD AES-GCM: `tel-iseng-v1\\nmsg\\n<group id>\\n<epoch>\\n<sender>\\n<client_id>`."
-      },
-      "ChatMessage": {
-        "type": "object",
-        "properties": {
-          "id": {"type": "integer", "format": "int64", "description": "Nomor urut pesan di kelompok. Pakai sebagai `after`."},
-          "client_id": {
-            "type": "string",
-            "description": "ID buatan klien. Mengirim ulang `client_id` yang sama tidak membuat pesan ganda."
-          },
-          "sender": {"type": "string", "description": "Device ID pengirim."},
-          "epoch": {"type": "integer", "description": "Epoch kunci untuk mendekripsi."},
-          "nonce": {"type": "string", "description": "Nonce AES-GCM, Base64."},
-          "ciphertext": {"type": "string", "description": "Isi pesan terenkripsi, Base64."},
-          "created_at": {"type": "integer", "format": "int64", "description": "Waktu diterima server, detik UNIX."}
-        },
-        "required": ["id", "client_id", "sender", "epoch", "nonce", "ciphertext", "created_at"],
-        "description": "Pesan forum terenkripsi yang tersimpan di server."
       },
       "GroupSummary": {
         "type": "object",
@@ -4099,44 +3424,43 @@
       "Forum": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "description": "16 karakter hex."},
+          "id": {"type": "string", "description": "`<slug wilayah>:<posko_id>`. Dipakai di `/api/forums/{id}/messages`."},
           "region": {"type": "string", "description": "Slug wilayah."},
-          "title": {"type": "string", "description": "3-80 karakter."},
-          "description": {"type": "string", "description": "Paling banyak 500 karakter. Kosong bila tidak diisi."},
-          "address": {"type": "string", "description": "Paling banyak 160 karakter. Kosong bila tidak diisi."},
-          "lat": {"type": "number"},
-          "lng": {"type": "number"},
+          "posko_id": {"type": "string", "description": "ID posko di paket data (`PackShelter.id`)."},
+          "name": {"type": "string", "description": "Nama posko."},
+          "address": {"type": "string", "description": "Alamat posko. Kosong bila tidak ada."},
+          "description": {"type": "string", "description": "Deskripsi posko. Kosong bila tidak ada."},
+          "needs": {"type": "string", "description": "Kebutuhan posko saat ini. Kosong bila tidak ada."},
+          "lat": {"type": "number", "description": "Titik posko di peta."},
+          "lng": {"type": "number", "description": "Titik posko di peta."},
           "status": {"type": "string", "enum": ["open", "closed"]},
           "created_at": {"type": "integer", "format": "int64", "description": "Detik UNIX."},
           "updated_at": {
             "type": "integer",
             "format": "int64",
-            "description": "Detik UNIX. Berubah saat forum dibuat atau ditutup, tidak berubah karena pesan baru."
+            "description": "Detik UNIX. Berubah saat posko berubah atau forum ditutup, tidak berubah karena pesan baru."
           },
           "message_count": {
             "type": "integer",
             "description": "Jumlah pesan yang masih disimpan. Akurat hanya saat item dikirim, karena pesan baru tidak mengubah cursor."
-          },
-          "mine": {
-            "type": "boolean",
-            "description": "`true` hanya bila peminta bertanda tangan adalah pembuat forum. Selalu `false` untuk bacaan tanpa tanda tangan dan di sync. Device ID pembuat tidak pernah dikirim."
           }
         },
         "required": [
           "id",
           "region",
-          "title",
-          "description",
+          "posko_id",
+          "name",
           "address",
+          "description",
+          "needs",
           "lat",
           "lng",
           "status",
           "created_at",
           "updated_at",
-          "message_count",
-          "mine"
+          "message_count"
         ],
-        "description": "Forum publik."
+        "description": "Forum satu posko."
       },
       "ForumDelta": {
         "type": "object",
@@ -4153,12 +3477,12 @@
           "items": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/Forum"},
-            "description": "Forum terbuka yang baru atau berubah."
+            "description": "Forum posko yang baru atau berubah."
           },
           "removed": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "ID forum yang ditutup atau kedaluwarsa. Dilaporkan sampai 3 hari setelah ditutup."
+            "description": "ID forum yang ditutup karena poskonya diarsipkan atau hilang. Dilaporkan sampai 3 hari setelah ditutup."
           },
           "more": {
             "type": "boolean",
@@ -4166,7 +3490,7 @@
           }
         },
         "required": ["cursor", "items", "removed"],
-        "description": "Perubahan daftar forum publik sejak cursor yang dikirim klien."
+        "description": "Perubahan daftar forum posko sejak cursor yang dikirim klien."
       },
       "ForumMessage": {
         "type": "object",
@@ -4174,11 +3498,11 @@
           "id": {"type": "integer", "format": "int64", "description": "Nomor urut pesan. Pakai sebagai `after`."},
           "name": {"type": "string", "description": "Nama tampilan, bawaannya `Warga-XXXX`."},
           "tag": {"type": "string", "description": "4 karakter pertama device ID pengirim, huruf besar."},
-          "text": {"type": "string", "description": "Isi pesan. Tidak dienkripsi end-to-end."},
+          "text": {"type": "string", "description": "Isi pesan. Tidak dienkripsi, bisa dibaca siapa saja."},
           "created_at": {"type": "integer", "format": "int64", "description": "Waktu diterima server, detik UNIX."}
         },
         "required": ["id", "name", "tag", "text", "created_at"],
-        "description": "Satu pesan di forum publik."
+        "description": "Satu pesan di forum posko."
       },
       "GroupVoucher": {
         "type": "object",

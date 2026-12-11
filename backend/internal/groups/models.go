@@ -7,8 +7,6 @@ type Member struct {
 	DisplayName string `json:"display_name"`
 	JoinedAt    int64  `json:"joined_at"`
 	PubKey      string `json:"pubkey"`
-	EncPub      string `json:"enc_pub,omitempty"`
-	EncSig      string `json:"enc_sig,omitempty"`
 }
 
 type Group struct {

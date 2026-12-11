@@ -290,7 +290,7 @@ func (s *Service) Get(ctx context.Context, deviceID, groupID string) (*Group, er
 	g.Secret = base64.StdEncoding.EncodeToString(secret)
 
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.device_id, m.display_name, m.joined_at, d.pubkey, d.enc_pub, d.enc_sig
+		`SELECT m.device_id, m.display_name, m.joined_at, d.pubkey
 		 FROM group_members m JOIN devices d ON d.device_id = m.device_id
 		 WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid`, groupID)
 	if err != nil {
@@ -299,15 +299,11 @@ func (s *Service) Get(ctx context.Context, deviceID, groupID string) (*Group, er
 	defer rows.Close()
 	for rows.Next() {
 		var m Member
-		var pub, encPub, encSig []byte
-		if err := rows.Scan(&m.DeviceID, &m.DisplayName, &m.JoinedAt, &pub, &encPub, &encSig); err != nil {
+		var pub []byte
+		if err := rows.Scan(&m.DeviceID, &m.DisplayName, &m.JoinedAt, &pub); err != nil {
 			return nil, err
 		}
 		m.PubKey = base64.StdEncoding.EncodeToString(pub)
-		if len(encPub) > 0 {
-			m.EncPub = base64.StdEncoding.EncodeToString(encPub)
-			m.EncSig = base64.StdEncoding.EncodeToString(encSig)
-		}
 		g.Members = append(g.Members, m)
 	}
 	return g, rows.Err()
@@ -601,9 +597,6 @@ func (s *Service) removeMember(ctx context.Context, tx *sql.Tx, groupID, deviceI
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM group_kick_votes WHERE group_id = ? AND (target = ? OR voter = ?)`,
 		groupID, deviceID, deviceID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM group_key_envelopes WHERE group_id = ? AND recipient = ?`, groupID, deviceID); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx,

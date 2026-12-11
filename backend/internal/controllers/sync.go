@@ -100,8 +100,7 @@ func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if c.Forums != nil {
-		// Sync is unsigned, so "mine" is always false here.
-		d, err := c.Forums.Changes(r.Context(), slug, forumCursor, "")
+		d, err := c.Forums.Changes(r.Context(), slug, forumCursor)
 		if err != nil {
 			c.Log.Warn("sync forums", "err", err)
 			httpx.Error(w, http.StatusInternalServerError, "internal", "")

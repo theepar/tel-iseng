@@ -12,30 +12,14 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/ratelimit"
 )
 
-// Forums serves the public forums. Reads are public and unsigned. Writes need
-// a signed request from a registered device.
 type Forums struct {
 	Store *forum.Store
 	Log   *slog.Logger
-	// Identify reads the signature of an optional signed GET, only to set the
-	// "mine" flag. A missing or bad signature is not an error on a public read.
-	Identify func(r *http.Request) (string, error)
 
-	CreateDeviceLimit *ratelimit.Limiter
-	CreateIPLimit     *ratelimit.Limiter
-	PostDeviceLimit   *ratelimit.Limiter
-	PostIPLimit       *ratelimit.Limiter
-	PostIPDayLimit    *ratelimit.Limiter
-	TrustProxy        bool
-}
-
-type forumCreate struct {
-	Title       string  `json:"title"`
-	Lat         float64 `json:"lat"`
-	Lng         float64 `json:"lng"`
-	Description string  `json:"description"`
-	Address     string  `json:"address"`
-	RequestID   string  `json:"request_id"`
+	PostDeviceLimit *ratelimit.Limiter
+	PostIPLimit     *ratelimit.Limiter
+	PostIPDayLimit  *ratelimit.Limiter
+	TrustProxy      bool
 }
 
 type forumPost struct {
@@ -44,18 +28,13 @@ type forumPost struct {
 	Text        string `json:"text"`
 }
 
-// Index returns forum changes after ?since=<cursor>, or 204 when none.
 func (c Forums) Index(w http.ResponseWriter, r *http.Request) {
 	cursor, ok := parseCursor(r.URL.Query().Get("since"))
 	if !ok {
 		httpx.Error(w, http.StatusBadRequest, "bad_cursor", "")
 		return
 	}
-	var device string
-	if c.Identify != nil && r.Header.Get(auth.HeaderSignature) != "" {
-		device, _ = c.Identify(r)
-	}
-	d, err := c.Store.Changes(r.Context(), r.PathValue("slug"), cursor, device)
+	d, err := c.Store.Changes(r.Context(), r.PathValue("slug"), cursor)
 	if err != nil {
 		c.fail(w, err)
 		return
@@ -67,37 +46,6 @@ func (c Forums) Index(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, d)
 }
 
-func (c Forums) Create(w http.ResponseWriter, r *http.Request) {
-	device := auth.DeviceFrom(r.Context())
-	if !allowLimits(w, r, c.TrustProxy, c.CreateDeviceLimit, c.CreateIPLimit, device) {
-		return
-	}
-	var body forumCreate
-	if err := httpx.Decode(r, &body); err != nil {
-		httpx.Error(w, http.StatusBadRequest, "bad_body", err.Error())
-		return
-	}
-	f, err := c.Store.Create(r.Context(), r.PathValue("slug"), device, forum.NewForum{
-		Title: body.Title, Description: body.Description, Address: body.Address,
-		RequestID: body.RequestID, Lat: body.Lat, Lng: body.Lng,
-	})
-	if err != nil {
-		c.fail(w, err)
-		return
-	}
-	httpx.JSON(w, http.StatusCreated, f)
-}
-
-func (c Forums) Close(w http.ResponseWriter, r *http.Request) {
-	f, err := c.Store.Close(r.Context(), r.PathValue("id"), auth.DeviceFrom(r.Context()))
-	if err != nil {
-		c.fail(w, err)
-		return
-	}
-	httpx.JSON(w, http.StatusOK, f)
-}
-
-// Messages lists messages after ?after=<message id>, at most ?limit=.
 func (c Forums) Messages(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	after, ok := parseCursor(q.Get("after"))
@@ -150,11 +98,9 @@ func (c Forums) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, forum.ErrNotFound), errors.Is(err, forum.ErrRegionNotFound):
 		httpx.Error(w, http.StatusNotFound, err.Error(), "")
-	case errors.Is(err, forum.ErrForbidden):
-		httpx.Error(w, http.StatusForbidden, err.Error(), "")
-	case errors.Is(err, forum.ErrInvalid), errors.Is(err, forum.ErrOutOfRegion), errors.Is(err, forum.ErrBadMessage):
+	case errors.Is(err, forum.ErrBadMessage):
 		httpx.Error(w, http.StatusBadRequest, err.Error(), "")
-	case errors.Is(err, forum.ErrClosed), errors.Is(err, forum.ErrDeviceLimit), errors.Is(err, forum.ErrRegionFull):
+	case errors.Is(err, forum.ErrClosed):
 		httpx.Error(w, http.StatusConflict, err.Error(), "")
 	case errors.Is(err, forum.ErrDuplicateText):
 		httpx.Error(w, http.StatusTooManyRequests, err.Error(), "")
@@ -164,8 +110,6 @@ func (c Forums) fail(w http.ResponseWriter, err error) {
 	}
 }
 
-// allowLimits applies a per-device and a per-IP limit and answers 429 when
-// either is used up. A nil limiter is skipped.
 func allowLimits(w http.ResponseWriter, r *http.Request, trustProxy bool, device, ip *ratelimit.Limiter, deviceID string) bool {
 	for _, lim := range []struct {
 		l   *ratelimit.Limiter
