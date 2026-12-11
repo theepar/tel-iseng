@@ -1,4 +1,4 @@
-package server
+package routes
 
 import (
 	"bytes"
@@ -21,6 +21,7 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/seal"
@@ -31,6 +32,7 @@ type testServer struct {
 	*httptest.Server
 	t      *testing.T
 	alerts *alerts.Store
+	sites  *community.Store
 }
 
 func newTestServer(t *testing.T, withTiles bool) *testServer {
@@ -66,7 +68,7 @@ func newTestServer(t *testing.T, withTiles bool) *testServer {
 		VolunteerPins: map[string]string{"magelang-sleman": pinHash},
 		Version:       "test",
 	})
-	ts := &testServer{Server: httptest.NewServer(h), t: t, alerts: as}
+	ts := &testServer{Server: httptest.NewServer(h), t: t, alerts: as, sites: community.NewStore(db, regions)}
 	t.Cleanup(ts.Close)
 	return ts
 }
@@ -93,7 +95,6 @@ func copyDir(t *testing.T, src, dst string) {
 	}
 }
 
-// call sends a request (signed when key != nil) and decodes JSON into out.
 func (ts *testServer) call(method, path string, body any, key *ecdsa.PrivateKey, out any) int {
 	ts.t.Helper()
 	var raw []byte
@@ -240,7 +241,7 @@ func TestVolunteerVerify(t *testing.T) {
 	if res.OK {
 		t.Fatal("wrong PIN must fail")
 	}
-	// Limit: 5 per minute per IP (2 used above).
+
 	for range 3 {
 		ts.call("POST", "/api/volunteer/verify", map[string]string{"slug": "x", "pin": "1"}, nil, nil)
 	}
@@ -287,7 +288,6 @@ func TestGroupFlowOverHTTP(t *testing.T) {
 		t.Fatalf("members = %d", len(g.Members))
 	}
 
-	// Kick c: needs two votes in a group of three.
 	var kr groups.KickResult
 	ts.call("POST", "/api/groups/"+g.ID+"/kick/"+c, nil, ka, &kr)
 	if kr.Kicked || kr.Needed != 2 {

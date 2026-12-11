@@ -41,70 +41,20 @@ var (
 	ErrMissingProof = errors.New("code_or_voucher_required")
 )
 
-type Member struct {
-	DeviceID    string `json:"device_id"`
-	DisplayName string `json:"display_name"`
-	JoinedAt    int64  `json:"joined_at"`
-}
-
-// Group is returned to members only. Secret lets phones derive invite codes
-// offline; it changes whenever someone leaves or is kicked.
-type Group struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Secret        string   `json:"secret"`
-	SecretVersion int      `json:"secret_version"`
-	CreatedAt     int64    `json:"created_at"`
-	Members       []Member `json:"members"`
-}
-
-type Summary struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	MemberCount int    `json:"member_count"`
-}
-
-type Event struct {
-	ID         int64  `json:"id"`
-	Type       string `json:"type"` // create, join, leave, kick_vote, kick, rename
-	Actor      string `json:"actor"`
-	ActorName  string `json:"actor_name"`
-	Target     string `json:"target,omitempty"`
-	TargetName string `json:"target_name,omitempty"`
-	At         int64  `json:"at"`
-}
-
-type KickResult struct {
-	Kicked bool `json:"kicked"`
-	Votes  int  `json:"votes"`
-	Needed int  `json:"needed"`
-}
-
-// Voucher lets a member admit someone face to face while offline. The member
-// signs the string from VoucherString with their device key; the new member
-// uploads it on their next sync.
-type Voucher struct {
-	By  string `json:"by"`
-	TS  int64  `json:"ts"`
-	Sig string `json:"sig"`
-}
-
-// VoucherString is the text a member signs (ECDSA-SHA256, ASN.1 DER).
-func VoucherString(groupID, newDeviceID string, ts int64) string {
-	return strings.Join([]string{"tel-iseng-v1", "join", groupID, newDeviceID, strconv.FormatInt(ts, 10)}, "\n")
-}
-
 type Service struct {
 	db   *sql.DB
 	seal *seal.Sealer
 	Now  func() time.Time
 }
 
+func VoucherString(groupID, newDeviceID string, ts int64) string {
+	return strings.Join([]string{"tel-iseng-v1", "join", groupID, newDeviceID, strconv.FormatInt(ts, 10)}, "\n")
+}
+
 func NewService(db *sql.DB, s *seal.Sealer) *Service {
 	return &Service{db: db, seal: s, Now: time.Now}
 }
 
-// DefaultDisplayName is used when a user leaves the name empty.
 func DefaultDisplayName(deviceID string) string {
 	return "Warga-" + strings.ToUpper(deviceID[:4])
 }
@@ -145,7 +95,6 @@ func (s *Service) displayName(deviceID, name string) (string, error) {
 	return name, nil
 }
 
-// Create makes a group with the caller as its first member.
 func (s *Service) Create(ctx context.Context, deviceID, groupName, displayName string) (*Group, error) {
 	groupName, err := cleanName(groupName, MaxGroupName)
 	if err != nil || groupName == "" {
@@ -188,16 +137,6 @@ func (s *Service) Create(ctx context.Context, deviceID, groupName, displayName s
 	return s.Get(ctx, deviceID, id)
 }
 
-// JoinRequest needs either Code or Voucher.
-type JoinRequest struct {
-	GroupID     string   `json:"group_id"`
-	DisplayName string   `json:"display_name"`
-	Code        string   `json:"code,omitempty"`
-	Voucher     *Voucher `json:"voucher,omitempty"`
-}
-
-// Join adds the caller to a group. Joining a group one already belongs to is
-// a no-op that returns the group.
 func (s *Service) Join(ctx context.Context, deviceID string, req JoinRequest) (*Group, error) {
 	displayName, err := s.displayName(deviceID, req.DisplayName)
 	if err != nil {
@@ -212,7 +151,7 @@ func (s *Service) Join(ctx context.Context, deviceID string, req JoinRequest) (*
 
 	secret, _, err := s.secret(ctx, tx, req.GroupID)
 	if err != nil {
-		// Unknown group and wrong code look the same to the caller.
+
 		if errors.Is(err, ErrNotFound) {
 			return nil, ErrInvalidCode
 		}
@@ -273,7 +212,7 @@ func (s *Service) checkVoucher(ctx context.Context, tx *sql.Tx, groupID, newDevi
 	if age > VoucherTTL || age < -5*time.Minute {
 		return ErrBadVoucher
 	}
-	// The voucher's signer must be a member who joined before signing.
+
 	var joinedAt int64
 	var rawKey []byte
 	err := tx.QueryRowContext(ctx,
@@ -294,7 +233,7 @@ func (s *Service) checkVoucher(ctx context.Context, tx *sql.Tx, groupID, newDevi
 	if !ecdsa.VerifyASN1(pub, digest[:], sig) {
 		return ErrBadVoucher
 	}
-	// A kick that happened after the voucher was signed wins.
+
 	var kicked int
 	tx.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM group_events WHERE group_id = ? AND type = 'kick' AND target = ? AND at >= ?`,
@@ -305,8 +244,6 @@ func (s *Service) checkVoucher(ctx context.Context, tx *sql.Tx, groupID, newDevi
 	return nil
 }
 
-// Get returns the group if deviceID is a member. Non-members get ErrNotFound
-// so group ids cannot be probed.
 func (s *Service) Get(ctx context.Context, deviceID, groupID string) (*Group, error) {
 	if !isMember(ctx, s.db, groupID, deviceID) {
 		return nil, ErrNotFound
@@ -341,7 +278,6 @@ func (s *Service) Get(ctx context.Context, deviceID, groupID string) (*Group, er
 	return g, rows.Err()
 }
 
-// Mine lists the caller's groups.
 func (s *Service) Mine(ctx context.Context, deviceID string) ([]Summary, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT g.id, g.name, (SELECT COUNT(*) FROM group_members x WHERE x.group_id = g.id)
@@ -362,7 +298,6 @@ func (s *Service) Mine(ctx context.Context, deviceID string) ([]Summary, error) 
 	return out, rows.Err()
 }
 
-// Invite returns the current code; any member may call it.
 func (s *Service) Invite(ctx context.Context, deviceID, groupID string) (code string, validUntil time.Time, err error) {
 	if !isMember(ctx, s.db, groupID, deviceID) {
 		return "", time.Time{}, ErrNotFound
@@ -375,7 +310,6 @@ func (s *Service) Invite(ctx context.Context, deviceID, groupID string) (code st
 	return code, validUntil, nil
 }
 
-// Rename changes the caller's display name in one group.
 func (s *Service) Rename(ctx context.Context, deviceID, groupID, name string) error {
 	name, err := s.displayName(deviceID, name)
 	if err != nil {
@@ -403,9 +337,6 @@ func (s *Service) Rename(ctx context.Context, deviceID, groupID, name string) er
 	return tx.Commit()
 }
 
-// Kick records the caller's vote to remove target. The member is removed once
-// enough distinct members voted within KickVoteTTL, and the group secret
-// rotates so the removed member can no longer derive invite codes.
 func (s *Service) Kick(ctx context.Context, voter, groupID, target string) (*KickResult, error) {
 	if voter == target {
 		return nil, ErrSelfKick
@@ -467,7 +398,6 @@ func neededVotes(members int) int {
 	return 2
 }
 
-// Leave removes the caller. The last member leaving deletes the group.
 func (s *Service) Leave(ctx context.Context, deviceID, groupID string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -494,7 +424,6 @@ func (s *Service) Leave(ctx context.Context, deviceID, groupID string) error {
 	return tx.Commit()
 }
 
-// removeMember drops a member, their pending votes, and rotates the secret.
 func (s *Service) removeMember(ctx context.Context, tx *sql.Tx, groupID, deviceID string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM group_members WHERE group_id = ? AND device_id = ?`, groupID, deviceID); err != nil {
 		return err
@@ -509,7 +438,6 @@ func (s *Service) removeMember(ctx context.Context, tx *sql.Tx, groupID, deviceI
 	return err
 }
 
-// Events lists group events after an id, oldest first.
 func (s *Service) Events(ctx context.Context, deviceID, groupID string, after int64) ([]Event, error) {
 	if !isMember(ctx, s.db, groupID, deviceID) {
 		return nil, ErrNotFound
@@ -532,7 +460,6 @@ func (s *Service) Events(ctx context.Context, deviceID, groupID string, after in
 	return out, rows.Err()
 }
 
-// Cleanup drops expired kick votes and old events.
 func (s *Service) Cleanup(ctx context.Context) error {
 	now := s.Now().Unix()
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM group_kick_votes WHERE created_at < ?`,

@@ -1,0 +1,102 @@
+package routes
+
+import (
+	"database/sql"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/theepar/tel-iseng/backend/internal/alerts"
+	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/community"
+	"github.com/theepar/tel-iseng/backend/internal/controllers"
+	"github.com/theepar/tel-iseng/backend/internal/groups"
+	"github.com/theepar/tel-iseng/backend/internal/httpx"
+	"github.com/theepar/tel-iseng/backend/internal/magma"
+	"github.com/theepar/tel-iseng/backend/internal/ratelimit"
+	"github.com/theepar/tel-iseng/backend/internal/region"
+)
+
+type Deps struct {
+	DB            *sql.DB
+	Log           *slog.Logger
+	Regions       *region.Store
+	Auth          *auth.Auth
+	Groups        *groups.Service
+	Magma         *magma.Aggregator
+	Alerts        *alerts.Store
+	VolunteerPins map[string]string
+	TrustProxy    bool
+	Version       string
+}
+
+func New(d Deps) http.Handler {
+	sites := community.NewStore(d.DB, d.Regions)
+	regions := controllers.Regions{Store: d.Regions, Sites: sites, Log: d.Log}
+	magmaAPI := controllers.Magma{Service: d.Magma, Log: d.Log}
+	alertAPI := controllers.Alerts{Store: d.Alerts}
+	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
+	volunteers := controllers.Volunteers{
+		Pins: d.VolunteerPins, PinLimit: ratelimit.New(5, time.Minute), TrustProxy: d.TrustProxy,
+	}
+	groupAPI := controllers.Groups{
+		Svc: d.Groups, Log: d.Log, JoinLimit: ratelimit.New(10, time.Minute),
+		JoinIPLim: ratelimit.New(30, time.Minute), TrustProxy: d.TrustProxy,
+	}
+	communityAPI := controllers.Community{Store: sites, Log: d.Log}
+
+	mux := http.NewServeMux()
+	signed := func(pattern string, handler http.HandlerFunc) {
+		mux.Handle(pattern, d.Auth.Require(handler))
+	}
+
+	mux.HandleFunc("GET /healthz", health.Show)
+	mux.HandleFunc("GET /swagger", controllers.Swagger)
+	mux.HandleFunc("GET /swagger/openapi.json", controllers.Swagger)
+	mux.HandleFunc("GET /swagger/initialize.js", controllers.Swagger)
+	mux.HandleFunc("GET /api/regions", regions.Index)
+	mux.HandleFunc("GET /api/pack/{slug}", regions.Pack)
+	mux.HandleFunc("GET /tiles/{file}", regions.Tiles)
+	mux.HandleFunc("GET /api/magma/status", magmaAPI.Status)
+	mux.HandleFunc("GET /api/magma/var/{code}", magmaAPI.VAR)
+	mux.HandleFunc("GET /api/alerts", alertAPI.Index)
+	mux.HandleFunc("GET /api/alerts/public-key", alertAPI.PublicKey)
+	mux.HandleFunc("POST /api/volunteer/verify", volunteers.Verify)
+	mux.HandleFunc("POST /api/devices/register", d.Auth.Register)
+	mux.HandleFunc("GET /api/regions/{slug}/sos-summary", communityAPI.SOSSummary)
+
+	signed("POST /api/groups", groupAPI.Create)
+	signed("GET /api/groups", groupAPI.Index)
+	signed("POST /api/groups/join", groupAPI.Join)
+	signed("GET /api/groups/{id}", groupAPI.Show)
+	signed("GET /api/groups/{id}/invite", groupAPI.Invite)
+	signed("PATCH /api/groups/{id}/me", groupAPI.Rename)
+	signed("POST /api/groups/{id}/kick/{device}", groupAPI.Kick)
+	signed("POST /api/groups/{id}/leave", groupAPI.Leave)
+	signed("GET /api/groups/{id}/events", groupAPI.Events)
+
+	signed("GET /api/groups/{id}/shelters", communityAPI.Shelters)
+	signed("POST /api/groups/{id}/shelters", communityAPI.Submit)
+	signed("PUT /api/groups/{id}/shelters/{site}", communityAPI.Update)
+	signed("POST /api/groups/{id}/shelters/{site}/archive", communityAPI.Archive)
+	signed("PUT /api/regions/{slug}/sos-summaries/{sos}", communityAPI.UploadSOSSummary)
+
+	return httpx.Middleware(d.Log, limitByIP(mux, d.TrustProxy))
+}
+
+func limitByIP(next http.Handler, trustProxy bool) http.Handler {
+	limiter := ratelimit.New(240, time.Minute)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+		if !strings.HasPrefix(r.URL.Path, "/tiles/") {
+			if ok, retry := limiter.Allow(httpx.ClientIP(r, trustProxy)); !ok {
+				w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+				httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}

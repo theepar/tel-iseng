@@ -1,23 +1,3 @@
-// Package auth identifies anonymous devices. There are no accounts: each
-// phone creates an EC P-256 key pair in Android Keystore on first launch and
-// signs every request. The device id is derived from the public key, so it
-// cannot be claimed by anyone without the private key, and it survives OS and
-// app updates (it changes only when the app's data is wiped).
-//
-// Signed request headers:
-//
-//	X-Device-Id: <device id>
-//	X-Timestamp: <unix seconds>
-//	X-Signature: base64(ASN.1 DER ECDSA-SHA256 signature over the string below)
-//
-// String to sign (lines joined with "\n"):
-//
-//	tel-iseng-v1
-//	<HTTP method>
-//	<request URI: path + "?" + raw query, as sent>
-//	<timestamp>
-//	<device id>
-//	<lowercase hex SHA-256 of the request body (empty body too)>
 package auth
 
 import (
@@ -54,16 +34,12 @@ const (
 
 var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)
 
-// DeviceID derives the device id from an uncompressed SEC1 P-256 public key:
-// the first 16 chars of lowercase base32(SHA-256(key)).
 func DeviceID(pub *ecdsa.PublicKey) string {
 	raw, _ := pub.Bytes()
 	sum := sha256.Sum256(raw)
 	return strings.ToLower(b32.EncodeToString(sum[:]))[:16]
 }
 
-// ParsePublicKey accepts a P-256 key as X.509 SubjectPublicKeyInfo DER (what
-// Android's PublicKey.getEncoded() returns) or uncompressed SEC1 (65 bytes).
 func ParsePublicKey(b []byte) (*ecdsa.PublicKey, error) {
 	if len(b) == 65 && b[0] == 4 {
 		return ecdsa.ParseUncompressedPublicKey(elliptic.P256(), b)
@@ -79,14 +55,11 @@ func ParsePublicKey(b []byte) (*ecdsa.PublicKey, error) {
 	return pub, nil
 }
 
-// StringToSign builds the canonical string for a request.
 func StringToSign(method, requestURI, ts, deviceID string, body []byte) string {
 	sum := sha256.Sum256(body)
 	return strings.Join([]string{signPrefix, method, requestURI, ts, deviceID, hex.EncodeToString(sum[:])}, "\n")
 }
 
-// SignRequest sets the auth headers on req. It is the reference client
-// implementation (used by tests; the app does the same in Kotlin/Dart).
 func SignRequest(req *http.Request, body []byte, priv *ecdsa.PrivateKey, now time.Time) error {
 	id := DeviceID(&priv.PublicKey)
 	ts := strconv.FormatInt(now.Unix(), 10)
@@ -103,13 +76,11 @@ func SignRequest(req *http.Request, body []byte, priv *ecdsa.PrivateKey, now tim
 
 type ctxKey struct{}
 
-// DeviceFrom returns the verified device id set by Require.
 func DeviceFrom(ctx context.Context) string {
 	id, _ := ctx.Value(ctxKey{}).(string)
 	return id
 }
 
-// WithDevice stores a verified device id in ctx (for tests of handlers).
 func WithDevice(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, ctxKey{}, id)
 }
@@ -120,7 +91,7 @@ type Auth struct {
 	MaxSkew time.Duration
 
 	mu    sync.Mutex
-	seen  map[[32]byte]int64 // signature hash → expiry (unix)
+	seen  map[[32]byte]int64
 	calls int
 }
 
@@ -136,8 +107,6 @@ var (
 	errNotRegistered = errors.New("device_not_registered")
 )
 
-// verify checks timestamp, signature and replay for a request whose body has
-// already been read.
 func (a *Auth) verify(r *http.Request, body []byte, pub *ecdsa.PublicKey, id string) error {
 	ts := r.Header.Get(HeaderTimestamp)
 	sigB64 := r.Header.Get(HeaderSignature)
@@ -166,7 +135,6 @@ func (a *Auth) verify(r *http.Request, body []byte, pub *ecdsa.PublicKey, id str
 	return nil
 }
 
-// markSeen returns false when the signature was already used.
 func (a *Auth) markSeen(sig []byte, now time.Time) bool {
 	key := sha256.Sum256(sig)
 	a.mu.Lock()
@@ -204,9 +172,6 @@ func writeAuthError(w http.ResponseWriter, err error) {
 	httpx.Error(w, status, err.Error(), "")
 }
 
-// Register handles POST /api/devices/register with body
-// {"public_key": "<base64 SPKI DER or SEC1>"}. The request must be signed with
-// the matching private key, which proves possession. Idempotent.
 func (a *Auth) Register(w http.ResponseWriter, r *http.Request) {
 	body, err := readBody(r)
 	if err != nil {
@@ -253,8 +218,6 @@ func (a *Auth) Register(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]string{"device_id": id})
 }
 
-// Require rejects requests that are not signed by a registered device and
-// puts the device id in the request context.
 func (a *Auth) Require(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get(HeaderDeviceID)

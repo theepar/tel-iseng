@@ -1,15 +1,3 @@
-// Package region loads region data packs (shelters, evacuation routes,
-// emergency contacts) from files in git. There is no admin UI: data changes
-// go through a commit and a redeploy, which keeps an audit trail.
-//
-// Layout per region: <dataDir>/regions/<slug>/
-//
-//	region.json      region metadata
-//	shelters.json    array of shelters
-//	routes.geojson   FeatureCollection of LineString routes
-//	contacts.json    array of emergency contacts
-//
-// Raster tiles live at <dataDir>/tiles/<slug>.mbtiles (not in git).
 package region
 
 import (
@@ -38,73 +26,12 @@ var (
 	contactTypes = []string{"bpbd", "sar", "police", "health", "posko"}
 )
 
-type Region struct {
-	Slug         string     `json:"slug"`
-	Name         string     `json:"name"`
-	BBox         [4]float64 `json:"bbox"`   // [minLng, minLat, maxLng, maxLat]
-	Center       [2]float64 `json:"center"` // [lng, lat]
-	VolcanoCodes []string   `json:"volcano_codes"`
-	MinZoom      int        `json:"min_zoom"`
-	MaxZoom      int        `json:"max_zoom"`
-	Published    bool       `json:"published"`
-
-	DataVersion string  `json:"data_version"`
-	TilesURL    string  `json:"tiles_url,omitempty"`
-	TilesSizeMB float64 `json:"tiles_size_mb"`
-}
-
-type Shelter struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Type         string   `json:"type"`
-	Lat          float64  `json:"lat"`
-	Lng          float64  `json:"lng"`
-	Capacity     int      `json:"capacity"`
-	Facilities   []string `json:"facilities"`
-	Address      string   `json:"address"`
-	ContactPhone string   `json:"contact_phone"`
-	Active       bool     `json:"active"`
-}
-
-type Route struct {
-	ID          string          `json:"id"`
-	Name        string          `json:"name"`
-	ToShelter   string          `json:"to_shelter"`
-	HazardTypes []string        `json:"hazard_types"`
-	Notes       string          `json:"notes"`
-	Active      bool            `json:"active"`
-	Geometry    json.RawMessage `json:"geometry"`
-	DistanceM   int             `json:"distance_m"`
-	EstWalkMin  int             `json:"est_walk_min"`
-}
-
-type Contact struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Type   string `json:"type"`
-	Phone  string `json:"phone"`
-	SMSSOS bool   `json:"sms_sos"`
-}
-
-// Pack is everything a phone needs to work offline in one region.
-type Pack struct {
-	Changed     bool      `json:"changed"`
-	DataVersion string    `json:"data_version"`
-	Region      *Region   `json:"region,omitempty"`
-	Shelters    []Shelter `json:"shelters,omitempty"`
-	Routes      []Route   `json:"routes,omitempty"`
-	Contacts    []Contact `json:"contacts,omitempty"`
-}
-
-// Store holds all published regions in memory. It is read-only after Load.
 type Store struct {
 	tilesDir string
 	regions  map[string]*Pack
 	order    []string
 }
 
-// Load reads and validates every region under dataDir/regions. Any invalid
-// file fails the whole load, so bad data never reaches phones.
 func Load(dataDir string) (*Store, error) {
 	s := &Store{tilesDir: filepath.Join(dataDir, "tiles"), regions: map[string]*Pack{}}
 
@@ -137,18 +64,14 @@ func Load(dataDir string) (*Store, error) {
 	return s, nil
 }
 
-// TilesPath returns the MBTiles file location for a slug.
 func (s *Store) TilesPath(slug string) string {
 	return filepath.Join(s.tilesDir, slug+".mbtiles")
 }
 
-// Get returns the full pack, or nil if the region is unknown or unpublished.
 func (s *Store) Get(slug string) *Pack {
 	return s.regions[slug]
 }
 
-// Since returns the pack, or a small "unchanged" answer when the phone already
-// holds the current version.
 func (s *Store) Since(slug, version string) *Pack {
 	p := s.regions[slug]
 	if p == nil {
@@ -160,7 +83,6 @@ func (s *Store) Since(slug, version string) *Pack {
 	return p
 }
 
-// Regions lists region metadata in slug order.
 func (s *Store) Regions() []*Region {
 	out := make([]*Region, 0, len(s.order))
 	for _, slug := range s.order {
@@ -169,13 +91,11 @@ func (s *Store) Regions() []*Region {
 	return out
 }
 
-// HasTiles reports whether a tiles file exists for a published region.
 func (s *Store) HasTiles(slug string) bool {
 	p := s.regions[slug]
 	return p != nil && p.Region.TilesURL != ""
 }
 
-// VolcanoCodes returns the union of volcano codes of all regions.
 func (s *Store) VolcanoCodes() []string {
 	var codes []string
 	for _, p := range s.regions {

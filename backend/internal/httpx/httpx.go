@@ -1,4 +1,3 @@
-// Package httpx has JSON helpers and middleware shared by all handlers.
 package httpx
 
 import (
@@ -12,11 +11,8 @@ import (
 	"time"
 )
 
-// MaxBodyBytes limits request bodies; the API only takes small JSON.
 const MaxBodyBytes = 64 << 10
 
-// APIError is the JSON error body. Code is stable for the app to map to a
-// Bahasa Indonesia message; Message is for developers.
 type APIError struct {
 	Code    string `json:"error"`
 	Message string `json:"message,omitempty"`
@@ -32,7 +28,6 @@ func Error(w http.ResponseWriter, status int, code, msg string) {
 	JSON(w, status, APIError{Code: code, Message: msg})
 }
 
-// Decode reads a strict JSON body into dst.
 func Decode(r *http.Request, dst any) error {
 	dec := json.NewDecoder(io.LimitReader(r.Body, MaxBodyBytes))
 	dec.DisallowUnknownFields()
@@ -45,8 +40,6 @@ func Decode(r *http.Request, dst any) error {
 	return nil
 }
 
-// ClientIP returns the caller's IP. X-Forwarded-For is trusted only when the
-// server runs behind a known reverse proxy.
 func ClientIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
@@ -71,11 +64,8 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
-// Unwrap lets http.ResponseController and ServeContent reach the writer.
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
-// Middleware wraps h with panic recovery, basic headers and access logs.
-// Query strings are never logged: they can hold coordinates (personal data).
 func Middleware(log *slog.Logger, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()

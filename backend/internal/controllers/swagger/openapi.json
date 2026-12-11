@@ -1,0 +1,1619 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Tel-Iseng API",
+    "version": "1.0.0",
+    "description": "API HTTP untuk paket wilayah, kelompok, posko, ringkasan SOS, dan MAGMA. Respons ditampilkan per operasi. Permintaan bertanda tangan memakai ECDSA P-256 dan tiga header perangkat. Bentuk pesan: tel-iseng-v1, metode, path dan query, timestamp, device ID, lalu hex SHA-256 body. Pisahkan setiap bagian dengan newline."
+  },
+  "servers": [{"url": "/"}],
+  "tags": [
+    {"name": "Server"},
+    {"name": "Wilayah"},
+    {"name": "MAGMA & Peringatan"},
+    {"name": "Perangkat"},
+    {"name": "Kelompok"},
+    {"name": "Posko & SOS"}
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": ["Server"],
+        "summary": "Cek status server",
+        "responses": {
+          "200": {
+            "description": "Server aktif.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"ok": {"type": "boolean"}, "version": {"type": "string"}, "magma": {"type": "boolean"}},
+                  "required": ["ok", "version", "magma"]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/regions": {
+      "get": {
+        "tags": ["Wilayah"],
+        "summary": "Daftar wilayah yang diterbitkan",
+        "description": "Jika lat dan lng valid, wilayah yang memuat titik didahulukan, kemudian diurutkan berdasarkan jarak.",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "number", "minimum": -90, "maximum": 90}
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "number", "minimum": -180, "maximum": 180}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar wilayah.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"regions": {"type": "array", "items": {"$ref": "#/components/schemas/Region"}, "nullable": true}},
+                  "required": ["regions"]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/pack/{slug}": {
+      "get": {
+        "tags": ["Wilayah"],
+        "summary": "Unduh atau cek versi paket wilayah",
+        "parameters": [
+          {"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string"},
+            "description": "Versi paket terakhir yang tersimpan."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paket terbaru atau changed=false untuk versi yang sama.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RegionPack"}}}
+          },
+          "404": {
+            "description": "Wilayah tidak ditemukan Kode error: region_not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "region_not_found"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/tiles/{file}": {
+      "get": {
+        "tags": ["Wilayah"],
+        "summary": "Unduh file MBTiles",
+        "parameters": [
+          {"name": "file", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "schema": {"type": "string"},
+            "description": "Misalnya bytes=0-1023."
+          },
+          {"name": "If-Modified-Since", "in": "header", "required": false, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "File lengkap.",
+            "content": {"application/vnd.sqlite3": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {
+            "description": "Bagian file yang diminta.",
+            "content": {"application/vnd.sqlite3": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "304": {"description": "File cache masih berlaku, tanpa body."},
+          "404": {
+            "description": "File tidak ditemukan Kode error: tiles_not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "tiles_not_found"}}
+            }
+          },
+          "412": {"description": "Prasyarat permintaan file tidak terpenuhi."},
+          "416": {"description": "Rentang byte di luar file."},
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/magma/status": {
+      "get": {
+        "tags": ["MAGMA & Peringatan"],
+        "summary": "Status bahaya dari MAGMA",
+        "responses": {
+          "200": {
+            "description": "Status bahaya, termasuk penanda stale dan partial.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HazardStatus"}}}
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          },
+          "503": {
+            "description": "Integrasi MAGMA belum dikonfigurasi atau sedang tidak tersedia Kode error: magma_disabled, magma_unavailable.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "magma_disabled"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/magma/var/{code}": {
+      "get": {
+        "tags": ["MAGMA & Peringatan"],
+        "summary": "Laporan aktivitas gunung api",
+        "parameters": [
+          {"name": "code", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Z]{3}$"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Laporan VAR ringkas.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VolcanicActivityReport"}}}
+          },
+          "400": {
+            "description": "Format kode gunung harus tiga huruf Kode error: bad_code.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_code"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          },
+          "503": {
+            "description": "Integrasi MAGMA belum dikonfigurasi atau sedang tidak tersedia Kode error: magma_disabled, magma_unavailable.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "magma_disabled"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts": {
+      "get": {
+        "tags": ["MAGMA & Peringatan"],
+        "summary": "Daftar peringatan bertanda tangan",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "format": "int64"},
+            "description": "Nomor urut terakhir yang sudah diterima."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar peringatan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"alerts": {"type": "array", "items": {"$ref": "#/components/schemas/SignedAlert"}, "nullable": true}},
+                  "required": ["alerts"]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts/public-key": {
+      "get": {
+        "tags": ["MAGMA & Peringatan"],
+        "summary": "Kunci publik verifikasi peringatan",
+        "responses": {
+          "200": {
+            "description": "Kunci publik Ed25519.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"alg": {"type": "string", "enum": ["ed25519"]}, "public_key": {"type": "string", "format": "byte"}},
+                  "required": ["alg", "public_key"]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteer/verify": {
+      "post": {
+        "tags": ["Perangkat"],
+        "summary": "Verifikasi PIN relawan",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"slug": {"type": "string"}, "pin": {"type": "string"}},
+                "required": ["slug", "pin"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok bernilai false jika PIN atau wilayah salah.",
+            "content": {
+              "application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}}
+            }
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "413": {
+            "description": "Body melebihi batas Kode error: too_large.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "too_large"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/register": {
+      "post": {
+        "tags": ["Perangkat"],
+        "summary": "Daftarkan perangkat",
+        "description": "Tandatangani permintaan dengan kunci privat pasangan kunci publik P-256 yang dikirim.",
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"public_key": {"type": "string", "format": "byte"}},
+                "required": ["public_key"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perangkat terdaftar atau sudah ada.",
+            "content": {
+              "application/json": {
+                "schema": {"type": "object", "properties": {"device_id": {"type": "string"}}, "required": ["device_id"]}
+              }
+            }
+          },
+          "400": {
+            "description": "Body atau kunci publik tidak valid Kode error: bad_body, bad_public_key.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Identitas atau tanda tangan tidak valid Kode error: device_id_mismatch, unsigned, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "device_id_mismatch"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups": {
+      "post": {
+        "tags": ["Kelompok"],
+        "summary": "Buat kelompok",
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}, "display_name": {"type": "string"}},
+                "required": ["name"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kelompok dibuat.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Group"}}}
+          },
+          "400": {
+            "description": "Nama atau body tidak valid Kode error: invalid_name, bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "invalid_name"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "409": {
+            "description": "Batas jumlah kelompok tercapai atau tanda tangan terulang Kode error: too_many_groups, replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "too_many_groups"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["Kelompok"],
+        "summary": "Daftar kelompok perangkat",
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Kelompok yang diikuti perangkat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"groups": {"type": "array", "items": {"$ref": "#/components/schemas/GroupSummary"}, "nullable": true}},
+                  "required": ["groups"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/join": {
+      "post": {
+        "tags": ["Kelompok"],
+        "summary": "Gabung dengan kode atau voucher",
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_id": {"type": "string"},
+                  "code": {"type": "string"},
+                  "display_name": {"type": "string"},
+                  "voucher": {"$ref": "#/components/schemas/GroupVoucher"}
+                },
+                "required": ["group_id"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Keanggotaan aktif.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Group"}}}
+          },
+          "400": {
+            "description": "Data masuk tidak lengkap atau tidak valid Kode error: code_or_voucher_required, invalid_name, bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "code_or_voucher_required"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "403": {
+            "description": "Kode undangan atau voucher tidak valid Kode error: invalid_code, invalid_voucher.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "invalid_code"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Kelompok penuh, batas keanggotaan tercapai, atau tanda tangan terulang Kode error: group_full, too_many_groups, replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "group_full"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}": {
+      "get": {
+        "tags": ["Kelompok"],
+        "summary": "Detail kelompok",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Detail hanya untuk anggota.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Group"}}}
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/invite": {
+      "get": {
+        "tags": ["Kelompok"],
+        "summary": "Ambil kode undangan",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Kode aktif dan waktu kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "group_id": {"type": "string"},
+                    "code": {"type": "string"},
+                    "valid_until": {"type": "string", "format": "date-time"}
+                  },
+                  "required": ["group_id", "code", "valid_until"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/me": {
+      "patch": {
+        "tags": ["Kelompok"],
+        "summary": "Ubah nama tampilan",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"type": "object", "properties": {"display_name": {"type": "string"}}, "required": ["display_name"]}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "Permintaan berhasil, tanpa body."},
+          "400": {
+            "description": "Nama atau body tidak valid Kode error: invalid_name, bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "invalid_name"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/kick/{device}": {
+      "post": {
+        "tags": ["Kelompok"],
+        "summary": "Ajukan suara untuk keluarkan anggota",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "device", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Hasil dan jumlah suara.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"kicked": {"type": "boolean"}, "votes": {"type": "integer"}, "needed": {"type": "integer"}},
+                  "required": ["kicked", "votes", "needed"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Perangkat tidak bisa memilih mengeluarkan dirinya sendiri atau body tidak terbaca Kode error: cannot_kick_self, bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "cannot_kick_self"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/leave": {
+      "post": {
+        "tags": ["Kelompok"],
+        "summary": "Keluar dari kelompok",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "204": {"description": "Permintaan berhasil, tanpa body."},
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/events": {
+      "get": {
+        "tags": ["Kelompok"],
+        "summary": "Riwayat aktivitas kelompok",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}
+        ],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Daftar kejadian.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"events": {"type": "array", "items": {"$ref": "#/components/schemas/GroupEvent"}, "nullable": true}},
+                  "required": ["events"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/shelters": {
+      "get": {
+        "tags": ["Posko & SOS"],
+        "summary": "Daftar posko, titik kumpul dan arsip",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Titik milik kelompok.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shelters": {"type": "array", "items": {"$ref": "#/components/schemas/CommunityShelter"}, "nullable": true}
+                  },
+                  "required": ["shelters"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Posko & SOS"],
+        "summary": "Ajukan posko atau titik kumpul",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelterProposal"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Usulan tersimpan atau dikembalikan dari request_id yang sama.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CommunityShelter"}}}
+          },
+          "400": {
+            "description": "Body atau data titik tidak valid Kode error: bad_body, invalid_shelter.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/shelters/{site}": {
+      "put": {
+        "tags": ["Posko & SOS"],
+        "summary": "Ganti deskripsi, kebutuhan dan kapasitas",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "site", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelterDetails"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Detail terbaru.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CommunityShelter"}}}
+          },
+          "400": {
+            "description": "Body atau detail tidak valid Kode error: bad_body, invalid_shelter.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/shelters/{site}/archive": {
+      "post": {
+        "tags": ["Posko & SOS"],
+        "summary": "Arsipkan posko atau titik kumpul",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "site", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Titik berstatus archived dan hilang dari paket publik.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CommunityShelter"}}}
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok, anggota, atau posko tidak ditemukan atau tidak dapat diakses Kode error: not_found, target_not_member.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/regions/{slug}/sos-summaries/{sos}": {
+      "put": {
+        "tags": ["Posko & SOS"],
+        "summary": "Catat ringkasan SOS",
+        "description": "Kirim body kosong. UUID yang sama dihitung sekali walau diteruskan oleh beberapa perangkat.",
+        "parameters": [
+          {"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "sos", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "204": {"description": "Permintaan berhasil, tanpa body."},
+          "400": {
+            "description": "UUID SOS tidak valid atau body tidak terbaca Kode error: invalid_sos_id, bad_body.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "invalid_sos_id"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Wilayah tidak ditemukan Kode error: not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "UUID SOS sudah dicatat untuk wilayah lain atau tanda tangan terulang Kode error: sos_region_conflict, replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "sos_region_conflict"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/regions/{slug}/sos-summary": {
+      "get": {
+        "tags": ["Posko & SOS"],
+        "summary": "Jumlah SOS yang diterima per wilayah",
+        "parameters": [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Jumlah dalam 24 jam terakhir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"received_last_24h": {"type": "integer"}},
+                  "required": ["received_last_24h"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Wilayah tidak ditemukan Kode error: not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "APIError": {
+        "type": "object",
+        "properties": {"error": {"type": "string"}, "message": {"type": "string"}},
+        "required": ["error"]
+      },
+      "Region": {
+        "type": "object",
+        "properties": {
+          "slug": {"type": "string"},
+          "name": {"type": "string"},
+          "data_version": {"type": "string"},
+          "tiles_url": {"type": "string"},
+          "bbox": {"type": "array", "items": {"type": "number"}},
+          "center": {"type": "array", "items": {"type": "number"}},
+          "volcano_codes": {"type": "array", "items": {"type": "string"}},
+          "min_zoom": {"type": "integer"},
+          "max_zoom": {"type": "integer"},
+          "published": {"type": "boolean"},
+          "tiles_size_mb": {"type": "number"},
+          "distance_km": {"type": "number"},
+          "contains": {"type": "boolean"}
+        },
+        "required": [
+          "slug",
+          "name",
+          "bbox",
+          "center",
+          "volcano_codes",
+          "min_zoom",
+          "max_zoom",
+          "published",
+          "data_version",
+          "tiles_size_mb"
+        ]
+      },
+      "RegionPack": {
+        "type": "object",
+        "properties": {
+          "changed": {"type": "boolean"},
+          "data_version": {"type": "string"},
+          "region": {"$ref": "#/components/schemas/Region"},
+          "shelters": {"type": "array", "items": {"$ref": "#/components/schemas/PackShelter"}},
+          "routes": {"type": "array", "items": {"$ref": "#/components/schemas/EvacuationRoute"}},
+          "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/EmergencyContact"}}
+        },
+        "required": ["changed", "data_version"]
+      },
+      "PackShelter": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "type": {"type": "string", "enum": ["assembly_point", "shelter", "posko", "health"]},
+          "lat": {"type": "number", "minimum": -90, "maximum": 90},
+          "lng": {"type": "number", "minimum": -180, "maximum": 180},
+          "capacity": {"type": "integer"},
+          "facilities": {"type": "array", "items": {"type": "string"}, "nullable": true},
+          "address": {"type": "string"},
+          "contact_phone": {"type": "string"},
+          "active": {"type": "boolean"},
+          "source": {"type": "string"},
+          "description": {"type": "string"},
+          "needs": {"type": "string"},
+          "updated_at": {"type": "integer", "format": "int64"}
+        },
+        "required": ["id", "name", "type", "lat", "lng", "capacity", "facilities", "address", "contact_phone", "active"]
+      },
+      "EvacuationRoute": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "to_shelter": {"type": "string"},
+          "notes": {"type": "string"},
+          "hazard_types": {"type": "array", "items": {"type": "string"}, "nullable": true},
+          "active": {"type": "boolean"},
+          "geometry": {
+            "type": "object",
+            "properties": {
+              "type": {"type": "string", "enum": ["LineString"]},
+              "coordinates": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}}
+            },
+            "required": ["type", "coordinates"]
+          },
+          "distance_m": {"type": "integer"},
+          "est_walk_min": {"type": "integer"}
+        },
+        "required": [
+          "id",
+          "name",
+          "to_shelter",
+          "notes",
+          "hazard_types",
+          "active",
+          "geometry",
+          "distance_m",
+          "est_walk_min"
+        ]
+      },
+      "EmergencyContact": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "type": {"type": "string"},
+          "phone": {"type": "string"},
+          "sms_sos": {"type": "boolean"}
+        },
+        "required": ["id", "name", "type", "phone", "sms_sos"]
+      },
+      "VolcanoLevel": {
+        "type": "object",
+        "properties": {
+          "code": {"type": "string"},
+          "name": {"type": "string"},
+          "status": {"type": "string"},
+          "since": {"type": "string"},
+          "rekomendasi": {"type": "string"},
+          "lat": {"type": "number", "minimum": -90, "maximum": 90, "nullable": true},
+          "lng": {"type": "number", "minimum": -180, "maximum": 180, "nullable": true},
+          "level": {"type": "integer"},
+          "danger_radius_km": {"type": "number", "nullable": true}
+        },
+        "required": ["code", "name", "level", "status", "lat", "lng", "danger_radius_km"]
+      },
+      "Eruption": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "code": {"type": "string"},
+          "datetime": {"type": "string"},
+          "rekomendasi": {"type": "string"},
+          "lat": {"type": "number", "minimum": -90, "maximum": 90, "nullable": true},
+          "lng": {"type": "number", "minimum": -180, "maximum": 180, "nullable": true}
+        },
+        "required": ["id", "code", "datetime", "lat", "lng"]
+      },
+      "Earthquake": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "datetime": {"type": "string"},
+          "kedalaman": {"type": "string"},
+          "rekomendasi": {"type": "string"},
+          "lat": {"type": "number", "minimum": -90, "maximum": 90, "nullable": true},
+          "lng": {"type": "number", "minimum": -180, "maximum": 180, "nullable": true},
+          "magnitude": {"type": "number", "nullable": true},
+          "berpotensi_tsunami": {"type": "boolean"}
+        },
+        "required": ["id", "datetime", "magnitude", "lat", "lng", "berpotensi_tsunami"]
+      },
+      "GroundMovement": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "datetime": {"type": "string"},
+          "kabupaten_kota": {"type": "string"},
+          "rekomendasi": {"type": "string"},
+          "lat": {"type": "number", "minimum": -90, "maximum": 90, "nullable": true},
+          "lng": {"type": "number", "minimum": -180, "maximum": 180, "nullable": true}
+        },
+        "required": ["id", "datetime", "lat", "lng"]
+      },
+      "HazardStatus": {
+        "type": "object",
+        "properties": {
+          "fetched_at": {"type": "string", "format": "date-time"},
+          "expires_at": {"type": "string", "format": "date-time"},
+          "source": {"type": "string"},
+          "stale": {"type": "boolean"},
+          "partial": {"type": "boolean"},
+          "volcano_levels": {"type": "array", "items": {"$ref": "#/components/schemas/VolcanoLevel"}, "nullable": true},
+          "latest_eruption": {"allOf": [{"$ref": "#/components/schemas/Eruption"}], "nullable": true, "type": "object"},
+          "latest_earthquake": {"allOf": [{"$ref": "#/components/schemas/Earthquake"}], "nullable": true, "type": "object"},
+          "latest_ground_movement": {"allOf": [{"$ref": "#/components/schemas/GroundMovement"}], "nullable": true, "type": "object"}
+        },
+        "required": [
+          "fetched_at",
+          "expires_at",
+          "source",
+          "stale",
+          "partial",
+          "volcano_levels",
+          "latest_eruption",
+          "latest_earthquake",
+          "latest_ground_movement"
+        ]
+      },
+      "VolcanicActivityReport": {
+        "type": "object",
+        "properties": {
+          "code": {"type": "string"},
+          "name": {"type": "string"},
+          "status": {"type": "string"},
+          "rekomendasi": {"type": "string"},
+          "source": {"type": "string"},
+          "level": {"type": "integer"},
+          "danger_radius_km": {"type": "number", "nullable": true},
+          "fetched_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["code", "rekomendasi", "danger_radius_km", "fetched_at", "source"]
+      },
+      "SignedAlert": {
+        "type": "object",
+        "properties": {
+          "seq": {"type": "integer", "format": "int64"},
+          "payload": {"type": "string", "format": "byte"},
+          "sig": {"type": "string", "format": "byte"}
+        },
+        "required": ["seq", "payload", "sig"]
+      },
+      "GroupMember": {
+        "type": "object",
+        "properties": {
+          "device_id": {"type": "string"},
+          "display_name": {"type": "string"},
+          "joined_at": {"type": "integer", "format": "int64"}
+        },
+        "required": ["device_id", "display_name", "joined_at"]
+      },
+      "Group": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "secret": {"type": "string"},
+          "secret_version": {"type": "integer"},
+          "created_at": {"type": "integer", "format": "int64"},
+          "members": {"type": "array", "items": {"$ref": "#/components/schemas/GroupMember"}}
+        },
+        "required": ["id", "name", "secret", "secret_version", "created_at", "members"]
+      },
+      "GroupSummary": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "member_count": {"type": "integer"}},
+        "required": ["id", "name", "member_count"]
+      },
+      "GroupEvent": {
+        "type": "object",
+        "properties": {
+          "type": {"type": "string"},
+          "actor": {"type": "string"},
+          "actor_name": {"type": "string"},
+          "target": {"type": "string"},
+          "target_name": {"type": "string"},
+          "id": {"type": "integer", "format": "int64"},
+          "at": {"type": "integer", "format": "int64"}
+        },
+        "required": ["id", "type", "actor", "actor_name", "at"]
+      },
+      "GroupVoucher": {
+        "type": "object",
+        "properties": {
+          "by": {"type": "string"},
+          "ts": {"type": "integer", "format": "int64"},
+          "sig": {"type": "string", "format": "byte"}
+        },
+        "required": ["by", "ts", "sig"]
+      },
+      "CommunityShelter": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "address": {"type": "string"},
+          "type": {"type": "string", "enum": ["posko", "assembly_point"]},
+          "lat": {"type": "number", "minimum": -90, "maximum": 90},
+          "lng": {"type": "number", "minimum": -180, "maximum": 180},
+          "description": {"type": "string", "maxLength": 1000},
+          "needs": {"type": "string", "maxLength": 500},
+          "capacity": {"type": "integer", "minimum": 0},
+          "id": {"type": "string"},
+          "region_slug": {"type": "string"},
+          "state": {"type": "string", "enum": ["pending", "published", "archived"]},
+          "updated_at": {"type": "integer", "format": "int64"}
+        },
+        "required": [
+          "name",
+          "address",
+          "type",
+          "lat",
+          "lng",
+          "description",
+          "needs",
+          "capacity",
+          "id",
+          "region_slug",
+          "state",
+          "updated_at"
+        ]
+      },
+      "ShelterProposal": {
+        "type": "object",
+        "properties": {
+          "request_id": {"type": "string", "format": "uuid"},
+          "region_slug": {"type": "string"},
+          "name": {"type": "string"},
+          "address": {"type": "string"},
+          "type": {"type": "string", "enum": ["posko", "assembly_point"]},
+          "lat": {"type": "number", "minimum": -90, "maximum": 90},
+          "lng": {"type": "number", "minimum": -180, "maximum": 180},
+          "description": {"type": "string", "maxLength": 1000},
+          "needs": {"type": "string", "maxLength": 500},
+          "capacity": {"type": "integer", "minimum": 0}
+        },
+        "required": ["request_id", "region_slug", "name", "type", "lat", "lng"]
+      },
+      "ShelterDetails": {
+        "type": "object",
+        "properties": {
+          "description": {"type": "string", "maxLength": 1000},
+          "needs": {"type": "string", "maxLength": 500},
+          "capacity": {"type": "integer", "minimum": 0}
+        },
+        "required": []
+      }
+    },
+    "securitySchemes": {
+      "DeviceID": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Device-Id",
+        "description": "16 karakter pertama base32 lowercase SHA-256 kunci publik uncompressed."
+      },
+      "Timestamp": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Timestamp",
+        "description": "Waktu UNIX dalam detik. Toleransi waktu server ?5 menit."
+      },
+      "Signature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Signature",
+        "description": "Tanda tangan ECDSA-SHA256 ASN.1 DER dalam Base64."
+      }
+    }
+  }
+}

@@ -19,11 +19,10 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/store"
 )
 
-// fakeMagma serves fixture responses and counts logins.
 type fakeMagma struct {
 	mu         sync.Mutex
 	logins     int
-	loginCode  int // status for login; 0 = 200
+	loginCode  int
 	down       bool
 	merLevel   int
 	quakeID    string
@@ -153,7 +152,7 @@ func TestTokenPersistedAcrossRestarts(t *testing.T) {
 	if _, err := e.client().Get(ctx, pathVolcanoList, nil); err != nil {
 		t.Fatal(err)
 	}
-	// New client = server restart; must reuse the stored token.
+
 	if _, err := e.client().Get(ctx, pathVolcanoList, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +168,7 @@ func TestLoginRateLimitRespected(t *testing.T) {
 	if _, err := c.Get(ctx, pathVolcanoList, nil); err != ErrLoginBlocked {
 		t.Fatalf("want ErrLoginBlocked, got %v", err)
 	}
-	// While blocked, no new login is attempted even if MAGMA would accept.
+
 	e.fake.loginCode = 0
 	e.now = e.now.Add(30 * time.Minute)
 	if _, err := c.Get(ctx, pathVolcanoList, nil); err != ErrLoginBlocked {
@@ -188,7 +187,7 @@ func TestNoSecondLoginWithinHour(t *testing.T) {
 	e := newEnv(t)
 	c := e.client()
 	c.Get(ctx, pathVolcanoList, nil)
-	// Token revoked by MAGMA: drop it, but do not log in again within the hour.
+
 	c.Cache.Delete(ctx, keyToken)
 	if _, err := c.Get(ctx, pathVolcanoList, nil); err != ErrLoginBlocked {
 		t.Fatalf("want ErrLoginBlocked, got %v", err)
@@ -241,7 +240,7 @@ func TestStatusServesStaleWhenMagmaDown(t *testing.T) {
 	if err != nil || !st.Stale {
 		t.Fatalf("want stale data, got %+v %v", st, err)
 	}
-	// Past retention, nothing is served (NDA).
+
 	e.now = e.now.Add(Retain)
 	if _, err := a.Status(ctx); err == nil {
 		t.Fatal("expired data must not be served")

@@ -1,10 +1,3 @@
-// Package alerts signs hazard alerts with the server's Ed25519 key. Phones
-// bundle the public key and relay alerts over the mesh; a phone drops any
-// ALERT whose signature does not verify, so nobody can inject a fake
-// "Level IV" warning.
-//
-// The signature covers the exact payload bytes. Clients must verify the
-// base64-decoded payload as received and only then parse it as JSON.
 package alerts
 
 import (
@@ -18,12 +11,10 @@ import (
 	"time"
 )
 
-// Alert payload. Kept small so payload + signature fit in a 512-byte mesh
-// packet. Only data already shown to users is included.
 type Alert struct {
 	V         int      `json:"v"`
 	ID        string   `json:"id"`
-	Kind      string   `json:"kind"` // volcano_level, eruption, earthquake, ground_movement
+	Kind      string   `json:"kind"`
 	TS        int64    `json:"ts"`
 	Exp       int64    `json:"exp"`
 	Code      string   `json:"code,omitempty"`
@@ -38,13 +29,12 @@ type Alert struct {
 	Src       string   `json:"src"`
 }
 
-// TTL is how long an alert stays relevant (and stored).
 const TTL = 24 * time.Hour
 
 type Signed struct {
 	Seq     int64  `json:"seq"`
-	Payload string `json:"payload"` // base64 of the signed JSON bytes
-	Sig     string `json:"sig"`     // base64 Ed25519 signature
+	Payload string `json:"payload"`
+	Sig     string `json:"sig"`
 }
 
 type Store struct {
@@ -57,12 +47,10 @@ func NewStore(db *sql.DB, key ed25519.PrivateKey) *Store {
 	return &Store{db: db, key: key, Now: time.Now}
 }
 
-// PublicKey returns the base64 public key that the app bundles.
 func (s *Store) PublicKey() string {
 	return base64.StdEncoding.EncodeToString(s.key.Public().(ed25519.PublicKey))
 }
 
-// Add fills id/ts/exp, signs and stores the alert.
 func (s *Store) Add(ctx context.Context, a Alert) (*Signed, error) {
 	now := s.Now()
 	id := make([]byte, 8)
@@ -86,7 +74,6 @@ func (s *Store) Add(ctx context.Context, a Alert) (*Signed, error) {
 	return &Signed{Seq: seq, Payload: base64.StdEncoding.EncodeToString(payload), Sig: base64.StdEncoding.EncodeToString(sig)}, nil
 }
 
-// List returns unexpired alerts with seq > after, oldest first.
 func (s *Store) List(ctx context.Context, after int64) ([]Signed, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, payload, sig FROM alerts WHERE id > ? AND expires_at > ? ORDER BY id LIMIT 100`,
@@ -107,7 +94,6 @@ func (s *Store) List(ctx context.Context, after int64) ([]Signed, error) {
 	return out, rows.Err()
 }
 
-// PurgeExpired deletes alerts past their expiry.
 func (s *Store) PurgeExpired(ctx context.Context) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM alerts WHERE expires_at <= ?`, s.Now().Unix())
 	if err != nil {
@@ -116,7 +102,6 @@ func (s *Store) PurgeExpired(ctx context.Context) (int64, error) {
 	return res.RowsAffected()
 }
 
-// PurgeAll deletes every alert (MAGMA data purge request).
 func (s *Store) PurgeAll(ctx context.Context) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM alerts`)
 	if err != nil {
@@ -125,8 +110,6 @@ func (s *Store) PurgeAll(ctx context.Context) (int64, error) {
 	return res.RowsAffected()
 }
 
-// Verify checks a Signed alert against a base64 public key and returns the
-// decoded alert. Reference implementation for the app.
 func Verify(pubB64 string, sa Signed) (*Alert, bool) {
 	pub, err1 := base64.StdEncoding.DecodeString(pubB64)
 	payload, err2 := base64.StdEncoding.DecodeString(sa.Payload)

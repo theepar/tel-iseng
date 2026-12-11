@@ -21,8 +21,7 @@ const (
 	keyVarPref  = "var:"
 	StatusFresh = 3 * time.Minute
 	VarFresh    = 10 * time.Minute
-	// Retain is how long stale MAGMA data may be served when MAGMA is down.
-	// Well under the 7-day NDA limit.
+
 	Retain = 24 * time.Hour
 
 	maxVarCalls = 12
@@ -35,73 +34,6 @@ const (
 	pathMovementLatest = "/api/v2/ground-movement/latest"
 )
 
-type VolcanoLevel struct {
-	Code           string   `json:"code"`
-	Name           string   `json:"name"`
-	Level          int      `json:"level"`
-	Status         string   `json:"status"`
-	Since          string   `json:"since,omitempty"`
-	Lat            *float64 `json:"lat"`
-	Lng            *float64 `json:"lng"`
-	DangerRadiusKm *float64 `json:"danger_radius_km"`
-	Rekomendasi    string   `json:"rekomendasi,omitempty"`
-}
-
-type Eruption struct {
-	ID          string   `json:"id"`
-	Code        string   `json:"code"`
-	Datetime    string   `json:"datetime"`
-	Lat         *float64 `json:"lat"`
-	Lng         *float64 `json:"lng"`
-	Rekomendasi string   `json:"rekomendasi,omitempty"`
-}
-
-type Earthquake struct {
-	ID                string   `json:"id"`
-	Datetime          string   `json:"datetime"`
-	Magnitude         *float64 `json:"magnitude"`
-	Kedalaman         string   `json:"kedalaman,omitempty"`
-	Lat               *float64 `json:"lat"`
-	Lng               *float64 `json:"lng"`
-	BerpotensiTsunami bool     `json:"berpotensi_tsunami"`
-	Rekomendasi       string   `json:"rekomendasi,omitempty"`
-}
-
-type GroundMovement struct {
-	ID            string   `json:"id"`
-	Datetime      string   `json:"datetime"`
-	Lat           *float64 `json:"lat"`
-	Lng           *float64 `json:"lng"`
-	KabupatenKota string   `json:"kabupaten_kota,omitempty"`
-	Rekomendasi   string   `json:"rekomendasi,omitempty"`
-}
-
-// Status is the aggregated hazard status served at /api/magma/status.
-type Status struct {
-	FetchedAt            time.Time       `json:"fetched_at"`
-	ExpiresAt            time.Time       `json:"expires_at"`
-	Source               string          `json:"source"`
-	Stale                bool            `json:"stale"`
-	Partial              bool            `json:"partial"`
-	VolcanoLevels        []VolcanoLevel  `json:"volcano_levels"`
-	LatestEruption       *Eruption       `json:"latest_eruption"`
-	LatestEarthquake     *Earthquake     `json:"latest_earthquake"`
-	LatestGroundMovement *GroundMovement `json:"latest_ground_movement"`
-}
-
-// VarReport is a trimmed volcanic activity report for one volcano.
-type VarReport struct {
-	Code           string    `json:"code"`
-	Name           string    `json:"name,omitempty"`
-	Level          int       `json:"level,omitempty"`
-	Status         string    `json:"status,omitempty"`
-	Rekomendasi    string    `json:"rekomendasi"`
-	DangerRadiusKm *float64  `json:"danger_radius_km"`
-	FetchedAt      time.Time `json:"fetched_at"`
-	Source         string    `json:"source"`
-}
-
-// Fetcher is the subset of Client used by the aggregator (fakeable in tests).
 type Fetcher interface {
 	Get(ctx context.Context, path string, query url.Values) (any, error)
 }
@@ -111,16 +43,14 @@ type Aggregator struct {
 	Cache *Cache
 	Log   *slog.Logger
 	Now   func() time.Time
-	// RegionCodes are always included and always get a VAR lookup.
+
 	RegionCodes []string
 
-	mu sync.Mutex // one refresh at a time
+	mu sync.Mutex
 }
 
 var ErrNoData = errors.New("magma: no data available")
 
-// Status returns fresh data when cached, refreshes otherwise, and falls back
-// to stale data (flagged) when MAGMA is unreachable.
 func (a *Aggregator) Status(ctx context.Context) (*Status, error) {
 	if st, fresh := a.cachedStatus(ctx); st != nil && fresh {
 		return st, nil
@@ -148,18 +78,14 @@ func (a *Aggregator) cachedStatus(ctx context.Context) (*Status, bool) {
 	return &st, e.Fresh(a.Now())
 }
 
-// Refresh fetches every source. A failed source keeps its previous value and
-// marks the status partial; if every source fails, Refresh returns an error.
 func (a *Aggregator) Refresh(ctx context.Context) (*Status, error) {
 	return a.refresh(ctx, false)
 }
 
-// refresh with force=true refetches even when the cached copy is fresh.
 func (a *Aggregator) refresh(ctx context.Context, force bool) (*Status, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	// Another caller may have refreshed while we waited.
 	if st, fresh := a.cachedStatus(ctx); !force && st != nil && fresh {
 		return st, nil
 	}
@@ -224,7 +150,6 @@ func (a *Aggregator) refresh(ctx context.Context, force bool) (*Status, error) {
 	return st, nil
 }
 
-// Previous returns the last stored status without fetching (nil if none).
 func (a *Aggregator) Previous(ctx context.Context) *Status {
 	st, _ := a.cachedStatus(ctx)
 	return st
@@ -244,7 +169,7 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 		}
 		lv, _ := lookup(m, keysLevel)
 		level := parseLevel(lv)
-		// Normal volcanoes are left out unless they are in a region.
+
 		if level < 2 && !slices.Contains(a.RegionCodes, code) {
 			continue
 		}
@@ -259,7 +184,6 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 		})
 	}
 
-	// Coordinates come from the volcano list when status-date lacks them.
 	if slices.ContainsFunc(levels, func(v VolcanoLevel) bool { return v.Lat == nil }) {
 		if list, err := a.API.Get(ctx, pathVolcanoList, nil); err == nil {
 			coords := map[string][2]*float64{}
@@ -274,7 +198,6 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 		}
 	}
 
-	// Danger radius from the latest VAR for region volcanoes and level >= 3.
 	slices.SortFunc(levels, func(x, y VolcanoLevel) int { return y.Level - x.Level })
 	calls := 0
 	for i := range levels {
@@ -294,7 +217,6 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 	return levels, nil
 }
 
-// Var returns the latest VAR for a volcano, cached for VarFresh.
 func (a *Aggregator) Var(ctx context.Context, code string) (*VarReport, error) {
 	key := keyVarPref + code
 	var cached *VarReport

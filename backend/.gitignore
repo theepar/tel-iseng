@@ -1,12 +1,9 @@
-# Secrets
 .env
 
-# Runtime data (SQLite DB)
 var/
 
-# Raster tiles are large: upload to the server, never commit
 data/tiles/*.mbtiles
 
-# Build output
 /server
 /server.exe
+/dist/

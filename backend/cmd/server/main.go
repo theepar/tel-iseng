@@ -1,10 +1,3 @@
-// Command server runs the tel-iseng API.
-//
-//	server [serve]        run the HTTP API (default)
-//	server keygen         print fresh DATA_KEY and SIGNING_KEY values
-//	server pinhash <pin>  print a volunteer PIN hash for VOLUNTEER_PINS
-//	server check-data     validate region data files and exit
-//	server purge-magma    delete all cached MAGMA data and alerts now
 package main
 
 import (
@@ -27,8 +20,8 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
+	"github.com/theepar/tel-iseng/backend/internal/routes"
 	"github.com/theepar/tel-iseng/backend/internal/seal"
-	"github.com/theepar/tel-iseng/backend/internal/server"
 	"github.com/theepar/tel-iseng/backend/internal/store"
 )
 
@@ -53,6 +46,8 @@ func main() {
 		err = checkData()
 	case "purge-magma":
 		err = purgeMagma(log)
+	case "shelters":
+		err = shelterCommand(os.Args[2:])
 	default:
 		err = fmt.Errorf("unknown command %q", cmd)
 	}
@@ -99,7 +94,7 @@ func serve(log *slog.Logger) error {
 
 	go cleanupLoop(ctx, log, cache, alertStore, groupSvc)
 
-	handler := server.New(server.Deps{
+	handler := routes.New(routes.Deps{
 		DB:            db,
 		Log:           log,
 		Regions:       regions,
@@ -136,8 +131,6 @@ func serve(log *slog.Logger) error {
 	return srv.Shutdown(shutdownCtx)
 }
 
-// cleanupLoop enforces retention hourly: expired MAGMA cache rows and alerts
-// (NDA), expired kick votes and old group events.
 func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *alerts.Store, gs *groups.Service) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()

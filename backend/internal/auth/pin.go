@@ -15,8 +15,6 @@ const pinIterations = 210_000
 
 var rawB64 = base64.RawStdEncoding
 
-// HashPIN returns "pbkdf2$<iter>$<salt>$<hash>" for a volunteer PIN. The format
-// has no "=" or ",", so it fits in the VOLUNTEER_PINS env var.
 func HashPIN(pin string) (string, error) {
 	salt := make([]byte, 16)
 	rand.Read(salt)
@@ -27,7 +25,6 @@ func HashPIN(pin string) (string, error) {
 	return fmt.Sprintf("pbkdf2$%d$%s$%s", pinIterations, rawB64.EncodeToString(salt), rawB64.EncodeToString(key)), nil
 }
 
-// VerifyPIN checks pin against a HashPIN result in constant time.
 func VerifyPIN(encoded, pin string) bool {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 4 || parts[0] != "pbkdf2" {

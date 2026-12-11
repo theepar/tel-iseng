@@ -1,12 +1,5 @@
 package magma
 
-// Field mapping for MAGMA JSON responses.
-//
-// VERIFY AGAINST MAGMA_API_reference.md: the exact response field names were
-// not available when this was written. Each lookup tries several candidate
-// keys, so fixing a mismatch means adding the real key name to the lists
-// below. Everything else in the package goes through these helpers.
-
 import (
 	"encoding/json"
 	"regexp"
@@ -32,7 +25,6 @@ var (
 	keysVarReport   = []string{"laporan_terakhir", "latest_report", "laporan"}
 )
 
-// unwrap follows {"data": ...} envelopes (including paginated ones).
 func unwrap(v any) any {
 	for range 4 {
 		m, ok := v.(map[string]any)
@@ -48,7 +40,6 @@ func unwrap(v any) any {
 	return v
 }
 
-// asList returns the objects of a list response.
 func asList(v any) []map[string]any {
 	v = unwrap(v)
 	arr, ok := v.([]any)
@@ -67,7 +58,6 @@ func asList(v any) []map[string]any {
 	return out
 }
 
-// first returns the first object of a "latest" response.
 func first(v any) map[string]any {
 	if l := asList(v); len(l) > 0 {
 		return l[0]
@@ -115,7 +105,7 @@ func num(m map[string]any, keys []string) *float64 {
 	case float64:
 		f = x
 	case string:
-		// "5.2 SR" or "-7,54" → first token, comma as decimal point.
+
 		fields := strings.Fields(x)
 		if len(fields) == 0 {
 			return nil
@@ -136,8 +126,6 @@ func obj(m map[string]any, keys []string) map[string]any {
 	return o
 }
 
-// findString searches a JSON document (depth-first) for the first string
-// value under any of keys. Used for the login response.
 func findString(v any, keys ...string) string {
 	switch x := v.(type) {
 	case map[string]any:
@@ -163,7 +151,6 @@ func findString(v any, keys ...string) string {
 
 var jakarta = time.FixedZone("WIB", 7*3600)
 
-// parseTime accepts RFC 3339 or "YYYY-MM-DD HH:MM:SS" (assumed WIB).
 func parseTime(s string) (time.Time, bool) {
 	if s == "" {
 		return time.Time{}, false
@@ -184,11 +171,8 @@ var (
 	digitRe = regexp.MustCompile(`\b([1-4])\b`)
 )
 
-// LevelNames maps activity level to its official Indonesian status.
 var LevelNames = map[int]string{1: "Normal", 2: "Waspada", 3: "Siaga", 4: "Awas"}
 
-// parseLevel reads a volcano activity level from a number or text such as
-// "Level III (Siaga)", "Siaga" or "3". Returns 0 when unknown.
 func parseLevel(v any) int {
 	switch x := v.(type) {
 	case json.Number:
@@ -217,8 +201,6 @@ func parseLevel(v any) int {
 	return 0
 }
 
-// parseBool reads true/false, 1/0, or Indonesian text ("Tidak berpotensi
-// tsunami" is false; "Berpotensi tsunami" is true).
 func parseBool(v any) bool {
 	switch x := v.(type) {
 	case bool:

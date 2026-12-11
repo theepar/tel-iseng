@@ -1,4 +1,3 @@
-// Package seal encrypts small secrets at rest with AES-256-GCM.
 package seal
 
 import (
@@ -27,8 +26,6 @@ func New(key []byte) (*Sealer, error) {
 	return &Sealer{aead: aead}, nil
 }
 
-// Seal returns nonce || ciphertext. ad binds the ciphertext to a context
-// (e.g. the group id) so it cannot be swapped between rows.
 func (s *Sealer) Seal(plain, ad []byte) []byte {
 	nonce := make([]byte, s.aead.NonceSize())
 	rand.Read(nonce)

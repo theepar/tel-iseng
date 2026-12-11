@@ -1,9 +1,3 @@
-// Package magma talks to the MAGMA Indonesia API (PVMBG). Credentials and the
-// bearer token stay on the server; clients only see trimmed, cached results.
-//
-// Login is limited to one successful login per hour per app id, so the token
-// is persisted in SQLite and reused across restarts until it expires, and no
-// second login is attempted within an hour of a successful one.
 package magma
 
 import (
@@ -44,7 +38,7 @@ type Client struct {
 	Cache     *Cache
 	Now       func() time.Time
 
-	mu sync.Mutex // serializes logins
+	mu sync.Mutex
 }
 
 func NewClient(baseURL, appID, secret string, cache *Cache) *Client {
@@ -110,7 +104,7 @@ func (c *Client) login(ctx context.Context) (string, error) {
 		c.block(ctx, now.Add(retryAfter(resp.Header.Get("Retry-After"), loginInterval)))
 		return "", ErrLoginBlocked
 	case resp.StatusCode >= 300:
-		// Do not hammer the login endpoint with bad credentials.
+
 		c.block(ctx, now.Add(failBackoff))
 		return "", fmt.Errorf("magma login: HTTP %d", resp.StatusCode)
 	}
@@ -137,7 +131,6 @@ func (c *Client) login(ctx context.Context) (string, error) {
 	return tok, nil
 }
 
-// Get calls an authorized GET endpoint and returns the decoded JSON.
 func (c *Client) Get(ctx context.Context, path string, query url.Values) (any, error) {
 	tok, err := c.token(ctx)
 	if err != nil {
@@ -162,7 +155,7 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values) (any, e
 
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
-		// Token revoked early: forget it; the next call logs in when allowed.
+
 		c.Cache.Delete(ctx, keyToken)
 		return nil, ErrUnauthorized
 	case resp.StatusCode >= 300:

@@ -20,7 +20,7 @@ import (
 
 func TestCodeWindows(t *testing.T) {
 	secret := []byte("0123456789abcdef0123456789abcdef")
-	t0 := time.Unix(1_765_436_400, 0) // start of a 30-min window
+	t0 := time.Unix(1_765_436_400, 0)
 
 	code, until := Code(secret, t0)
 	if len(code) != 8 || !until.Equal(t0.Add(CodeWindow)) {
@@ -64,7 +64,6 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-// device registers a new device and returns its id.
 func (e *env) device(t *testing.T) string {
 	t.Helper()
 	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -129,12 +128,11 @@ func TestCreateJoinAndPrivacy(t *testing.T) {
 	if len(g2.Members) != 2 || g2.Members[1].DisplayName != "Ibu Ani" {
 		t.Fatalf("members = %+v", g2.Members)
 	}
-	// Joining twice is a no-op.
+
 	if g3 := e.join(t, b, g.ID, e.code(t, a, g.ID)); len(g3.Members) != 2 {
 		t.Fatal("double join must not duplicate")
 	}
 
-	// Any member (not only the creator) can produce the invite code.
 	if e.code(t, b, g.ID) != e.code(t, a, g.ID) {
 		t.Fatal("all members must see the same code")
 	}
@@ -195,7 +193,7 @@ func TestKickNeedsTwoVotesAndRotatesSecret(t *testing.T) {
 	if res.Kicked || res.Votes != 1 || res.Needed != 2 {
 		t.Fatalf("first vote: %+v", res)
 	}
-	// Same voter twice does not count twice.
+
 	res, _ = e.svc.Kick(ctx, a, g.ID, d)
 	if res.Kicked || res.Votes != 1 {
 		t.Fatalf("repeat vote: %+v", res)
@@ -276,7 +274,6 @@ func TestOfflineVoucherJoin(t *testing.T) {
 	a, b, outsider := e.device(t), e.device(t), e.device(t)
 	g, _ := e.svc.Create(ctx, a, "G", "A")
 
-	// a admits b face to face while offline; b syncs 10 hours later.
 	signedAt := e.now.Unix()
 	v := e.voucher(t, a, g.ID, b, signedAt)
 	e.now = e.now.Add(10 * time.Hour)
@@ -285,16 +282,15 @@ func TestOfflineVoucherJoin(t *testing.T) {
 		t.Fatalf("voucher join: %v", err)
 	}
 
-	// Voucher for someone else cannot be reused.
 	if _, err := e.svc.Join(ctx, outsider, JoinRequest{GroupID: g.ID, Voucher: v}); !errors.Is(err, ErrBadVoucher) {
 		t.Fatalf("reused voucher: %v", err)
 	}
-	// Voucher signed by a non-member fails.
+
 	v2 := e.voucher(t, outsider, g.ID, outsider, e.now.Unix())
 	if _, err := e.svc.Join(ctx, outsider, JoinRequest{GroupID: g.ID, Voucher: v2}); !errors.Is(err, ErrBadVoucher) {
 		t.Fatalf("non-member voucher: %v", err)
 	}
-	// Expired voucher fails.
+
 	v3 := e.voucher(t, a, g.ID, outsider, e.now.Add(-VoucherTTL-time.Hour).Unix())
 	if _, err := e.svc.Join(ctx, outsider, JoinRequest{GroupID: g.ID, Voucher: v3}); !errors.Is(err, ErrBadVoucher) {
 		t.Fatalf("expired voucher: %v", err)
@@ -307,7 +303,7 @@ func TestVoucherLosesToLaterKick(t *testing.T) {
 	g, _ := e.svc.Create(ctx, a, "G", "A")
 	e.join(t, b, g.ID, e.code(t, a, g.ID))
 
-	v := e.voucher(t, a, g.ID, b, e.now.Unix()) // issued while b was a member
+	v := e.voucher(t, a, g.ID, b, e.now.Unix())
 	e.now = e.now.Add(time.Minute)
 	if res, _ := e.svc.Kick(ctx, a, g.ID, b); !res.Kicked {
 		t.Fatal("kick failed")

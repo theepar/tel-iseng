@@ -7,9 +7,6 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 )
 
-// DiffAlerts compares two statuses and returns alerts for escalations: a
-// volcano level going up, or a new eruption / earthquake / ground movement
-// id. A nil prev yields no alerts (nothing to compare on first run).
 func DiffAlerts(prev, next *Status) []alerts.Alert {
 	if prev == nil || next == nil {
 		return nil
@@ -23,7 +20,7 @@ func DiffAlerts(prev, next *Status) []alerts.Alert {
 	for _, v := range next.VolcanoLevels {
 		old, seen := before[v.Code]
 		if !seen && len(prev.VolcanoLevels) > 0 {
-			old = 1 // left out of prev because it was Normal
+			old = 1
 		}
 		if v.Level > old && old > 0 {
 			out = append(out, alerts.Alert{
@@ -45,7 +42,6 @@ func DiffAlerts(prev, next *Status) []alerts.Alert {
 	return out
 }
 
-// PollOnce refreshes the status and stores alerts for any escalation.
 func (a *Aggregator) PollOnce(ctx context.Context, store *alerts.Store) error {
 	prev := a.Previous(ctx)
 	next, err := a.refresh(ctx, true)
@@ -61,7 +57,6 @@ func (a *Aggregator) PollOnce(ctx context.Context, store *alerts.Store) error {
 	return nil
 }
 
-// Poll runs PollOnce now and then every interval until ctx ends.
 func (a *Aggregator) Poll(ctx context.Context, every time.Duration, store *alerts.Store) {
 	t := time.NewTicker(every)
 	defer t.Stop()

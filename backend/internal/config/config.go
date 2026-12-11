@@ -1,6 +1,3 @@
-// Package config loads server settings from environment variables and an
-// optional .env file. Secrets (MAGMA credentials, keys, PIN hashes) live only
-// here and are never logged.
 package config
 
 import (
@@ -24,25 +21,19 @@ type Config struct {
 	MagmaSecretKey string
 	MagmaPollEvery time.Duration
 
-	// DataKey encrypts group secrets at rest (AES-256-GCM).
 	DataKey []byte
-	// SigningKey signs ALERT payloads so phones can verify them offline.
+
 	SigningKey ed25519.PrivateKey
 
-	// VolunteerPins maps region slug to a PIN hash (see auth.HashPIN).
 	VolunteerPins map[string]string
 
-	// TrustProxy makes the server read the client IP from X-Forwarded-For.
 	TrustProxy bool
 }
 
-// MagmaEnabled reports whether MAGMA credentials are configured.
 func (c Config) MagmaEnabled() bool {
 	return c.MagmaBaseURL != "" && c.MagmaAppID != "" && c.MagmaSecretKey != ""
 }
 
-// Load reads the environment. Values already set in the environment win over
-// values from the .env file at envFile (ignored when missing).
 func Load(envFile string) (Config, error) {
 	if err := loadDotEnv(envFile); err != nil {
 		return Config{}, err
@@ -111,9 +102,6 @@ func getenv(key, fallback string) string {
 	return fallback
 }
 
-// loadDotEnv sets KEY=VALUE pairs from path without overriding existing
-// variables. Lines starting with # are comments. Quotes around values are
-// stripped.
 func loadDotEnv(path string) error {
 	if path == "" {
 		return nil

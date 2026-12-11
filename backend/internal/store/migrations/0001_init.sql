@@ -1,4 +1,3 @@
--- Devices are anonymous: identified only by a public key generated on the phone.
 CREATE TABLE devices (
     device_id  TEXT PRIMARY KEY,
     pubkey     BLOB NOT NULL UNIQUE,
@@ -6,7 +5,6 @@ CREATE TABLE devices (
     last_seen  INTEGER NOT NULL
 );
 
--- Groups have no admin: every member has the same rights.
 CREATE TABLE user_groups (
     id             TEXT PRIMARY KEY,
     name           TEXT NOT NULL,
@@ -33,7 +31,6 @@ CREATE TABLE group_kick_votes (
     PRIMARY KEY (group_id, target, voter)
 );
 
--- Visible to members so kicks are transparent.
 CREATE TABLE group_events (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     group_id    TEXT NOT NULL REFERENCES user_groups(id) ON DELETE CASCADE,
@@ -46,8 +43,6 @@ CREATE TABLE group_events (
 );
 CREATE INDEX idx_group_events_group ON group_events(group_id, id);
 
--- MAGMA-derived data. fresh_until = serve without refetch; expires_at = hard
--- delete (NDA: purge within 7 days).
 CREATE TABLE magma_cache (
     key         TEXT PRIMARY KEY,
     value       BLOB NOT NULL,
@@ -56,7 +51,6 @@ CREATE TABLE magma_cache (
     expires_at  INTEGER NOT NULL
 );
 
--- Signed hazard alerts, relayed by phones over the mesh.
 CREATE TABLE alerts (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     kind       TEXT NOT NULL,

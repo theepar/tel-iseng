@@ -1,4 +1,3 @@
-// Package ratelimit is a small in-memory fixed-window limiter.
 package ratelimit
 
 import (
@@ -20,12 +19,10 @@ type Limiter struct {
 	Now    func() time.Time
 }
 
-// New allows limit calls per key in each period.
 func New(limit int, period time.Duration) *Limiter {
 	return &Limiter{limit: limit, period: period, hits: map[string]*window{}, Now: time.Now}
 }
 
-// Allow records a call for key. When refused, retryAfter says how long to wait.
 func (l *Limiter) Allow(key string) (ok bool, retryAfter time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

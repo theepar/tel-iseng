@@ -1,4 +1,4 @@
-package groups
+package controllers
 
 import (
 	"errors"
@@ -9,45 +9,31 @@ import (
 	"time"
 
 	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
 	"github.com/theepar/tel-iseng/backend/internal/ratelimit"
 )
 
-// Handlers exposes the service over HTTP. Every route must be wrapped with
-// auth.Require so the device id in the context is verified.
-type Handlers struct {
-	Svc        *Service
+type Groups struct {
+	Svc        *groups.Service
 	Log        *slog.Logger
-	JoinLimit  *ratelimit.Limiter // per device: guessing codes
+	JoinLimit  *ratelimit.Limiter
 	TrustProxy bool
-	JoinIPLim  *ratelimit.Limiter // per IP
+	JoinIPLim  *ratelimit.Limiter
 }
 
-func (h *Handlers) Register(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
-	handle := func(pattern string, fn http.HandlerFunc) { mux.Handle(pattern, wrap(fn)) }
-	handle("POST /api/groups", h.create)
-	handle("GET /api/groups", h.mine)
-	handle("POST /api/groups/join", h.join)
-	handle("GET /api/groups/{id}", h.get)
-	handle("GET /api/groups/{id}/invite", h.invite)
-	handle("PATCH /api/groups/{id}/me", h.rename)
-	handle("POST /api/groups/{id}/kick/{device}", h.kick)
-	handle("POST /api/groups/{id}/leave", h.leave)
-	handle("GET /api/groups/{id}/events", h.events)
-}
-
-func (h *Handlers) fail(w http.ResponseWriter, err error) {
+func (h *Groups) fail(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, groups.ErrNotFound):
 		status = http.StatusNotFound
-	case errors.Is(err, ErrInvalidCode), errors.Is(err, ErrBadVoucher):
+	case errors.Is(err, groups.ErrInvalidCode), errors.Is(err, groups.ErrBadVoucher):
 		status = http.StatusForbidden
-	case errors.Is(err, ErrInvalidName), errors.Is(err, ErrSelfKick), errors.Is(err, ErrMissingProof):
+	case errors.Is(err, groups.ErrInvalidName), errors.Is(err, groups.ErrSelfKick), errors.Is(err, groups.ErrMissingProof):
 		status = http.StatusBadRequest
-	case errors.Is(err, ErrNotMember):
+	case errors.Is(err, groups.ErrNotMember):
 		status = http.StatusNotFound
-	case errors.Is(err, ErrGroupFull), errors.Is(err, ErrTooMany):
+	case errors.Is(err, groups.ErrGroupFull), errors.Is(err, groups.ErrTooMany):
 		status = http.StatusConflict
 	}
 	if status == http.StatusInternalServerError {
@@ -58,7 +44,7 @@ func (h *Handlers) fail(w http.ResponseWriter, err error) {
 	httpx.Error(w, status, err.Error(), "")
 }
 
-func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Create(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name        string `json:"name"`
 		DisplayName string `json:"display_name"`
@@ -75,7 +61,7 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusCreated, g)
 }
 
-func (h *Handlers) mine(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Index(w http.ResponseWriter, r *http.Request) {
 	list, err := h.Svc.Mine(r.Context(), auth.DeviceFrom(r.Context()))
 	if err != nil {
 		h.fail(w, err)
@@ -84,12 +70,12 @@ func (h *Handlers) mine(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"groups": list})
 }
 
-func (h *Handlers) join(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Join(w http.ResponseWriter, r *http.Request) {
 	device := auth.DeviceFrom(r.Context())
 	if !h.allowJoin(w, r, device) {
 		return
 	}
-	var req JoinRequest
+	var req groups.JoinRequest
 	if err := httpx.Decode(r, &req); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "bad_body", err.Error())
 		return
@@ -103,7 +89,7 @@ func (h *Handlers) join(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, g)
 }
 
-func (h *Handlers) allowJoin(w http.ResponseWriter, r *http.Request, device string) bool {
+func (h *Groups) allowJoin(w http.ResponseWriter, r *http.Request, device string) bool {
 	for _, lim := range []struct {
 		l   *ratelimit.Limiter
 		key string
@@ -120,7 +106,7 @@ func (h *Handlers) allowJoin(w http.ResponseWriter, r *http.Request, device stri
 	return true
 }
 
-func (h *Handlers) get(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Show(w http.ResponseWriter, r *http.Request) {
 	g, err := h.Svc.Get(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"))
 	if err != nil {
 		h.fail(w, err)
@@ -129,7 +115,7 @@ func (h *Handlers) get(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, g)
 }
 
-func (h *Handlers) invite(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Invite(w http.ResponseWriter, r *http.Request) {
 	code, until, err := h.Svc.Invite(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"))
 	if err != nil {
 		h.fail(w, err)
@@ -142,7 +128,7 @@ func (h *Handlers) invite(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handlers) rename(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Rename(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		DisplayName string `json:"display_name"`
 	}
@@ -157,7 +143,7 @@ func (h *Handlers) rename(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handlers) kick(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Kick(w http.ResponseWriter, r *http.Request) {
 	res, err := h.Svc.Kick(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"), r.PathValue("device"))
 	if err != nil {
 		h.fail(w, err)
@@ -166,7 +152,7 @@ func (h *Handlers) kick(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, res)
 }
 
-func (h *Handlers) leave(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Leave(w http.ResponseWriter, r *http.Request) {
 	if err := h.Svc.Leave(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id")); err != nil {
 		h.fail(w, err)
 		return
@@ -174,7 +160,7 @@ func (h *Handlers) leave(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handlers) events(w http.ResponseWriter, r *http.Request) {
+func (h *Groups) Events(w http.ResponseWriter, r *http.Request) {
 	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
 	list, err := h.Svc.Events(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"), after)
 	if err != nil {

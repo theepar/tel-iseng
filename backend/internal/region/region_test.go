@@ -34,7 +34,6 @@ func TestLoadSeedData(t *testing.T) {
 	}
 }
 
-// copySeed copies the seed region into a temp data dir so tests can mutate it.
 func copySeed(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -73,13 +72,11 @@ func TestSinceAndVersionChange(t *testing.T) {
 		t.Fatal("unknown region must be nil")
 	}
 
-	// Same files → same version.
 	s2, _ := Load(dir)
 	if v := s2.Get("magelang-sleman").DataVersion; v != v1 {
 		t.Fatalf("version not stable: %s vs %s", v, v1)
 	}
 
-	// Edit a contact → new version.
 	path := filepath.Join(dir, "regions", "magelang-sleman", "contacts.json")
 	b, _ := os.ReadFile(path)
 	os.WriteFile(path, []byte(strings.Replace(string(b), "0800-0000-0003", "0800-0000-0009", 1)), 0o644)

@@ -1,4 +1,3 @@
-// Package store opens the SQLite database and applies embedded migrations.
 package store
 
 import (
@@ -11,15 +10,12 @@ import (
 	"path/filepath"
 	"slices"
 
-	_ "modernc.org/sqlite" // pure-Go SQLite driver, no CGO
+	_ "modernc.org/sqlite"
 )
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-// Open opens (creating if needed) the database at path and migrates it.
-// A single connection is used: SQLite allows one writer, and the load of this
-// service is small. Callers must close rows before running another query.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if dir := filepath.Dir(path); dir != "." {
 		if err := os.MkdirAll(dir, 0o750); err != nil {

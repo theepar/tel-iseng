@@ -120,7 +120,7 @@ func TestRegisterAndSignedRequest(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("register: %d %s", rec.Code, rec.Body)
 	}
-	// Registering again is idempotent.
+
 	if rec := h.do(t, "/register", registerBody(k), k, nil); rec.Code != 200 {
 		t.Fatalf("re-register: %d %s", rec.Code, rec.Body)
 	}
@@ -134,7 +134,7 @@ func TestRegisterAndSignedRequest(t *testing.T) {
 func TestRegisterRejectsForeignKey(t *testing.T) {
 	h := newHarness(t)
 	victim, attacker := newKey(t), newKey(t)
-	// Attacker signs a registration for the victim's public key.
+
 	rec := h.do(t, "/register", registerBody(victim), attacker, nil)
 	if rec.Code != 401 {
 		t.Fatalf("want 401, got %d %s", rec.Code, rec.Body)
@@ -169,7 +169,7 @@ func TestClockSkewAllowed(t *testing.T) {
 
 	body := []byte(`{}`)
 	req := httptest.NewRequest("POST", "/echo", bytes.NewReader(body))
-	SignRequest(req, body, k, h.now.Add(-4*time.Minute)) // phone clock 4 min behind
+	SignRequest(req, body, k, h.now.Add(-4*time.Minute))
 	rec := httptest.NewRecorder()
 	h.h.ServeHTTP(rec, req)
 	if rec.Code != 200 {
