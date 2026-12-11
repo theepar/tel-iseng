@@ -20,24 +20,19 @@ class HazardInfoCard extends StatefulWidget {
 
 class _HazardInfoCardState extends State<HazardInfoCard> {
   bool _isExpanded = false;
-  double _dragDeltaY = 0;
 
-  void _handleDragUpdate(DragUpdateDetails details) {
-    _dragDeltaY += details.delta.dy;
+  void _setExpanded(bool expanded) {
+    if (_isExpanded == expanded) return;
+    setState(() => _isExpanded = expanded);
   }
 
-  void _handleDragEnd(DragEndDetails details) {
+  void _handleVerticalDragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
-    if (velocity < -150 || _dragDeltaY < -24) {
-      if (!_isExpanded) setState(() => _isExpanded = true);
-    } else if (velocity > 150 || _dragDeltaY > 24) {
-      if (_isExpanded) setState(() => _isExpanded = false);
+    if (velocity < -150) {
+      _setExpanded(true);
+    } else if (velocity > 150) {
+      _setExpanded(false);
     }
-    _dragDeltaY = 0;
-  }
-
-  void _toggleExpanded() {
-    setState(() => _isExpanded = !_isExpanded);
   }
 
   @override
@@ -45,11 +40,8 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
     final summary = widget.summary;
 
     return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onVerticalDragStart: (_) => _dragDeltaY = 0,
-      onVerticalDragUpdate: _handleDragUpdate,
-      onVerticalDragEnd: _handleDragEnd,
-      onTap: _toggleExpanded,
+      onVerticalDragEnd: _handleVerticalDragEnd,
+      onTap: () => _setExpanded(!_isExpanded),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surfaceWhite,
@@ -137,9 +129,9 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             AnimatedSize(
-              duration: const Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 240),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: _isExpanded
@@ -191,7 +183,7 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                         ),
                       ],
                     )
-                  : const SizedBox.shrink(),
+                  : const SizedBox(width: double.infinity, height: 0),
             ),
           ],
         ),

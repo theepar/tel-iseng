@@ -12,14 +12,12 @@ void main() {
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
     expect(find.text(AppStrings.metricScaleLabel), findsOneWidget);
     expect(find.text(AppStrings.metricDistanceLabel), findsOneWidget);
+    expect(find.text(AppStrings.feltButtonLabel), findsOneWidget);
+
+    // Collapsed by default: details are hidden until pulled/tapped open
     expect(find.text(AppStrings.merapiName), findsNothing);
-
-    await tester.drag(
-      find.text(AppStrings.metricScaleLabel),
-      const Offset(0, -100),
-    );
+    await tester.tap(find.text(AppStrings.metricTimeLabel));
     await tester.pumpAndSettle();
-
     expect(find.text(AppStrings.merapiName), findsOneWidget);
     expect(find.text(AppStrings.merapiLocation), findsOneWidget);
 

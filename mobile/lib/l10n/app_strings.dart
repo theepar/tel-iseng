@@ -41,6 +41,10 @@ abstract final class AppStrings {
   static const String sampleScaleValue = 'Level III';
   static const String sampleDistanceValue = '7 km';
 
+  // Swipe felt report button
+  static const String feltButtonLabel = 'Saya juga merasakannya';
+  static const String feltButtonConfirmed = 'Tercatat • Saya merasakannya';
+
   // SOS modal
   static const String sosTitle = 'Sinyal Darurat SOS';
   static const String sosInstruction =
