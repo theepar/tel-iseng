@@ -149,14 +149,11 @@ class _EvacuationNavigationScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _DarkInstructionBanner(
+            _EmbeddedRouteMap(
+              mapController: _mapController,
               stepNumber: _activeStepIndex + 1,
               totalSteps: _steps.length,
               step: current,
-            ),
-            const SizedBox(height: 14),
-            _EmbeddedRouteMap(
-              mapController: _mapController,
               routePoints: _steps.map((s) => s.point).toList(),
               activePoint: current.point,
               onZoomIn: () => _zoomBy(1),
@@ -277,6 +274,9 @@ class _DarkInstructionBanner extends StatelessWidget {
 class _EmbeddedRouteMap extends StatelessWidget {
   const _EmbeddedRouteMap({
     required this.mapController,
+    required this.stepNumber,
+    required this.totalSteps,
+    required this.step,
     required this.routePoints,
     required this.activePoint,
     required this.onZoomIn,
@@ -285,6 +285,9 @@ class _EmbeddedRouteMap extends StatelessWidget {
   });
 
   final MapController mapController;
+  final int stepNumber;
+  final int totalSteps;
+  final _NavStep step;
   final List<LatLng> routePoints;
   final LatLng activePoint;
   final VoidCallback onZoomIn;
@@ -296,7 +299,7 @@ class _EmbeddedRouteMap extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: SizedBox(
-        height: 190,
+        height: 295,
         width: double.infinity,
         child: Stack(
           children: [
@@ -341,6 +344,16 @@ class _EmbeddedRouteMap extends StatelessWidget {
               ],
             ),
             Positioned(
+              top: 10,
+              left: 10,
+              right: 10,
+              child: _DarkInstructionBanner(
+                stepNumber: stepNumber,
+                totalSteps: totalSteps,
+                step: step,
+              ),
+            ),
+            Positioned(
               left: 10,
               bottom: 10,
               child: Container(
@@ -359,7 +372,7 @@ class _EmbeddedRouteMap extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: 10,
+              bottom: 10,
               right: 10,
               child: Column(
                 children: [
