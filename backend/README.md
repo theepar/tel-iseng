@@ -293,6 +293,25 @@ Peringatan memakai `payload` berupa JSON dalam Base64 dan `sig` berupa tanda tan
 
 ## Deployment VPS
 
+### Deploy sekali jalan dari PC
+
+`scripts/deploy.ps1` membangun backend di PC ini, mengirimnya ke server, lalu mengganti rilis yang berjalan. Server tidak perlu Go atau akses ke repo. Dari direktori `backend/` di PowerShell:
+
+```powershell
+./scripts/deploy.ps1
+```
+
+Urutannya:
+
+1. Menolak work tree yang belum di-commit, lalu `git pull --rebase origin main`.
+2. Menjalankan `go vet` dan `go test`.
+3. Membangun paket Linux dengan versi commit, yang tampil di `GET /healthz`.
+4. Mengirim paket lewat SSH (hanya kunci, tanpa kata sandi), lalu mengecek SHA-256 dan data wilayah di server.
+5. Menghentikan layanan, mencadangkan `var/` ke `var.bak-<waktu>`, mengarahkan `current` ke rilis baru, lalu menyalakannya lagi. Bila `/healthz` gagal dalam 10 detik, skrip kembali ke rilis sebelumnya.
+6. Menyisakan rilis aktif dan satu rilis sebelumnya, dua cadangan database terbaru, dan mengosongkan `inbox/`.
+
+Opsi: `-NoPull`, `-SkipTests`, `-Server <host ssh>` (bawaan `homelab`), `-AppDir` (bawaan `.local/share/tel-iseng`), `-Service` (bawaan `tel-iseng`), `-KeepReleases`, `-KeepBackups`. Skrip memakai `tar` bawaan Windows karena `tar` dari Git for Windows gagal membuat arsip.
+
 ### Siapkan paket rilis
 
 Dari direktori `backend/` di Windows, buat paket sesuai arsitektur VPS.

@@ -1,6 +1,9 @@
 param(
     [ValidateSet('amd64', 'arm64')]
-    [string]$Architecture = 'amd64'
+    [string]$Architecture = 'amd64',
+    # Shown by GET /healthz. deploy.ps1 passes the git commit.
+    [ValidatePattern('^[A-Za-z0-9._-]+$')]
+    [string]$Version = 'dev'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,7 +26,7 @@ try {
     $env:GOARCH = $Architecture
     $env:CGO_ENABLED = '0'
     $binary = Join-Path $stage 'server'
-    go build -trimpath -buildvcs=false -ldflags '-s -w' -o $binary ./cmd/server
+    go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$Version" -o $binary ./cmd/server
     if ($LASTEXITCODE -ne 0) { throw 'Release build failed.' }
 
     $packFiles = @('region.json', 'shelters.json', 'routes.geojson', 'contacts.json')
