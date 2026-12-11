@@ -23,10 +23,12 @@ var (
 type Store struct {
 	db      *sql.DB
 	regions *region.Store
+	// Now is the clock for SOS summaries. Tests replace it.
+	Now func() time.Time
 }
 
 func NewStore(db *sql.DB, regions *region.Store) *Store {
-	return &Store{db: db, regions: regions}
+	return &Store{db: db, regions: regions, Now: time.Now}
 }
 
 const shelterFields = `id, region_slug, name, kind, address, latitude, longitude,

@@ -27,7 +27,7 @@ func (s *Store) RecordSOS(ctx context.Context, slug, id string) error {
 		return err
 	}
 	defer tx.Rollback()
-	now := time.Now()
+	now := s.Now()
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sos_online_summaries WHERE received_at < ?`,
 		now.Add(-7*summaryWindow).Unix()); err != nil {
 		return err
@@ -53,6 +53,6 @@ func (s *Store) CountSOS(ctx context.Context, slug string) (int, error) {
 	}
 	var count int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sos_online_summaries
-		WHERE region_slug = ? AND received_at >= ?`, slug, time.Now().Add(-summaryWindow).Unix()).Scan(&count)
+		WHERE region_slug = ? AND received_at >= ?`, slug, s.Now().Add(-summaryWindow).Unix()).Scan(&count)
 	return count, err
 }

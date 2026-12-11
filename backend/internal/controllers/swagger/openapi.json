@@ -115,6 +115,7 @@
             "description": "Paket terbaru atau changed=false untuk versi yang sama.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RegionPack"}}}
           },
+          "304": {"description": "Paket tidak berubah. Dikirim bila header If-None-Match cocok dengan ETag paket."},
           "404": {
             "description": "Wilayah tidak ditemukan Kode error: region_not_found.",
             "content": {

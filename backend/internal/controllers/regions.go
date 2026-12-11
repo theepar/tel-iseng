@@ -80,7 +80,27 @@ func (c Regions) Pack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
+	if p.Region != nil {
+		// Full pack: let clients and CDNs revalidate with a cheap 304.
+		etag := `"` + p.DataVersion + `"`
+		w.Header().Set("ETag", etag)
+		if etagMatches(r.Header.Get("If-None-Match"), etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
 	httpx.JSON(w, http.StatusOK, p)
+}
+
+// etagMatches implements the weak comparison used by If-None-Match.
+func etagMatches(header, etag string) bool {
+	for _, candidate := range strings.Split(header, ",") {
+		candidate = strings.TrimPrefix(strings.TrimSpace(candidate), "W/")
+		if candidate == "*" || candidate == etag {
+			return true
+		}
+	}
+	return false
 }
 
 func (c Regions) Tiles(w http.ResponseWriter, r *http.Request) {

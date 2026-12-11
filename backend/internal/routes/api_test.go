@@ -179,6 +179,26 @@ func TestPackEndpoint(t *testing.T) {
 	if code := ts.call("GET", "/api/pack/nowhere", nil, nil, nil); code != 404 {
 		t.Fatalf("unknown region: %d", code)
 	}
+
+	req, _ := http.NewRequest("GET", ts.URL+"/api/pack/magelang-sleman", nil)
+	req.Header.Set("If-None-Match", `W/"`+full.DataVersion+`"`)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotModified {
+		t.Fatalf("If-None-Match with current version: %d, want 304", resp.StatusCode)
+	}
+	req.Header.Set("If-None-Match", `"stale"`)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("ETag") != `"`+full.DataVersion+`"` {
+		t.Fatalf("stale ETag: %d etag=%q", resp.StatusCode, resp.Header.Get("ETag"))
+	}
 }
 
 func TestTilesRangeDownload(t *testing.T) {
