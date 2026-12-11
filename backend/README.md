@@ -1,6 +1,6 @@
 # Backend Tel-Iseng
 
-API Go untuk aplikasi mitigasi bencana Tel-Iseng. VPS menyinkronkan paket wilayah, kelompok, posko komunitas, ringkasan SOS, dan data bahaya dari PVMBG / MAGMA Indonesia.
+Backend Go untuk aplikasi mitigasi bencana Tel-Iseng. API menyediakan paket wilayah, kelompok, posko komunitas, ringkasan SOS, dan data PVMBG / MAGMA Indonesia.
 
 ## Arsitektur
 
@@ -24,7 +24,7 @@ flowchart LR
     Magma -->|"Permintaan dari backend"| PVMBG["API PVMBG / MAGMA Indonesia"]
 ```
 
-API dan penyimpanan VPS sudah tersedia. Integrasi Nearby, pembacaan sinyal/BTS, dan sinkronisasi di Flutter masih menunggu implementasi klien.
+API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan Nearby, pembacaan sinyal/BTS, dan sinkronisasi.
 
 ### Spesifikasi
 
@@ -54,7 +54,7 @@ API dan penyimpanan VPS sudah tersedia. Integrasi Nearby, pembacaan sinyal/BTS, 
 
 ### Paket wilayah
 
-`GET /api/pack/{slug}` mengirim metadata wilayah, posko, rute evakuasi, dan kontak darurat. Setelah menyimpan paket, klien dapat meminta versi terbaru dengan `?since=<data_version>`. Server mengembalikan HTTP `200` dengan `{"changed":false,"data_version":"..."}` ketika versinya sama.
+`GET /api/pack/{slug}` mengirim metadata wilayah, posko, rute evakuasi, dan kontak darurat. Saat sinkronisasi, sertakan versi yang tersimpan lewat `?since=<data_version>`. Jika versinya sama, server menjawab HTTP `200` dengan `{"changed":false,"data_version":"..."}`.
 
 `GET /tiles/{slug}.mbtiles` mendukung header `Range` untuk melanjutkan unduhan. Wilayah contoh `magelang-sleman` memakai data simulasi.
 
@@ -73,21 +73,21 @@ stateDiagram-v2
     Archived --> [*]
 ```
 
-Titik yang terbit muncul di paket publik dengan `source: "community"`. Anggota dapat memperbarui deskripsi, kapasitas, dan kebutuhan. Pengarsipan mengeluarkan titik dari paket publik pada sinkronisasi berikutnya. Arsip tetap terlihat di daftar kelompok. Titik memberi koordinat tujuan. Panduan evakuasi mengikuti data rute yang tersedia.
+Paket publik menampilkan titik yang terbit dengan `source: "community"`. Anggota bisa memperbarui deskripsi, kapasitas, dan kebutuhan. Setelah sinkronisasi, titik yang diarsipkan hanya terlihat di daftar kelompok. Klien dapat memakai koordinat titik sebagai tujuan dan menampilkan rute evakuasi yang tersedia.
 
 ### Ringkasan SOS
 
-Perangkat dapat meneruskan UUID SOS ke VPS saat mendapat internet. Unggahan dengan UUID yang sama dihitung sekali, termasuk jika beberapa HP menjadi perantara. Server menyimpan UUID, wilayah, dan waktu penerimaan. Koordinat persis warga dan data kelompok rentan tetap di perangkat dan paket SOS.
+Begitu mendapat internet, HP bisa mengirim UUID SOS ke VPS. Server menghitung setiap UUID sekali, meski beberapa HP mengirimkannya, dan menyimpan wilayah serta waktu penerimaan. Koordinat persis warga dan data kelompok rentan tetap di perangkat dan paket SOS.
 
-Ringkasan publik menampilkan jumlah SOS yang diterima dalam 24 jam terakhir. Konfirmasi unggahan dan konfirmasi relawan perlu ditampilkan terpisah di klien.
+Ringkasan publik menghitung SOS yang masuk dalam 24 jam terakhir. Di klien, tampilkan konfirmasi unggahan dan konfirmasi relawan secara terpisah.
 
 ### MAGMA dan peringatan
 
-Proxy menyajikan status gunung api, kejadian letusan, gempa dan potensi tsunami, serta gerakan tanah. Status disimpan dalam cache selama 3 menit dan laporan VAR selama 10 menit. Saat satu sumber gagal, respons agregat dapat membawa `partial: true`. Data yang lebih lama dapat diberikan dengan `stale: true` sampai masa retensinya habis.
+Proxy menyajikan status gunung api, kejadian letusan, gempa dan potensi tsunami, serta gerakan tanah. Cache status berlaku 3 menit dan cache VAR 10 menit. Saat salah satu sumber gagal, respons bisa memuat `partial: true`. Cache lama dapat dikirim dengan `stale: true` hingga masa retensinya habis.
 
-Token disimpan di SQLite agar dapat dipakai lagi setelah restart. Backend membatasi login ulang dan mengikuti `Retry-After` saat MAGMA mengembalikan HTTP `429`. Data status dan VAR memiliki retensi paling lama 24 jam. Peringatan juga kedaluwarsa setelah 24 jam. Operator dapat menjalankan `server purge-magma` untuk menghapus data MAGMA dan peringatan.
+Backend menyimpan token di SQLite agar bisa dipakai lagi setelah restart. Login ulang dibatasi dan mengikuti `Retry-After` saat MAGMA mengembalikan HTTP `429`. Retensi status dan VAR paling lama 24 jam. Peringatan juga kedaluwarsa setelah 24 jam. Hapus cache MAGMA dan peringatan dengan `server purge-magma`.
 
-Pemetaan beberapa field masih perlu dicocokkan dengan respons live. Klien MAGMA saat ini mengirim kredensial login lewat body JSON. Koleksi resmi mendokumentasikan query parameter untuk endpoint tersebut. Uji langsung dengan query parameter sebelumnya mendapat HTTP `401`, sehingga kredensial dan integrasi live masih perlu diverifikasi. Sumber data **PVMBG / MAGMA Indonesia**. [Koleksi MAGMA](https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW)
+Klien MAGMA mengirim kredensial login lewat body JSON. Koleksi resmi menetapkan query parameter. Uji dengan query parameter mendapat HTTP `401`. Kredensial, integrasi live, dan pemetaan field masih perlu diverifikasi dengan respons MAGMA. Sumber data PVMBG / MAGMA Indonesia. [Koleksi MAGMA](https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW)
 
 ## Menjalankan lokal
 
@@ -128,7 +128,7 @@ Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binar
 
 ## Referensi API
 
-Swagger mendokumentasikan **25 operasi** dengan parameter, bentuk respons, dan kode HTTP per operasi. Tabel ini membantu menemukan route yang terkait.
+Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
 
 | Area | Endpoint utama | Akses |
 | --- | --- | --- |
@@ -153,7 +153,7 @@ Swagger mendokumentasikan **25 operasi** dengan parameter, bentuk respons, dan k
 | `429` | Batas permintaan tercapai. Ikuti header `Retry-After`. |
 | `500`, `503` | Gagal diproses oleh server atau integrasi MAGMA sedang tidak tersedia. |
 
-Kesalahan API berbentuk `{"error":"rate_limited"}`. Klien dapat menerjemahkan nilai `error` menjadi pesan yang sesuai.
+API mengirim kode seperti `{"error":"rate_limited"}`. Pakai nilai `error` untuk memilih pesan di klien.
 
 ### Tanda tangan perangkat
 
@@ -199,13 +199,13 @@ Peringatan memakai `payload` berupa JSON dalam Base64 dan `sig` berupa tanda tan
 
 ### Siapkan paket rilis
 
-Dari direktori `backend/` di Windows, sesuaikan arsitektur dengan VPS.
+Dari direktori `backend/` di Windows, buat paket sesuai arsitektur VPS.
 
 ```powershell
 ./scripts/build-release.ps1 -Architecture amd64
 ```
 
-Pakai `arm64` jika VPS berbasis ARM. Salin hanya arsip `dist/tel-iseng-linux-amd64.tar.gz` dan file `.sha256` ke VPS. Arsip berisi binary `server` serta file data wilayah. Siapkan `.env` dan SQLite di VPS. Tile besar bisa diunggah terpisah ke `data/tiles/`.
+Pakai `arm64` untuk VPS berbasis ARM. Kirim hanya arsip `dist/tel-iseng-linux-amd64.tar.gz` dan file `.sha256` ke VPS. Arsip berisi binary `server` dan data wilayah. Siapkan `.env` dan SQLite di VPS. Unggah tile secara terpisah ke `data/tiles/` jika diperlukan.
 
 ### Jalankan di VPS
 
