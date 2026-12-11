@@ -1,0 +1,610 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../l10n/app_strings.dart';
+import '../theme/app_theme.dart';
+
+class _NavStep {
+  const _NavStep({
+    required this.instruction,
+    required this.street,
+    required this.distanceLabel,
+    required this.durationLabel,
+    required this.remainingTime,
+    required this.remainingDistance,
+    required this.point,
+  });
+
+  final String instruction;
+  final String street;
+  final String distanceLabel;
+  final String durationLabel;
+  final String remainingTime;
+  final String remainingDistance;
+  final LatLng point;
+}
+
+class EvacuationNavigationScreen extends StatefulWidget {
+  const EvacuationNavigationScreen({super.key});
+
+  @override
+  State<EvacuationNavigationScreen> createState() =>
+      _EvacuationNavigationScreenState();
+}
+
+class _EvacuationNavigationScreenState
+    extends State<EvacuationNavigationScreen> {
+  final MapController _mapController = MapController();
+  int _activeStepIndex = 0;
+
+  static const double _minZoom = 4.0;
+  static const double _maxZoom = 18.0;
+
+  static const List<_NavStep> _steps = [
+    _NavStep(
+      instruction: 'Menuju jalan arteri menghindari gang sempit',
+      street: 'Jl. Raya Tajem',
+      distanceLabel: '900 m',
+      durationLabel: '3 mnt',
+      remainingTime: '9 mnt',
+      remainingDistance: '2.9 km',
+      point: LatLng(-7.7495, 110.4285),
+    ),
+    _NavStep(
+      instruction: 'Belok kanan ke jalur evakuasi selatan',
+      street: 'Ring Road Timur',
+      distanceLabel: '1.6 km',
+      durationLabel: '4 mnt',
+      remainingTime: '6 mnt',
+      remainingDistance: '2.0 km',
+      point: LatLng(-7.7620, 110.4310),
+    ),
+    _NavStep(
+      instruction: 'Lurus ikuti jalur evakuasi utama',
+      street: 'Jl. Stadion Maguwoharjo',
+      distanceLabel: '300 m',
+      durationLabel: '1 mnt',
+      remainingTime: '2 mnt',
+      remainingDistance: '400 m',
+      point: LatLng(-7.7685, 110.4235),
+    ),
+    _NavStep(
+      instruction: 'Masuk area terbuka Stadion Maguwoharjo',
+      street: 'Gerbang Utama Posko',
+      distanceLabel: '100 m',
+      durationLabel: '1 mnt',
+      remainingTime: '1 mnt',
+      remainingDistance: '100 m',
+      point: LatLng(-7.7695, 110.4210),
+    ),
+  ];
+
+  void _zoomBy(double delta) {
+    final camera = _mapController.camera;
+    final nextZoom = (camera.zoom + delta).clamp(_minZoom, _maxZoom);
+    _mapController.move(camera.center, nextZoom);
+  }
+
+  void _simulateNextStep() {
+    final nextIndex = (_activeStepIndex + 1) % _steps.length;
+    setState(() => _activeStepIndex = nextIndex);
+    _mapController.move(_steps[nextIndex].point, 13.5);
+  }
+
+  void _markSafeAtShelter() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(AppStrings.activeNavMarkedSafeMsg),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _steps[_activeStepIndex];
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F9),
+      appBar: AppBar(
+        backgroundColor: AppColors.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        titleSpacing: 0,
+        title: const Text(
+          AppStrings.activeNavTitle,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _DarkInstructionBanner(
+              stepNumber: _activeStepIndex + 1,
+              totalSteps: _steps.length,
+              step: current,
+            ),
+            const SizedBox(height: 14),
+            _EmbeddedRouteMap(
+              mapController: _mapController,
+              routePoints: _steps.map((s) => s.point).toList(),
+              activePoint: current.point,
+              onZoomIn: () => _zoomBy(1),
+              onZoomOut: () => _zoomBy(-1),
+            ),
+            const SizedBox(height: 14),
+            _DestinationActionCard(
+              remainingTime: current.remainingTime,
+              remainingDistance: current.remainingDistance,
+              onSimulateNext: _simulateNextStep,
+              onMarkSafe: _markSafeAtShelter,
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              AppStrings.activeNavAllStepsTitle,
+              style: TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < _steps.length; i++) ...[
+              _RouteStepTile(
+                step: _steps[i],
+                isActive: i == _activeStepIndex,
+                onTap: () {
+                  setState(() => _activeStepIndex = i);
+                  _mapController.move(_steps[i].point, 13.5);
+                },
+              ),
+              if (i < _steps.length - 1) const SizedBox(height: 10),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DarkInstructionBanner extends StatelessWidget {
+  const _DarkInstructionBanner({
+    required this.stepNumber,
+    required this.totalSteps,
+    required this.step,
+  });
+
+  final int stepNumber;
+  final int totalSteps;
+  final _NavStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1628),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.turn_right_rounded,
+              color: Colors.white,
+              size: 26,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Langkah $stepNumber dari $totalSteps · '
+                  '${step.distanceLabel} · ${step.durationLabel}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF3898FF),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  step.instruction,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  step.street,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmbeddedRouteMap extends StatelessWidget {
+  const _EmbeddedRouteMap({
+    required this.mapController,
+    required this.routePoints,
+    required this.activePoint,
+    required this.onZoomIn,
+    required this.onZoomOut,
+  });
+
+  final MapController mapController;
+  final List<LatLng> routePoints;
+  final LatLng activePoint;
+  final VoidCallback onZoomIn;
+  final VoidCallback onZoomOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: 190,
+        width: double.infinity,
+        child: Stack(
+          children: [
+            FlutterMap(
+              mapController: mapController,
+              options: MapOptions(
+                initialCenter: activePoint,
+                initialZoom: 13.0,
+                minZoom: 4.0,
+                maxZoom: 18.0,
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate:
+                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'id.teliseng.tel_iseng',
+                ),
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: routePoints,
+                      strokeWidth: 4.5,
+                      color: AppColors.primaryBlue,
+                    ),
+                  ],
+                ),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: activePoint,
+                      width: 22,
+                      height: 22,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryBlue,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            Positioned(
+              left: 10,
+              bottom: 10,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text(
+                  AppStrings.osmAttribution,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: Column(
+                children: [
+                  _MiniZoomButton(
+                    icon: Icons.add,
+                    semanticLabel: AppStrings.zoomInLabel,
+                    onPressed: onZoomIn,
+                  ),
+                  const SizedBox(height: 6),
+                  _MiniZoomButton(
+                    icon: Icons.remove,
+                    semanticLabel: AppStrings.zoomOutLabel,
+                    onPressed: onZoomOut,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniZoomButton extends StatelessWidget {
+  const _MiniZoomButton({
+    required this.icon,
+    required this.semanticLabel,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String semanticLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Material(
+        color: AppColors.surfaceWhite,
+        shape: const CircleBorder(),
+        elevation: 2,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(icon, size: 18, color: AppColors.textPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DestinationActionCard extends StatelessWidget {
+  const _DestinationActionCard({
+    required this.remainingTime,
+    required this.remainingDistance,
+    required this.onSimulateNext,
+    required this.onMarkSafe,
+  });
+
+  final String remainingTime;
+  final String remainingDistance;
+  final VoidCallback onSimulateNext;
+  final VoidCallback onMarkSafe;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppStrings.activeNavDestName,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      AppStrings.activeNavDestDesc,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    remainingTime,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$remainingDistance\n${AppStrings.activeNavRemainingSuffix}',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.25,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0A1628),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: onSimulateNext,
+              icon: const Icon(
+                Icons.skip_next_rounded,
+                size: 20,
+                color: Colors.white,
+              ),
+              label: const Text(
+                AppStrings.activeNavSimulateNext,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryBlue,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: onMarkSafe,
+              icon: const Icon(
+                Icons.check_circle,
+                size: 18,
+                color: Colors.white,
+              ),
+              label: const Text(
+                AppStrings.activeNavMarkSafe,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RouteStepTile extends StatelessWidget {
+  const _RouteStepTile({
+    required this.step,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final _NavStep step;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isActive ? const Color(0xFFD6EEFF) : AppColors.surfaceWhite,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isActive ? const Color(0xFF60A5FA) : AppColors.divider,
+              width: isActive ? 1.2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.turn_right_rounded,
+                size: 22,
+                color:
+                    isActive ? AppColors.primaryBlue : AppColors.textMuted,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      step.instruction,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${step.street} · ${step.distanceLabel} · ${step.durationLabel}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

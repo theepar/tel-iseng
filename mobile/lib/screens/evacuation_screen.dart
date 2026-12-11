@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/map_controls.dart';
+import 'evacuation_navigation_screen.dart';
 
 enum EvacuationFilter { route, safeDistance, shelter }
 
@@ -19,7 +20,6 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
   final MapController _mapController = MapController();
 
   EvacuationFilter _selectedFilter = EvacuationFilter.shelter;
-  bool _navigating = false;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
@@ -41,15 +41,9 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
   }
 
   void _startNavigation() {
-    setState(() {
-      _navigating = true;
-      _selectedFilter = EvacuationFilter.route;
-    });
-    _mapController.move(_shelterPoint, 13.5);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(AppStrings.evacuationNavStarted),
-        duration: Duration(seconds: 2),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const EvacuationNavigationScreen(),
       ),
     );
   }
@@ -73,7 +67,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'id.teliseng.tel_iseng',
             ),
-            if (_selectedFilter == EvacuationFilter.route || _navigating)
+            if (_selectedFilter == EvacuationFilter.route)
               PolylineLayer(
                 polylines: [
                   Polyline(

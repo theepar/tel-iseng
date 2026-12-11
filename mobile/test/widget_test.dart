@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tel_iseng/l10n/app_strings.dart';
@@ -39,5 +40,35 @@ void main() {
     expect(find.text(AppStrings.evacuationMetricCapacityValue), findsOneWidget);
     expect(find.text(AppStrings.evacuationPillSafeDistance), findsOneWidget);
     expect(find.text(AppStrings.evacuationPillShelter), findsOneWidget);
+
+    await tester.tap(find.text(AppStrings.evacuationStartButton));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.activeNavTitle), findsOneWidget);
+    expect(find.text(AppStrings.activeNavDestName), findsOneWidget);
+    expect(find.text(AppStrings.activeNavSimulateNext), findsOneWidget);
+    expect(find.text(AppStrings.activeNavMarkSafe), findsOneWidget);
+    expect(find.text(AppStrings.activeNavAllStepsTitle), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.navFamily));
+    await tester.pump();
+    expect(find.text(AppStrings.familyTitle), findsOneWidget);
+    expect(find.text(AppStrings.familyBroadcastSafe), findsOneWidget);
+    expect(find.text(AppStrings.familyMembersTitle), findsOneWidget);
+
+    await tester.tap(
+      find.bySemanticsLabel(AppStrings.familyInfoSemanticLabel),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.familyInfoTitle), findsOneWidget);
+    await tester.tap(find.text(AppStrings.close));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.familyAddButton));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.familyCodeSheetTitle), findsOneWidget);
+    expect(find.text(AppStrings.familyJoinButton), findsOneWidget);
   });
 }

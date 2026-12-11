@@ -73,12 +73,61 @@ abstract final class AppStrings {
   static const String evacuationOfficialDisclaimer =
       'Rute resmi — perhatikan kondisi jalan';
   static const String evacuationStartButton = 'Mulai Navigasi Evakuasi';
-  static const String evacuationNavStarted =
-      'Menampilkan rute resmi ke Barak Pengungsian Glagaharjo.';
-  static const String familyTitle = 'Kelompok Keluarga';
-  static const String familySubtitle =
-      'Bagikan status, lokasi terakhir, dan obrolan terenkripsi dengan keluarga.';
-  static const String volunteerTitle = 'Mode Relawan';
+
+  // Active evacuation navigation screen
+  static const String activeNavTitle = 'Navigasi Evakuasi Aktif';
+  static const String activeNavDestName =
+      'Stadion Maguwoharjo (Area Terbuka)';
+  static const String activeNavDestDesc =
+      'Menjauhi zona bahaya Gunung Merapi';
+  static const String activeNavRemainingSuffix = 'tersisa';
+  static const String activeNavSimulateNext = 'Simulasi Langkah Berikutnya';
+  static const String activeNavMarkSafe = 'Tandai Sudah Aman di Posko';
+  static const String activeNavMarkedSafeMsg =
+      'Status aman di posko tercatat.';
+  static const String activeNavAllStepsTitle = 'Panduan Jalur Lengkap';
+
+  // Family screen (Lingkar Keluarga)
+  static const String familyTitle = 'Lingkar Keluarga';
+  static const String familyInfoSemanticLabel = 'Tentang Lingkar Keluarga';
+  static const String familyInfoTitle = 'Apa itu Lingkar Keluarga?';
+  static const String familyInfoBody =
+      'Lingkar Keluarga membantu Anda memantau status keselamatan anggota keluarga saat darurat, berbagi posisi terakhir, serta menyepakati titik kumpul dan rute evakuasi.\n\n'
+      'Anggota terhubung menggunakan kode kelompok 8 karakter yang berganti setiap 30 menit, sehingga tetap aman dan privat.';
+  static const String familyAddButton = 'Tambah';
+  static const String familyStatusBadge = 'Status Keluarga';
+  static const String familyStatusSafe = 'Aman';
+  static const String familyStatusEvacuating = 'Evakuasi';
+  static const String familyStatusCheckIn = 'Cek-in';
+  static const String familyStatusHeadingPosko = 'Menuju Posko';
+  static const String familyBroadcastSafe = 'Broadcast "Saya Aman" ke Keluarga';
+  static const String familyBroadcastSent =
+      'Status "Saya Aman" dikirim ke seluruh anggota keluarga.';
+  static const String familyGatherLabel = 'TITIK KUMPUL KELUARGA';
+  static const String familyGatherTitle = 'GOR Pakem – Posko Medis Utama';
+  static const String familyGatherSubtitle =
+      'Zona stabil multi-bencana · 2.9 km dari Anda';
+  static const String familyRouteButton = 'Rute';
+  static const String familyMembersTitle = 'Anggota Keluarga';
+  static const String familyRequestCheck = 'Minta Cek';
+  static const String familyRequestCheckSent =
+      'Permintaan cek status dikirim.';
+  static const String familyMarkSafe = 'Tandai Aman';
+  static const String familyCodeSheetTitle = 'Hubungkan Lingkar Keluarga';
+  static const String familyCodeSheetSubtitle =
+      'Masukkan kode 8 karakter dari anggota keluarga atau bagikan kode Anda.';
+  static const String familyCodeTabJoin = 'Gabung Kode';
+  static const String familyCodeTabShare = 'Kode Saya';
+  static const String familyCodeHint = 'Contoh: K7M2P9QX';
+  static const String familyDisplayNameHint = 'Nama tampilan Anda';
+  static const String familyJoinButton = 'Gabung dengan Kode';
+  static const String familyShareNote =
+      'Kode berganti setiap 30 menit. Anggota baru dapat bergabung memakai kode ini.';
+  static const String familyCopyCode = 'Salin Kode';
+  static const String familyCodeCopied = 'Kode keluarga disalin.';
+  static const String familyJoinedSuccess =
+      'Terhubung ke Lingkar Keluarga dengan kode.';
+  static const String volunteerTitle = 'Relawan';
   static const String volunteerSubtitle =
       'Pantau laporan SOS dari perangkat sekitar dan validasi tanda tangan paket.';
 }

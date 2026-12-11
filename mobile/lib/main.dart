@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'l10n/app_strings.dart';
 import 'screens/evacuation_screen.dart';
+import 'screens/family_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/placeholder_tab_screen.dart';
 import 'theme/app_theme.dart';
@@ -64,15 +65,11 @@ class _AppShellState extends State<AppShell> {
         children: const [
           HomeScreen(),
           EvacuationScreen(),
-          PlaceholderTabScreen(
-            icon: Icons.people_outline,
-            title: AppStrings.familyTitle,
-            subtitle: AppStrings.familySubtitle,
-          ),
+          FamilyScreen(),
           PlaceholderTabScreen(
             icon: Icons.verified_user_outlined,
             title: AppStrings.volunteerTitle,
-            subtitle: AppStrings.volunteerSubtitle,
+            subtitle: '',
           ),
         ],
       ),
