@@ -20,5 +20,6 @@ COPY --from=build --chown=65532:65532 /out/var/ /app/var/
 ENV DB_PATH=/app/var/app.db DATA_DIR=/app/data
 VOLUME ["/app/var"]
 EXPOSE 8090
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/app/server", "healthcheck"]
 ENTRYPOINT ["/app/server"]
 CMD ["serve"]

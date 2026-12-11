@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -48,6 +49,8 @@ func main() {
 		err = purgeMagma(log)
 	case "shelters":
 		err = shelterCommand(os.Args[2:])
+	case "healthcheck":
+		err = healthcheck()
 	default:
 		err = fmt.Errorf("unknown command %q", cmd)
 	}
@@ -220,5 +223,28 @@ func purgeMagma(log *slog.Logger) error {
 		return err
 	}
 	log.Info("purged MAGMA data", "cache_rows", n1, "alerts", n2)
+	return nil
+}
+
+// healthcheck exits non-zero unless the local server answers /healthz. The
+// distroless image has no shell or curl, so Docker's HEALTHCHECK calls this.
+func healthcheck() error {
+	addr := os.Getenv("ADDR")
+	if addr == "" {
+		addr = ":8090"
+	}
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("bad ADDR %q: %w", addr, err)
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthz: HTTP %d", resp.StatusCode)
+	}
 	return nil
 }

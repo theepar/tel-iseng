@@ -1,0 +1,56 @@
+# Run the backend with Docker:
+#   cp .env.example .env              # fill in, see README
+#   docker compose up -d --build      # API on http://localhost:8090
+#   docker compose logs -f api
+#
+# Helper commands (no local Go needed):
+#   docker compose run --rm api keygen
+#   docker compose run --rm api pinhash 482913
+#   docker compose run --rm api check-data
+#   docker compose run --rm api purge-magma
+#   docker compose --profile test run --rm test     # go vet + go test
+
+services:
+  api:
+    build:
+      context: .
+      args:
+        VERSION: ${VERSION:-dev}
+    image: tel-iseng-backend:${VERSION:-dev}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ADDR: ":8090"
+    ports:
+      - "${PORT:-8090}:8090"
+    volumes:
+      # SQLite database (groups, devices, MAGMA cache, alerts).
+      - db:/app/var
+      # Raster tiles are large and never baked into the image.
+      - ./data/tiles:/app/data/tiles:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    mem_limit: 128m
+
+  test:
+    profiles: ["test"]
+    image: golang:1.27-alpine
+    working_dir: /src
+    environment:
+      CGO_ENABLED: "0"
+      GOFLAGS: "-buildvcs=false"
+    volumes:
+      - .:/src:ro
+      - gocache:/root/.cache/go-build
+      - gomod:/go/pkg/mod
+    command: ["sh", "-c", "go vet ./... && go test ./..."]
+
+volumes:
+  db:
+  gocache:
+  gomod:

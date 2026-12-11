@@ -1348,6 +1348,7 @@
           "max_zoom": {"type": "integer"},
           "published": {"type": "boolean"},
           "tiles_size_mb": {"type": "number"},
+          "tiles_size_bytes": {"type": "integer", "format": "int64", "description": "Exact MBTiles size, for checking free storage before download."},
           "distance_km": {"type": "number"},
           "contains": {"type": "boolean"}
         },
@@ -1361,7 +1362,8 @@
           "max_zoom",
           "published",
           "data_version",
-          "tiles_size_mb"
+          "tiles_size_mb",
+          "tiles_size_bytes"
         ]
       },
       "RegionPack": {

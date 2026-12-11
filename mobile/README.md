@@ -1,0 +1,56 @@
+# Tel-Iseng mobile app
+
+Flutter app, Android first. Not built yet. This file holds the rules the app must follow. The app runs offline, on cheap phones, during a disaster, so assume no internet, no power, panicked users and wrong clocks.
+
+The backend already handles its side of these rules. Each section notes what the app must do with it.
+
+## Must never break
+
+| Never | Instead |
+|---|---|
+| Require internet on first launch | Bundle a minimal pack in the APK (low-zoom basemap and shelters). Let phones share the APK and region pack with each other over Nearby or Bluetooth. |
+| Keep mesh discovery on constantly | Run it in cycles (for example 30 s on, 2 min off). Switch to power-save mode below 20 % battery. Show the estimated battery time left. |
+| Trust the phone clock | Use GPS time (`Location.time`) when offline. When online, compare with the HTTP `Date` header of any backend response. Allow some clock drift. |
+| Accept an `ALERT` without checking it | Bundle the server public key (`GET /api/alerts/public-key`, fetched once at build time). Verify the Ed25519 signature over the raw payload bytes before parsing. Reject `v != 1` and expired alerts (`exp`). The reference implementation is `alerts.VerifyAt` in the backend. |
+
+## Mesh
+
+- Drop duplicates by `id`. Respect `ttl`. Rate limit per origin device. Keep packets under 512 bytes.
+- Cap stored packets. Delete resolved and old SOS first.
+- Never forward unsigned packets. Show volunteers whether a packet's signature is valid, because SOS locations can be faked.
+
+## Android background limits
+
+- Xiaomi, Oppo, Vivo, Realme and Infinix kill background apps aggressively. Guide users to set battery usage to unrestricted, with steps for each brand.
+- Android 14+ requires `foregroundServiceType` `connectedDevice|location`.
+- Never crash or block when a permission is denied. If location is denied, the map still opens. If Bluetooth is off, show "Mesh nonaktif" and keep running.
+
+## Hazard data
+
+- Never show "Aman" or green when data is old. Compute freshness on the phone from `fetched_at`: fresh under 30 min, stale under 6 h, old after that. The server's `stale` and `partial` flags only describe the moment of fetching.
+- `volcano_advisory` from `my-location` is not a KRB level. Always show its `remark` disclaimer.
+- Never claim a route is safe. Label routes "Rute resmi — perhatikan kondisi jalan". Let users report a cut road over the mesh.
+- Delete MAGMA data after `expires_at`, including copies carried in `ALERT` packets. Settings has "Hapus data MAGMA".
+
+## Panic UX
+
+- SOS in at most 2 taps: hold for 2 s, then allow 5 s to cancel.
+- No small text, low contrast or heavy animation. Use a high-contrast dark theme (it also saves battery on OLED) and icons with labels.
+- Short sentences in plain Bahasa Indonesia. Keep all strings in one l10n file.
+
+## Privacy and safety
+
+- Never keep location history. Store only the latest position.
+- Never broadcast in the clear that someone is elderly, alone, or that their house is empty. SOS packets stay readable by volunteers. Encrypt group location sharing with the group key.
+- No public map of SOS.
+
+## SMS and network
+
+- Never send SMS automatically or repeatedly. Open the SMS app with a prefilled message, which also needs no `SEND_SMS` permission.
+- Never block the UI on a network timeout. Read local data first and sync in the background.
+- Update packs with `GET /api/pack/{slug}?since=<data_version>` or `If-None-Match`. An unchanged pack costs almost nothing.
+
+## Storage and updates
+
+- Before downloading tiles, compare `tiles_size_bytes` from `GET /api/regions` with free storage. Downloads support HTTP Range, so resume them after interruptions.
+- Never ship an update that wipes local data. Test Drift migrations.
