@@ -218,42 +218,58 @@ func (a *Auth) Register(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]string{"device_id": id})
 }
 
+var (
+	errInternal = errors.New("internal")
+	errBadBody  = errors.New("bad_body")
+)
+
+// Identify checks the device signature headers and returns the device ID.
+// The error text is the client-facing error code.
+func (a *Auth) Identify(r *http.Request) (string, error) {
+	id := r.Header.Get(HeaderDeviceID)
+	if id == "" {
+		return "", errUnsigned
+	}
+	var raw []byte
+	err := a.db.QueryRowContext(r.Context(), `SELECT pubkey FROM devices WHERE device_id = ?`, id).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errNotRegistered
+	}
+	if err != nil {
+		return "", errInternal
+	}
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), raw)
+	if err != nil {
+		return "", errInternal
+	}
+	body, err := readBody(r)
+	if err != nil {
+		return "", errBadBody
+	}
+	if err := a.verify(r, body, pub, id); err != nil {
+		return "", err
+	}
+
+	now := a.Now().Unix()
+	a.db.ExecContext(r.Context(),
+		`UPDATE devices SET last_seen = ? WHERE device_id = ? AND last_seen < ?`, now, id, now-600)
+	return id, nil
+}
+
 func (a *Auth) Require(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := r.Header.Get(HeaderDeviceID)
-		if id == "" {
-			writeAuthError(w, errUnsigned)
-			return
-		}
-		var raw []byte
-		err := a.db.QueryRowContext(r.Context(), `SELECT pubkey FROM devices WHERE device_id = ?`, id).Scan(&raw)
-		if errors.Is(err, sql.ErrNoRows) {
-			writeAuthError(w, errNotRegistered)
-			return
-		}
-		if err != nil {
+		id, err := a.Identify(r)
+		switch {
+		case errors.Is(err, errInternal):
 			httpx.Error(w, http.StatusInternalServerError, "internal", "")
 			return
-		}
-		pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), raw)
-		if err != nil {
-			httpx.Error(w, http.StatusInternalServerError, "internal", "")
-			return
-		}
-		body, err := readBody(r)
-		if err != nil {
+		case errors.Is(err, errBadBody):
 			httpx.Error(w, http.StatusBadRequest, "bad_body", "")
 			return
-		}
-		if err := a.verify(r, body, pub, id); err != nil {
+		case err != nil:
 			writeAuthError(w, err)
 			return
 		}
-
-		now := a.Now().Unix()
-		a.db.ExecContext(r.Context(),
-			`UPDATE devices SET last_seen = ? WHERE device_id = ? AND last_seen < ?`, now, id, now-600)
-
 		next.ServeHTTP(w, r.WithContext(WithDevice(r.Context(), id)))
 	})
 }

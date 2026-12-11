@@ -139,6 +139,81 @@
         }
       }
     },
+    "/api/regions/{slug}/sync": {
+      "get": {
+        "tags": ["Wilayah"],
+        "summary": "Cek dan ambil semua perubahan dalam satu permintaan",
+        "description": "Klien mengirim versi yang sudah tersimpan. Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server membalas 204 tanpa body. Paket dan tile bersifat publik. Status MAGMA dan peringatan hanya ditambahkan untuk permintaan bertanda tangan dari perangkat yang disetujui. Tanda tangan yang gagal tidak menghalangi bagian publik; alasannya ada di field auth. Tanda tangan dibuat ulang setiap kali mencoba lagi, karena tanda tangan yang sama ditolak sebagai replay.",
+        "parameters": [
+          {"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "pack", "in": "query", "required": false, "schema": {"type": "string"}, "description": "data_version paket yang tersimpan."},
+          {"name": "tiles", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Versi tile yang tersimpan (tiles.version dari sync sebelumnya)."},
+          {"name": "magma", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Versi status MAGMA yang tersimpan."},
+          {"name": "alerts", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64", "minimum": 0}, "description": "Cursor peringatan terakhir. Kosong berarti 0."},
+          {"name": "X-Device-Id", "in": "header", "required": false, "schema": {"type": "string"}},
+          {"name": "X-Timestamp", "in": "header", "required": false, "schema": {"type": "string"}},
+          {"name": "X-Signature", "in": "header", "required": false, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Hanya bagian yang berubah. File tile tidak pernah dikirim di sini, hanya versi dan URL-nya.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alerts": {
+                      "type": "object",
+                      "properties": {
+                        "cursor": {"type": "integer", "format": "int64"},
+                        "items": {"type": "array", "items": {"$ref": "#/components/schemas/SignedAlert"}},
+                        "more": {"type": "boolean", "description": "true bila masih ada peringatan; sync lagi dengan cursor baru."}
+                      }
+                    },
+                    "magma": {
+                      "type": "object",
+                      "properties": {"version": {"type": "string"}, "status": {"$ref": "#/components/schemas/HazardStatus"}}
+                    },
+                    "pack": {"$ref": "#/components/schemas/RegionPack"},
+                    "tiles": {
+                      "type": "object",
+                      "properties": {"version": {"type": "string"}, "url": {"type": "string"}, "size_bytes": {"type": "integer", "format": "int64"}}
+                    },
+                    "auth": {"type": "string", "description": "Alasan bagian bertanda tangan dilewati, misalnya bad_timestamp atau magma_access_denied."}
+                  }
+                }
+              }
+            }
+          },
+          "204": {"description": "Tidak ada yang berubah."},
+          "400": {
+            "description": "Cursor peringatan tidak valid Kode error: bad_cursor.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_cursor"}}
+            }
+          },
+          "404": {
+            "description": "Wilayah tidak ditemukan Kode error: region_not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "region_not_found"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
     "/tiles/{file}": {
       "get": {
         "tags": ["Wilayah"],

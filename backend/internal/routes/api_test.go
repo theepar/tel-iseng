@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -196,7 +197,7 @@ func TestPackEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || resp.Header.Get("ETag") != `"`+full.DataVersion+`"` {
+	if resp.StatusCode != http.StatusOK || strings.TrimPrefix(resp.Header.Get("ETag"), "W/") != `"`+full.DataVersion+`"` {
 		t.Fatalf("stale ETag: %d etag=%q", resp.StatusCode, resp.Header.Get("ETag"))
 	}
 }

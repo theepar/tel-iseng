@@ -62,6 +62,22 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 
 `GET /tiles/{slug}.mbtiles` mendukung header `Range` untuk melanjutkan unduhan. Buat file MBTiles dengan [tools/tiles](../tools/tiles/README.md), lalu taruh di `data/tiles/<slug>.mbtiles`. Tile tidak ikut dihitung di `data_version`, jadi klien mendeteksi file baru lewat perubahan `tiles_size_bytes`. Wilayah contoh `magelang-sleman` memakai data simulasi.
 
+### Sinkronisasi ringan
+
+`GET /api/regions/{slug}/sync` mengecek semua bagian dalam satu permintaan. Pakai endpoint ini setiap kali HP mendapat sinyal lagi. Klien mengirim versi yang tersimpan:
+
+```
+GET /api/regions/magelang-sleman/sync?pack=<data_version>&tiles=<tiles.version>&magma=<magma.version>&alerts=<cursor>
+```
+
+- Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server menjawab `204` tanpa body.
+- `pack` berisi paket lengkap. `tiles` hanya berisi versi, URL, dan ukuran. Unduh file MBTiles secara terpisah lewat Wi-Fi atau atas izin pengguna.
+- `magma` dan `alerts` hanya ditambahkan untuk permintaan bertanda tangan dari perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. Versi `magma` dihitung dari isi status saja, jadi poll baru dengan isi sama tidak dikirim ulang.
+- `alerts` memakai cursor. Bila `more` bernilai `true`, sync lagi dengan cursor baru.
+- Tanda tangan yang gagal, misalnya karena jam HP salah, tidak menghalangi paket dan tile. Alasannya ada di field `auth`, misalnya `bad_timestamp`. Perbaiki jam dari header `Date`, lalu tanda tangani ulang. Tanda tangan lama ditolak sebagai replay.
+
+Respons teks di atas 512 byte dikompresi gzip bila klien mengirim `Accept-Encoding: gzip`. Respons kecil dan `/tiles/` dikirim apa adanya.
+
 ### Kelompok dan posko komunitas
 
 Perangkat terdaftar dapat membuat kelompok. Semua anggota setara dan tidak ada admin. Untuk bergabung, perangkat baru wajib memakai kode kelompok atau voucher dari anggota. Kode undangan berganti setiap 30 menit, dan kode dari periode sebelumnya masih berlaku. Mengeluarkan anggota perlu satu suara dalam kelompok berisi dua orang dan dua suara dalam kelompok yang lebih besar. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online. Undangan **nyala secara bawaan**. Anggota mana pun bisa mematikannya lewat `PUT /api/groups/{id}/invites`. Saat mati, kode dan voucher ditolak sehingga tidak ada yang bisa bergabung sampai undangan dinyalakan lagi.
@@ -159,12 +175,12 @@ Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binar
 
 ## Referensi API
 
-Swagger memuat parameter, skema respons, dan kode HTTP untuk 30 operasi.
+Swagger memuat parameter, skema respons, dan kode HTTP untuk 31 operasi.
 
 | Area | Endpoint utama | Akses |
 | --- | --- | --- |
 | Server | `GET /healthz` | Publik |
-| Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /tiles/{file}` | Publik |
+| Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /api/regions/{slug}/sync`, `GET /tiles/{file}` | Publik. Sync menambah MAGMA dan peringatan untuk perangkat bertanda tangan yang disetujui. |
 | Bahaya | `GET /api/magma/status`, `GET /api/magma/var/{code}`, `GET /api/alerts` | Perangkat terdaftar dalam daftar akses MAGMA |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
 | Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. |
@@ -311,4 +327,4 @@ go vet ./...
 go build ./...
 ```
 
-Tes mencakup verifikasi tanda tangan, undangan dan voucher, saklar undangan, forum terenkripsi dan rotasi kunci, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.
+Tes mencakup verifikasi tanda tangan, undangan dan voucher, saklar undangan, forum terenkripsi dan rotasi kunci, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, sinkronisasi ringan dan gzip, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.

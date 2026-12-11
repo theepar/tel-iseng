@@ -1,0 +1,205 @@
+package routes
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/theepar/tel-iseng/backend/internal/alerts"
+	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/magma"
+	"github.com/theepar/tel-iseng/backend/internal/region"
+)
+
+type syncBody struct {
+	Alerts *struct {
+		Cursor int64           `json:"cursor"`
+		Items  []alerts.Signed `json:"items"`
+		More   bool            `json:"more"`
+	} `json:"alerts"`
+	Magma *struct {
+		Version string        `json:"version"`
+		Status  *magma.Status `json:"status"`
+	} `json:"magma"`
+	Pack  *region.Pack `json:"pack"`
+	Tiles *struct {
+		Version   string `json:"version"`
+		URL       string `json:"url"`
+		SizeBytes int64  `json:"size_bytes"`
+	} `json:"tiles"`
+	Auth string `json:"auth"`
+}
+
+func syncPath(v url.Values) string {
+	return "/api/regions/magelang-sleman/sync?" + v.Encode()
+}
+
+func TestSyncPublicParts(t *testing.T) {
+	ts := newTestServer(t, true)
+
+	var first syncBody
+	if code := ts.call("GET", syncPath(nil), nil, nil, &first); code != http.StatusOK {
+		t.Fatalf("first sync: HTTP %d", code)
+	}
+	if first.Pack == nil || first.Pack.Region == nil || len(first.Pack.Shelters) == 0 {
+		t.Fatalf("first sync must carry the full pack: %+v", first.Pack)
+	}
+	if first.Tiles == nil || first.Tiles.SizeBytes != 1000 || first.Tiles.URL != "/tiles/magelang-sleman.mbtiles" {
+		t.Fatalf("tiles = %+v", first.Tiles)
+	}
+	if first.Magma != nil || first.Alerts != nil || first.Auth != "" {
+		t.Fatalf("unsigned sync must not carry signed parts: %+v", first)
+	}
+
+	same := url.Values{"pack": {first.Pack.DataVersion}, "tiles": {first.Tiles.Version}}
+	if code := ts.call("GET", syncPath(same), nil, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("nothing changed: HTTP %d, want 204", code)
+	}
+
+	var onlyTiles syncBody
+	ts.call("GET", syncPath(url.Values{"pack": {first.Pack.DataVersion}, "tiles": {"1"}}), nil, nil, &onlyTiles)
+	if onlyTiles.Pack != nil || onlyTiles.Tiles == nil {
+		t.Fatalf("only tiles changed: %+v", onlyTiles)
+	}
+
+	if code := ts.call("GET", syncPath(url.Values{"alerts": {"-1"}}), nil, nil, nil); code != http.StatusBadRequest {
+		t.Fatalf("bad cursor: HTTP %d", code)
+	}
+	if code := ts.call("GET", "/api/regions/nowhere/sync", nil, nil, nil); code != http.StatusNotFound {
+		t.Fatalf("unknown region: HTTP %d", code)
+	}
+}
+
+func TestSyncSignedParts(t *testing.T) {
+	reader, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	var cache *magma.Cache
+	ts := newTestServer(t, false, func(d *Deps) {
+		cache = magma.NewCache(d.DB)
+		d.Magma = &magma.Aggregator{Cache: cache, Now: time.Now}
+		d.MagmaAllowedDevices = map[string]struct{}{auth.DeviceID(&reader.PublicKey): {}}
+	})
+	ts.registerDevice(reader)
+	ctx := context.Background()
+	putStatus := func(level int, fetched time.Time) {
+		st := magma.Status{FetchedAt: fetched, ExpiresAt: fetched.Add(time.Hour), Source: magma.Source,
+			VolcanoLevels: []magma.VolcanoLevel{{Code: "MER", Name: "Merapi", Level: level}}}
+		b, _ := json.Marshal(st)
+		if err := cache.Put(ctx, "status", b, fetched.Add(time.Hour), fetched.Add(24*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	putStatus(3, time.Now())
+	ts.alerts.Add(ctx, alerts.Alert{Kind: "volcano_level", Code: "MER", From: 2, To: 3})
+
+	var first syncBody
+	if code := ts.call("GET", syncPath(nil), nil, reader, &first); code != http.StatusOK {
+		t.Fatalf("signed sync: HTTP %d", code)
+	}
+	if first.Auth != "" || first.Magma == nil || first.Magma.Status.VolcanoLevels[0].Level != 3 {
+		t.Fatalf("magma part: %+v", first)
+	}
+	if first.Alerts == nil || len(first.Alerts.Items) != 1 || first.Alerts.More {
+		t.Fatalf("alerts part: %+v", first.Alerts)
+	}
+
+	have := url.Values{
+		"pack":   {first.Pack.DataVersion},
+		"magma":  {first.Magma.Version},
+		"alerts": {strconv.FormatInt(first.Alerts.Cursor, 10)},
+	}
+	// A new poll with the same content must not resend the status.
+	putStatus(3, time.Now().Add(time.Minute))
+	if code := ts.call("GET", syncPath(have), nil, reader, nil); code != http.StatusNoContent {
+		t.Fatalf("unchanged content after a new poll: HTTP %d, want 204", code)
+	}
+
+	putStatus(4, time.Now().Add(2*time.Minute))
+	var changed syncBody
+	ts.call("GET", syncPath(have), nil, reader, &changed)
+	if changed.Pack != nil || changed.Alerts != nil || changed.Magma == nil || changed.Magma.Status.VolcanoLevels[0].Level != 4 {
+		t.Fatalf("only magma changed: %+v", changed)
+	}
+}
+
+func TestSyncFailedSignatureKeepsPublicParts(t *testing.T) {
+	ts := newTestServer(t, false, func(d *Deps) { d.Magma = &magma.Aggregator{} })
+	unapproved, _ := ts.newDevice()
+
+	var denied syncBody
+	if code := ts.call("GET", syncPath(nil), nil, unapproved, &denied); code != http.StatusOK {
+		t.Fatalf("unapproved device: HTTP %d", code)
+	}
+	if denied.Auth != "magma_access_denied" || denied.Pack == nil || denied.Magma != nil {
+		t.Fatalf("unapproved device: %+v", denied)
+	}
+
+	// A phone with a wrong clock still gets the public parts and the reason.
+	req, _ := http.NewRequest("GET", ts.URL+syncPath(nil), nil)
+	if err := auth.SignRequest(req, nil, unapproved, time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var skewed syncBody
+	json.NewDecoder(resp.Body).Decode(&skewed)
+	if resp.StatusCode != http.StatusOK || skewed.Auth != "bad_timestamp" || skewed.Pack == nil {
+		t.Fatalf("wrong clock: HTTP %d %+v", resp.StatusCode, skewed)
+	}
+}
+
+func TestSyncIsGzipped(t *testing.T) {
+	ts := newTestServer(t, true)
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+	get := func(path, encoding string) (*http.Response, []byte) {
+		req, _ := http.NewRequest("GET", ts.URL+path, nil)
+		if encoding != "" {
+			req.Header.Set("Accept-Encoding", encoding)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp, b
+	}
+
+	resp, raw := get(syncPath(nil), "gzip")
+	if resp.Header.Get("Content-Encoding") != "gzip" || resp.Header.Get("Vary") != "Accept-Encoding" {
+		t.Fatalf("sync not gzipped: %v", resp.Header)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body syncBody
+	if err := json.NewDecoder(zr).Decode(&body); err != nil || body.Pack == nil {
+		t.Fatalf("decode gzipped sync: %v", err)
+	}
+	_, plain := get(syncPath(nil), "")
+	if len(raw) >= len(plain) {
+		t.Fatalf("gzip did not shrink the body: %d >= %d", len(raw), len(plain))
+	}
+
+	resp, _ = get("/healthz", "gzip")
+	if resp.Header.Get("Content-Encoding") != "" {
+		t.Fatal("tiny bodies must stay uncompressed")
+	}
+	resp, _ = get("/tiles/magelang-sleman.mbtiles", "gzip")
+	if resp.Header.Get("Content-Encoding") != "" || resp.Header.Get("Accept-Ranges") != "bytes" {
+		t.Fatalf("tiles must pass through: %v", resp.Header)
+	}
+}

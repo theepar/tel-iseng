@@ -39,6 +39,10 @@ func New(d Deps) http.Handler {
 	regions := controllers.Regions{Store: d.Regions, Sites: sites, Log: d.Log}
 	magmaAPI := controllers.Magma{Service: d.Magma, Log: d.Log}
 	alertAPI := controllers.Alerts{Store: d.Alerts}
+	syncAPI := controllers.Sync{
+		Regions: d.Regions, Sites: sites, Magma: d.Magma, Alerts: d.Alerts, Auth: d.Auth,
+		MagmaAllowed: d.MagmaAllowedDevices, Log: d.Log,
+	}
 	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
 	groupAPI := controllers.Groups{
 		Svc: d.Groups, Log: d.Log, JoinLimit: ratelimit.New(10, time.Minute),
@@ -70,6 +74,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /swagger/initialize.js", controllers.Swagger)
 	mux.HandleFunc("GET /api/regions", regions.Index)
 	mux.HandleFunc("GET /api/pack/{slug}", regions.Pack)
+	mux.HandleFunc("GET /api/regions/{slug}/sync", syncAPI.Show)
 	mux.HandleFunc("GET /tiles/{file}", regions.Tiles)
 	if d.Magma == nil {
 		mux.HandleFunc("GET /api/magma/status", magmaAPI.Status)
@@ -106,7 +111,7 @@ func New(d Deps) http.Handler {
 	signed("POST /api/groups/{id}/shelters/{site}/archive", communityAPI.Archive)
 	signed("PUT /api/regions/{slug}/sos-summaries/{sos}", communityAPI.UploadSOSSummary)
 
-	return httpx.Middleware(d.Log, limitByIP(mux, d.TrustProxy))
+	return httpx.Middleware(d.Log, limitByIP(httpx.Gzip(mux, "/tiles/"), d.TrustProxy))
 }
 
 func limitByIP(next http.Handler, trustProxy bool) http.Handler {
