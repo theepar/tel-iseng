@@ -60,7 +60,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 
 `GET /api/pack/{slug}` mengirim metadata wilayah, posko, rute evakuasi, dan kontak darurat. Saat sinkronisasi, sertakan versi yang tersimpan lewat `?since=<data_version>`. Jika versinya sama, server menjawab HTTP `200` dengan `{"changed":false,"data_version":"..."}`.
 
-`GET /tiles/{slug}.mbtiles` mendukung header `Range` untuk melanjutkan unduhan. Wilayah contoh `magelang-sleman` memakai data simulasi.
+`GET /tiles/{slug}.mbtiles` mendukung header `Range` untuk melanjutkan unduhan. Buat file MBTiles dengan [tools/tiles](../tools/tiles/README.md), lalu taruh di `data/tiles/<slug>.mbtiles`. Tile tidak ikut dihitung di `data_version`, jadi klien mendeteksi file baru lewat perubahan `tiles_size_bytes`. Wilayah contoh `magelang-sleman` memakai data simulasi.
 
 ### Kelompok dan posko komunitas
 

@@ -75,5 +75,6 @@ Simpan kredensial MAGMA hanya di `backend/.env`. File itu tidak masuk Git.
 | --- | --- |
 | [backend/](backend) | API Go, migrasi SQLite, data wilayah, dan konfigurasi Docker. |
 | [mobile/](mobile) | Tempat aplikasi Flutter, beserta aturan aplikasi offline yang wajib diikuti. |
+| [tools/tiles/](tools/tiles) | Skrip Python (tanpa dependensi) untuk membuat MBTiles peta offline per wilayah dari ekstrak OSM sendiri. |
 
 Sumber data geologi **PVMBG / MAGMA Indonesia**. Data peta © OpenStreetMap contributors.

@@ -33,8 +33,8 @@ python -I tools/tiles/tile_math.py --region magelang-sleman
 python -I tools/tiles/tile_math.py --bbox 110.2 -7.82 110.52 -7.42 --min-zoom 10 --max-zoom 16 --avg-kb 12
 ```
 
-z16 is ~75% of the size. PocketBase `tiles_file` limit is ~100 MB (raise the field's max size in the collection
-settings). If the estimate exceeds it, shrink the bbox or drop to max_zoom 15. The default 15 KB/tile is a guess;
+z16 is ~75% of the size. The Go backend has no upload limit, but phones download the file on weak signal, so keep a
+region under ~100 MB. If the estimate exceeds it, shrink the bbox or drop to max_zoom 15. The default 15 KB/tile is a guess;
 after the first render use the real average (`size / tiles`) as `avg_tile_kb` in `regions.json`.
 
 ## 1. Get an OSM extract (manual, once)
@@ -102,15 +102,19 @@ MBTiles 1.3 details: tables `metadata`, `tiles`; unique index `tile_index`; `til
 (`2^z - 1 - y`); metadata `name, format=png, bounds, center, minzoom, maxzoom, attribution, type=baselayer, version`.
 The Flutter MBTiles provider must flip the row back (`y = 2^z - 1 - tile_row`) when reading.
 
-## 5. Check size and upload
+## 5. Check size and publish
 
-1. `ls -l out/<slug>.mbtiles` - must fit the PocketBase file limit (~100 MB). To shrink: smaller bbox, max_zoom 15,
+1. `ls -l out/<slug>.mbtiles` - keep it under ~100 MB. To shrink: smaller bbox, max_zoom 15,
    or optional external PNG quantisation (e.g. `pngquant`) on the tiles dir before packaging.
-2. PocketBase admin dashboard -> `regions` -> record for the slug:
-   - `tiles_file` = the `.mbtiles`
-   - `tiles_size_mb` = size in MB (the script prints it)
-   - `min_zoom` / `max_zoom` / `bbox` / `center` consistent with `regions.json`
-3. Bump `data_version` (the hook does it on save) so phones re-download.
+2. Copy it to `backend/data/tiles/<slug>.mbtiles` (on the VPS: the `data/tiles/` folder next to the server). The
+   file name must match the region slug.
+3. Keep `min_zoom` / `max_zoom` / `bbox` / `center` in `backend/data/regions/<slug>/region.json` consistent with
+   `regions.json` here.
+4. No restart or upload step is needed. The backend reads the file on each request and reports `tiles_url`,
+   `tiles_size_mb` and `tiles_size_bytes` in `GET /api/regions` and the pack. `GET /tiles/<slug>.mbtiles` supports
+   `Range` for resumed downloads.
+5. Tiles are **not** part of `data_version` (that hash covers region data only). Phones detect a new tile file by
+   a changed `tiles_size_bytes` and re-download it.
 
 ## Bundled low-zoom basemap (z0-8, Flutter assets)
 
