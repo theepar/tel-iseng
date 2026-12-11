@@ -4,6 +4,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tel_iseng/data/format.dart';
 import 'package:tel_iseng/data/identity/device_identity.dart';
+import 'package:tel_iseng/data/models/models.dart';
 import 'package:tel_iseng/data/sync/alert_verifier.dart';
 
 void main() {
@@ -23,6 +24,18 @@ void main() {
       now: now,
     );
     expect(a['X-Signature'], isNot(b['X-Signature']));
+  });
+
+  test('posko forum id uses server value, else slug and id', () {
+    final base = {'id': 'community-abc', 'region_slug': 'magelang-sleman'};
+    expect(
+      CommunityPosko.fromJson(base).forumId,
+      'magelang-sleman:community-abc',
+    );
+    expect(
+      CommunityPosko.fromJson({...base, 'forum_id': 'x:y'}).forumId,
+      'x:y',
+    );
   });
 
   test('device id is 16 lowercase base32 chars', () {

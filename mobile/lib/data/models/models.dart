@@ -540,10 +540,12 @@ class CommunityPosko {
     required this.capacity,
     required this.state,
     required this.updatedAt,
+    this.serverForumId = '',
   });
 
   final String id;
   final String regionSlug;
+  final String serverForumId;
   final String name;
   final String type;
   final LatLng point;
@@ -556,7 +558,8 @@ class CommunityPosko {
 
   bool get published => state == 'published';
 
-  String get forumId => '$regionSlug:$id';
+  String get forumId =>
+      serverForumId.isNotEmpty ? serverForumId : '$regionSlug:$id';
 
   factory CommunityPosko.fromJson(Map<String, dynamic> j) => CommunityPosko(
     id: _s(j['id']),
@@ -570,6 +573,7 @@ class CommunityPosko {
     capacity: _i(j['capacity']),
     state: _s(j['state']),
     updatedAt: _i(j['updated_at']),
+    serverForumId: _s(j['forum_id']),
   );
 }
 
