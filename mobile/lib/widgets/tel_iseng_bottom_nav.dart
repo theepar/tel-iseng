@@ -9,11 +9,13 @@ class TelIsengBottomNav extends StatelessWidget {
     required this.currentIndex,
     required this.onTabSelected,
     required this.onCenterPressed,
+    required this.onSettingsPressed,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTabSelected;
   final VoidCallback onCenterPressed;
+  final VoidCallback onSettingsPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -59,13 +61,21 @@ class TelIsengBottomNav extends StatelessWidget {
                 ),
                 const SizedBox(width: 72),
                 Expanded(
-                  flex: 2,
                   child: _NavItem(
                     icon: Icons.forum_outlined,
                     activeIcon: Icons.forum,
                     label: AppStrings.navPosko,
                     selected: currentIndex == 2,
                     onTap: () => onTabSelected(2),
+                  ),
+                ),
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.settings_outlined,
+                    activeIcon: Icons.settings,
+                    label: AppStrings.navSettings,
+                    selected: false,
+                    onTap: onSettingsPressed,
                   ),
                 ),
               ],

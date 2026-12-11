@@ -9,6 +9,7 @@ import '../data/format.dart';
 import '../data/models/models.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
+import '../widgets/evac_trip_card.dart';
 import 'posko_editor_screen.dart';
 import 'posko_forum_screen.dart';
 
@@ -245,6 +246,7 @@ class _PoskoScreenState extends State<PoskoScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              const EvacTripCard(),
               SizedBox(
                 height: 48,
                 child: FilledButton.icon(

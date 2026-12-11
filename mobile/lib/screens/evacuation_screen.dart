@@ -8,6 +8,8 @@ import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hazard_layer_sheet.dart';
 import '../widgets/map_controls.dart';
+import '../data/format.dart';
+import '../data/services/evac_tracker.dart';
 import '../widgets/route_advice_sheet.dart';
 import 'evacuation_navigation_screen.dart';
 
@@ -283,22 +285,39 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
             child: InkWell(
               borderRadius: BorderRadius.circular(22),
               onTap: () => showRouteAdviceSheet(context),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.forum, size: 17, color: Colors.white),
-                    SizedBox(width: 7),
-                    Text(
-                      AppStrings.routeButton,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                child: ListenableBuilder(
+                  listenable: EvacTracker.instance,
+                  builder: (context, _) {
+                    final trip = EvacTracker.instance.trip;
+                    final label = trip == null
+                        ? AppStrings.routeButton
+                        : trip.arrived
+                        ? AppStrings.tripStageArrived
+                        : trip.hasFix
+                        ? '${AppStrings.tripActiveButton} · ${formatKm(trip.remainingM / 1000.0)}'
+                        : AppStrings.tripActiveButton;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          trip == null ? Icons.forum : Icons.navigation,
+                          size: 17,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          label,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),

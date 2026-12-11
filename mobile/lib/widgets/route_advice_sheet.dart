@@ -6,11 +6,14 @@ import '../data/app_data.dart';
 import '../data/error_text.dart';
 import '../data/format.dart';
 import '../data/models/models.dart';
+import '../data/services/evac_tracker.dart';
+import '../data/services/location_service.dart';
 import '../data/services/route_service.dart';
 import '../l10n/app_strings.dart';
 import '../screens/posko_editor_screen.dart';
 import '../screens/posko_forum_screen.dart';
 import '../theme/app_theme.dart';
+import 'evac_trip_card.dart';
 
 Future<void> showRouteAdviceSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -110,6 +113,86 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
     if (mounted) await _load();
   }
 
+  Future<void> _start(RouteOption option) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final tracker = EvacTracker.instance;
+    final access = await _data.location.request();
+    if (access != LocationAccess.granted) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text(AppStrings.tripNeedLocation),
+          action: SnackBarAction(
+            label: AppStrings.tripOpenSettings,
+            onPressed: () => access == LocationAccess.serviceOff
+                ? _data.location.openLocationSettings()
+                : _data.location.openSettings(),
+          ),
+        ),
+      );
+      return;
+    }
+    await _data.notifications.requestPermission();
+    final result = await tracker.start(
+      option: option,
+      from: _data.userPosition,
+      mode: _mode,
+    );
+    switch (result) {
+      case EvacStartResult.ok:
+        final caps = await tracker.capabilities();
+        if (mounted) navigator.pop();
+        messenger.showSnackBar(
+          const SnackBar(content: Text(AppStrings.tripStarted)),
+        );
+        if (caps != null && !caps.notificationsEnabled) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: const Text(AppStrings.tripNeedNotifications),
+              duration: const Duration(seconds: 8),
+              action: SnackBarAction(
+                label: AppStrings.tripOpenSettings,
+                onPressed: () => tracker.openSettings(),
+              ),
+            ),
+          );
+        } else if (caps != null && caps.needsPromotedHint) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: const Text(AppStrings.tripPromotedHint),
+              duration: const Duration(seconds: 8),
+              action: SnackBarAction(
+                label: AppStrings.tripOpenSettings,
+                onPressed: () => tracker.openSettings(page: 'promoted'),
+              ),
+            ),
+          );
+        }
+      case EvacStartResult.noLocationPermission:
+        messenger.showSnackBar(
+          const SnackBar(content: Text(AppStrings.tripNeedLocation)),
+        );
+      case EvacStartResult.notificationsDisabled:
+        messenger.showSnackBar(
+          SnackBar(
+            content: const Text(AppStrings.tripNeedNotifications),
+            action: SnackBarAction(
+              label: AppStrings.tripOpenSettings,
+              onPressed: () => tracker.openSettings(),
+            ),
+          ),
+        );
+      case EvacStartResult.unsupported:
+        messenger.showSnackBar(
+          const SnackBar(content: Text(AppStrings.tripUnsupported)),
+        );
+      case EvacStartResult.failed:
+        messenger.showSnackBar(
+          const SnackBar(content: Text(AppStrings.tripStartFailed)),
+        );
+    }
+  }
+
   void _openForum(RouteDestination d) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -168,6 +251,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
           ),
         ),
         const SizedBox(height: 14),
+        const EvacTripCard(),
         Wrap(
           spacing: 8,
           children: [
@@ -250,6 +334,9 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
           onForum: o.destination.forumId.isEmpty
               ? null
               : () => _openForum(o.destination),
+          onStart: _data.isLive && EvacTracker.instance.supported
+              ? () => _start(o)
+              : null,
         ),
       );
       out.add(const SizedBox(height: 10));
@@ -419,11 +506,13 @@ class _OptionCard extends StatelessWidget {
     required this.option,
     required this.nearest,
     required this.onForum,
+    required this.onStart,
   });
 
   final RouteOption option;
   final bool nearest;
   final VoidCallback? onForum;
+  final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) {
@@ -529,15 +618,26 @@ class _OptionCard extends StatelessWidget {
                 text: w,
               ),
             ),
-          if (onForum != null) ...[
+          if (onForum != null || onStart != null) ...[
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonalIcon(
-                onPressed: onForum,
-                icon: const Icon(Icons.forum_outlined, size: 18),
-                label: const Text(AppStrings.routeOpenForum),
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (onForum != null)
+                  FilledButton.tonalIcon(
+                    onPressed: onForum,
+                    icon: const Icon(Icons.forum_outlined, size: 18),
+                    label: const Text(AppStrings.routeOpenForum),
+                  ),
+                if (onStart != null)
+                  FilledButton.icon(
+                    onPressed: onStart,
+                    icon: const Icon(Icons.navigation, size: 18),
+                    label: const Text(AppStrings.tripStart),
+                  ),
+              ],
             ),
           ],
         ],

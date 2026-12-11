@@ -4,6 +4,7 @@ abstract final class AppStrings {
   static const String navHome = 'Beranda';
   static const String navEvacuation = 'Evakuasi';
   static const String navPosko = 'Posko';
+  static const String navSettings = 'Pengaturan';
   static const String centerHistorySemanticLabel = 'Riwayat Bencana';
 
   static const String zoomInLabel = 'Perbesar peta';
@@ -177,6 +178,38 @@ abstract final class AppStrings {
   static const String needKitchen = 'Dapur umum';
   static const String needPower = 'Listrik';
   static const String needMedical = 'Medis';
+
+  static const String tripStart = 'Mulai menuju sini';
+  static const String tripActiveTitle = 'Perjalanan aktif';
+  static const String tripActiveButton = 'Perjalanan aktif';
+  static const String tripStop = 'Berhenti';
+  static const String tripArrivedTitle = 'Anda sudah tiba';
+  static const String tripArrivedBody =
+      'Tetap di lokasi aman dan ikuti arahan petugas.';
+  static const String tripDismiss = 'Tutup';
+  static const String tripOpenForum = 'Buka forum';
+  static const String tripStageStart = 'Berangkat';
+  static const String tripStageEnRoute = 'Dalam perjalanan';
+  static const String tripStageHalf = 'Setengah jalan';
+  static const String tripStageNear = 'Hampir tiba';
+  static const String tripStageArrived = 'Tiba';
+  static const String tripSearchingGps = 'Mencari lokasi Anda...';
+  static const String tripGpsOff = 'Aktifkan GPS agar posisi diperbarui.';
+  static const String tripRerouting = 'Mencari rute baru...';
+  static const String tripLiveHint =
+      'Progres juga tampil di notifikasi dan layar kunci.';
+  static const String tripNeedLocation =
+      'Izinkan akses lokasi agar perjalanan bisa dilacak.';
+  static const String tripNeedNotifications =
+      'Aktifkan notifikasi SIAGA agar progres perjalanan tampil.';
+  static const String tripOpenSettings = 'Pengaturan';
+  static const String tripPromotedHint =
+      'Aktifkan "Pembaruan langsung" agar progres tampil di layar kunci dan bilah status.';
+  static const String tripStartFailed =
+      'Perjalanan tidak bisa dimulai. Coba lagi.';
+  static const String tripUnsupported =
+      'Pelacakan perjalanan hanya tersedia di Android.';
+  static const String tripStarted = 'Perjalanan dimulai. Ikuti progres di notifikasi.';
 
   static const String routeSheetTitle = 'Posko tujuan';
   static const String routeSheetSubtitle =

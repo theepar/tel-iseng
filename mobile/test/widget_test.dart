@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tel_iseng/l10n/app_strings.dart';
 import 'package:tel_iseng/widgets/tel_iseng_bottom_nav.dart';
 import 'package:tel_iseng/main.dart';
+import 'package:tel_iseng/screens/disaster_history_screen.dart';
 
 void main() {
   testWidgets('Beranda renders OSM attribution, Merapi card, and bottom nav', (
@@ -129,7 +130,20 @@ void main() {
     );
     await tester.pump();
     expect(find.text(AppStrings.historyTitle), findsOneWidget);
-    expect(find.text(AppStrings.historySettingsButton), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(DisasterHistoryScreen),
+        matching: find.text(AppStrings.historySettingsButton),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(TelIsengBottomNav),
+        matching: find.text(AppStrings.navSettings),
+      ),
+      findsOneWidget,
+    );
     expect(find.text(AppStrings.historyFilterNearest), findsOneWidget);
     expect(
       find.text('Peringatan Guguran Lava Pijar Gunung Merapi'),
@@ -149,7 +163,12 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(AppStrings.historySettingsButton));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DisasterHistoryScreen),
+        matching: find.text(AppStrings.historySettingsButton),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.settingsPageTitle), findsWidgets);
     expect(find.text(AppStrings.settingsTabAlarm), findsOneWidget);

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="evac_channel_trip">Perjalanan evakuasi</string>
+    <string name="evac_channel_trip_desc">Progres perjalanan menuju posko atau titik aman</string>
+    <string name="evac_channel_arrive">Tiba di tujuan</string>
+    <string name="evac_channel_arrive_desc">Pemberitahuan saat Anda tiba di posko atau titik aman</string>
+    <string name="evac_title">Menuju %1$s</string>
+    <string name="evac_searching">Mencari lokasi Anda…</string>
+    <string name="evac_gps_off">Aktifkan GPS agar posisi diperbarui</string>
+    <string name="evac_remaining">%1$s lagi · sekitar %2$s</string>
+    <string name="evac_stage_start">Berangkat</string>
+    <string name="evac_stage_en_route">Dalam perjalanan</string>
+    <string name="evac_stage_half">Setengah jalan</string>
+    <string name="evac_stage_near">Hampir tiba</string>
+    <string name="evac_stage_arrived">Tiba</string>
+    <string name="evac_action_stop">Berhenti</string>
+    <string name="evac_action_open">Buka</string>
+    <string name="evac_action_forum">Buka forum posko</string>
+    <string name="evac_arrived_title">Anda tiba di %1$s</string>
+    <string name="evac_arrived_text">Tetap di lokasi aman dan ikuti arahan petugas.</string>
+    <string name="evac_arrived_safe_point_text">Titik aman tercapai. Pertimbangkan membuat posko di sini agar warga punya tempat berkumpul.</string>
+    <string name="evac_chip_arrived">Tiba</string>
+    <string name="evac_min">%1$d mnt</string>
+    <string name="evac_less_than_min">&lt; 1 mnt</string>
+    <string name="evac_hour_min">%1$d j %2$d mnt</string>
+    <string name="evac_chip_hour_min">%1$dj %2$dm</string>
+</resources>
