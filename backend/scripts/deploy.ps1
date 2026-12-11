@@ -117,9 +117,12 @@ rm -f inbox/*
 echo "releases: $(ls -1 releases | tr '\n' ' ')"
 echo "backups:  $(ls -1d var.bak-* 2>/dev/null | tr '\n' ' ')"
 '@
+    # Send the script base64-encoded in the command, not on stdin: Windows
+    # PowerShell adds a UTF-8 BOM to piped text, which breaks `set -eu`.
     $remote = $remote -replace "`r", ''
+    $encoded = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($remote))
     $remoteArgs = "$AppDir $archiveName $releaseId $Service $KeepReleases $KeepBackups"
-    Run { $remote | ssh -o BatchMode=yes $Server "bash -s -- $remoteArgs" } 'remote switch'
+    Run { ssh -o BatchMode=yes $Server "echo $encoded | base64 -d | bash -s -- $remoteArgs" } 'remote switch'
 
     Step "Checking $PublicUrl/healthz"
     try {
