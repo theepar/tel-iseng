@@ -129,6 +129,54 @@ void main() {
     expect(data.shelters, hasLength(2));
   });
 
+  test('fresh route advice drives the evacuation plan', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    await store.setJson('sync.magelang-sleman.pack', _pack());
+    await store.setJson('route_advice.magelang-sleman', {
+      'mode': 'auto',
+      'origin': {'lat': -7.6, 'lng': 110.4},
+      'options': [
+        {
+          'rank': 1,
+          'destination': {
+            'id': 'tk',
+            'name': 'Titik Kumpul B',
+            'type': 'assembly_point',
+            'address': 'Lapangan B',
+            'lat': -7.65,
+            'lng': 110.41,
+            'capacity': 300,
+          },
+          'distance_m': 4200,
+          'duration_s': 300,
+          'avoids_hazards': true,
+          'reasons': ['Menghindari zona bahaya.'],
+          'warnings': [],
+          'geometry': {
+            'type': 'LineString',
+            'coordinates': [
+              [110.4, -7.61],
+              [110.41, -7.65],
+            ],
+          },
+        },
+      ],
+      'warnings': [],
+      'disclaimer': '',
+    });
+    await store.setInt(
+      'route_advice.magelang-sleman.at',
+      DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    );
+    final target = AppData.offline(store).evacuationTarget;
+    expect(target.shelterAddress, 'Titik Kumpul B — Lapangan B');
+    expect(target.evacTime, '5 mnt');
+    expect(target.evacDistance, '4.2 km');
+    expect(target.evacCapacity, '300 slot');
+    expect(target.officialRoute, hasLength(3));
+  });
+
   test('no magma data gives an honest fallback target', () async {
     SharedPreferences.setMockInitialValues({});
     final store = await LocalStore.open();

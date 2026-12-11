@@ -7,6 +7,24 @@ import 'package:tel_iseng/data/identity/device_identity.dart';
 import 'package:tel_iseng/data/sync/alert_verifier.dart';
 
 void main() {
+  test('identical requests get different signatures', () {
+    final id = DeviceIdentity.ephemeral();
+    final now = DateTime.utc(2026, 12, 11);
+    final a = id.signHeaders(
+      method: 'POST',
+      requestUri: '/x',
+      body: [1],
+      now: now,
+    );
+    final b = id.signHeaders(
+      method: 'POST',
+      requestUri: '/x',
+      body: [1],
+      now: now,
+    );
+    expect(a['X-Signature'], isNot(b['X-Signature']));
+  });
+
   test('device id is 16 lowercase base32 chars', () {
     final id = DeviceIdentity.ephemeral().deviceId;
     expect(id, matches(RegExp(r'^[a-z2-7]{16}$')));

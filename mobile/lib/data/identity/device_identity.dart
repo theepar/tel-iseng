@@ -74,8 +74,14 @@ class DeviceIdentity {
   }
 
   Uint8List sign(List<int> message) {
-    final signer = ECDSASigner(SHA256Digest(), HMac(SHA256Digest(), 64))
-      ..init(true, PrivateKeyParameter<ECPrivateKey>(_privateKey));
+    final signer = ECDSASigner(SHA256Digest())
+      ..init(
+        true,
+        ParametersWithRandom(
+          PrivateKeyParameter<ECPrivateKey>(_privateKey),
+          _random,
+        ),
+      );
     final sig =
         signer.generateSignature(Uint8List.fromList(message)) as ECSignature;
     return _derSignature(sig.r, sig.s);
@@ -102,6 +108,8 @@ class DeviceIdentity {
       'X-Signature': base64.encode(sign(utf8.encode(text))),
     };
   }
+
+  static final SecureRandom _random = _secureRandom();
 
   static SecureRandom _secureRandom() {
     final random = Random.secure();

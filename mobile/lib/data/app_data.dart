@@ -15,6 +15,8 @@ import 'models/models.dart';
 import 'services/forum_service.dart';
 import 'services/location_service.dart';
 import 'services/notification_service.dart';
+import 'services/posko_service.dart';
+import 'services/route_service.dart';
 import 'services/sos_service.dart';
 import 'store/local_store.dart';
 import 'sync/sync_service.dart';
@@ -53,6 +55,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     required this.location,
     required this.notifications,
     required this.tiles,
+    required this.poskos,
+    required this.routes,
   }) : isLive = true;
 
   static AppData instance = AppData._demo();
@@ -67,6 +71,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   late final LocationService location;
   late final NotificationService notifications;
   late final OfflineTiles tiles;
+  late final PoskoService poskos;
+  late final RouteService routes;
 
   Timer? _timer;
   StreamSubscription<List<ConnectivityResult>>? _connectivity;
@@ -86,7 +92,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       identity: identity,
       sync: SyncService(api, store),
       sos: SosService(api, store),
-      forums: ForumService(api),
+      forums: ForumService(api, store),
+      poskos: PoskoService(api),
+      routes: RouteService(api, store),
       location: LocationService(),
       notifications: NotificationService(),
       tiles: createOfflineTiles(
@@ -120,7 +128,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       identity: identity,
       sync: SyncService(api, store),
       sos: SosService(api, store),
-      forums: ForumService(api),
+      forums: ForumService(api, store),
+      poskos: PoskoService(api),
+      routes: RouteService(api, store),
       location: LocationService(),
       notifications: NotificationService(),
       tiles: createOfflineTiles(
@@ -197,6 +207,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
       await sos.flush();
+      await forums.flushOutbox();
+      unawaited(refreshRouteAdvice());
       unawaited(tiles.ensure(sync.tiles));
     } finally {
       _syncing = false;
@@ -207,6 +219,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   void _onLocation() {
     _rebuild();
     notifyListeners();
+    if (online) unawaited(refreshRouteAdvice());
   }
 
   static const LatLng _demoUser = LatLng(-7.6267, 110.4567);
@@ -278,8 +291,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       occurredMinutesAgo: 1 << 30,
       requiresEvacuation: false,
       safeRadiusKm: 0,
-      shelterPoint: plan?.shelter.point,
-      officialRoute: plan?.route?.points ?? const [],
+      shelterPoint: plan?.point,
+      officialRoute: plan?.routePoints ?? const [],
       evacTime: plan?.timeLabel,
       evacDistance: plan?.distanceLabel,
       evacCapacity: plan?.capacityLabel,
@@ -308,7 +321,46 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   double _km(LatLng a, LatLng b) =>
       const Distance().as(LengthUnit.Meter, a, b) / 1000.0;
 
+  static const _adviceMaxAge = Duration(minutes: 30);
+  static const _adviceRefreshAge = Duration(minutes: 5);
+  static const double _adviceMaxDriftKm = 0.3;
+
+  RouteOption? get _freshAdvice {
+    final advice = routes.last;
+    if (advice == null) return null;
+    if (DateTime.now().difference(advice.fetchedAt) > _adviceMaxAge) {
+      return null;
+    }
+    if (_km(advice.origin, userPosition) > 1.0) return null;
+    return advice.best;
+  }
+
+  bool _fetchingAdvice = false;
+
+  Future<void> refreshRouteAdvice() async {
+    if (!isLive || _fetchingAdvice) return;
+    final from = userPosition;
+    final last = routes.last;
+    if (last != null &&
+        DateTime.now().difference(last.fetchedAt) < _adviceRefreshAge &&
+        _km(last.origin, from) < _adviceMaxDriftKm) {
+      return;
+    }
+    _fetchingAdvice = true;
+    try {
+      await routes.advice(from);
+      _rebuild();
+      notifyListeners();
+    } on ApiException catch (e) {
+      debugPrint('route advice unavailable: $e');
+    } finally {
+      _fetchingAdvice = false;
+    }
+  }
+
   _EvacPlan? _planFor(HazardKind? kind, LatLng hazardCenter) {
+    final advised = _freshAdvice;
+    if (advised != null) return _EvacPlan.fromAdvice(advised, userPosition);
     final pack = sync.pack;
     if (pack == null) return null;
     final active = pack.shelters
@@ -332,7 +384,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final score = _km(userPosition, r.points.first) + r.distanceM / 1000.0;
       if (score < bestScore) {
         bestScore = score;
-        best = _EvacPlan(shelter, r);
+        best = _EvacPlan.fromPack(shelter, r, 0);
       }
     }
     if (best != null) return best;
@@ -342,10 +394,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       (a, b) =>
           _km(userPosition, a.point).compareTo(_km(userPosition, b.point)),
     );
-    return _EvacPlan(
+    return _EvacPlan.fromPack(
       pool.first,
       null,
-      directKm: _km(userPosition, pool.first.point),
+      _km(userPosition, pool.first.point),
     );
   }
 
@@ -389,8 +441,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         occurredMinutesAgo: minutes,
         requiresEvacuation: evacuate,
         safeRadiusKm: radiusKm,
-        shelterPoint: plan?.shelter.point,
-        officialRoute: plan?.route?.points ?? const [],
+        shelterPoint: plan?.point,
+        officialRoute: plan?.routePoints ?? const [],
         evacTime: plan?.timeLabel,
         evacDistance: plan?.distanceLabel,
         evacCapacity: plan?.capacityLabel,
@@ -665,34 +717,73 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 }
 
 class _EvacPlan {
-  _EvacPlan(this.shelter, this.route, {this.directKm});
+  _EvacPlan({
+    required this.point,
+    required this.name,
+    required this.address,
+    required this.capacity,
+    required this.routePoints,
+    required this.distanceKm,
+    required this.minutes,
+    required this.note,
+  });
 
-  final Shelter shelter;
-  final EvacRoute? route;
-  final double? directKm;
-
-  String get timeLabel {
-    final r = route;
-    if (r != null && r.estWalkMin > 0) return '${r.estWalkMin} mnt';
-    final km = r != null ? r.distanceM / 1000.0 : (directKm ?? 0);
-    return '${(km / 4.5 * 60).round()} mnt';
+  factory _EvacPlan.fromPack(
+    Shelter shelter,
+    EvacRoute? route,
+    double directKm,
+  ) {
+    final km = route != null ? route.distanceM / 1000.0 : directKm;
+    return _EvacPlan(
+      point: shelter.point,
+      name: shelter.name,
+      address: shelter.address,
+      capacity: shelter.capacity,
+      routePoints: route?.points ?? const [],
+      distanceKm: km,
+      minutes: route != null && route.estWalkMin > 0
+          ? route.estWalkMin
+          : (km / 4.5 * 60).round(),
+      note: route == null
+          ? 'Belum ada jalur resmi. Menuju titik aman terdekat.'
+          : (route.notes.isEmpty ? route.name : route.notes),
+    );
   }
 
-  String get distanceLabel {
-    final r = route;
-    return formatKm(r != null ? r.distanceM / 1000.0 : (directKm ?? 0));
+  factory _EvacPlan.fromAdvice(RouteOption option, LatLng user) {
+    final d = option.destination;
+    final note = [
+      ...option.warnings,
+      ...option.reasons,
+    ].where((t) => t.isNotEmpty).take(2).join(' ');
+    return _EvacPlan(
+      point: d.point,
+      name: d.name,
+      address: d.address,
+      capacity: d.capacity,
+      routePoints: [user, ...option.points],
+      distanceKm: option.distanceM / 1000.0,
+      minutes: (option.durationS / 60).ceil(),
+      note: note.isEmpty ? 'Rute disarankan server.' : note,
+    );
   }
 
-  String get capacityLabel =>
-      shelter.capacity > 0 ? '${shelter.capacity} slot' : '-';
+  final LatLng point;
+  final String name;
+  final String address;
+  final int capacity;
+  final List<LatLng> routePoints;
+  final double distanceKm;
+  final int minutes;
+  final String note;
 
-  String get addressLabel => shelter.address.isEmpty
-      ? shelter.name
-      : '${shelter.name} — ${shelter.address}';
+  String get timeLabel => '$minutes mnt';
 
-  String get noteLabel {
-    final r = route;
-    if (r == null) return 'Belum ada jalur resmi. Menuju titik aman terdekat.';
-    return r.notes.isEmpty ? r.name : r.notes;
-  }
+  String get distanceLabel => formatKm(distanceKm);
+
+  String get capacityLabel => capacity > 0 ? '$capacity slot' : '-';
+
+  String get addressLabel => address.isEmpty ? name : '$name — $address';
+
+  String get noteLabel => note;
 }

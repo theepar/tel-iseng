@@ -526,3 +526,196 @@ class Delta<T> {
     more: j['more'] == true,
   );
 }
+
+class CommunityPosko {
+  const CommunityPosko({
+    required this.id,
+    required this.regionSlug,
+    required this.name,
+    required this.type,
+    required this.point,
+    required this.address,
+    required this.description,
+    required this.needs,
+    required this.capacity,
+    required this.state,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String regionSlug;
+  final String name;
+  final String type;
+  final LatLng point;
+  final String address;
+  final String description;
+  final String needs;
+  final int capacity;
+  final String state;
+  final int updatedAt;
+
+  bool get published => state == 'published';
+
+  String get forumId => '$regionSlug:$id';
+
+  factory CommunityPosko.fromJson(Map<String, dynamic> j) => CommunityPosko(
+    id: _s(j['id']),
+    regionSlug: _s(j['region_slug']),
+    name: _s(j['name']),
+    type: _s(j['type']),
+    point: LatLng(_d(j['lat']), _d(j['lng'])),
+    address: _s(j['address']),
+    description: _s(j['description']),
+    needs: _s(j['needs']),
+    capacity: _i(j['capacity']),
+    state: _s(j['state']),
+    updatedAt: _i(j['updated_at']),
+  );
+}
+
+class HazardHit {
+  const HazardHit({required this.kind, required this.name});
+
+  final String kind;
+  final String name;
+
+  factory HazardHit.fromJson(Map<String, dynamic> j) =>
+      HazardHit(kind: _s(j['kind']), name: _s(j['name']));
+}
+
+class HazardCheck {
+  const HazardCheck({
+    required this.insideHazard,
+    required this.hazards,
+    required this.message,
+  });
+
+  final bool insideHazard;
+  final List<HazardHit> hazards;
+  final String message;
+
+  factory HazardCheck.fromJson(Map<String, dynamic> j) => HazardCheck(
+    insideHazard: j['inside_hazard'] == true,
+    hazards: _list(j['hazards']).map(HazardHit.fromJson).toList(),
+    message: _s(j['message']),
+  );
+}
+
+class RouteDestination {
+  const RouteDestination({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.address,
+    required this.point,
+    required this.capacity,
+    required this.needs,
+    required this.elevationM,
+    required this.forumId,
+  });
+
+  final String id;
+  final String name;
+  final String type;
+  final String address;
+  final LatLng point;
+  final int capacity;
+  final String needs;
+  final double? elevationM;
+  final String forumId;
+
+  factory RouteDestination.fromJson(Map<String, dynamic> j) => RouteDestination(
+    id: _s(j['id']),
+    name: _s(j['name']),
+    type: _s(j['type']),
+    address: _s(j['address']),
+    point: LatLng(_d(j['lat']), _d(j['lng'])),
+    capacity: _i(j['capacity']),
+    needs: _s(j['needs']),
+    elevationM: _dn(j['elevation_m']),
+    forumId: _s(j['forum_id']),
+  );
+}
+
+class RouteOption {
+  const RouteOption({
+    required this.rank,
+    required this.destination,
+    required this.distanceM,
+    required this.durationS,
+    required this.avoidsHazards,
+    required this.reasons,
+    required this.warnings,
+    required this.points,
+  });
+
+  final int rank;
+  final RouteDestination destination;
+  final int distanceM;
+  final int durationS;
+  final bool avoidsHazards;
+  final List<String> reasons;
+  final List<String> warnings;
+  final List<LatLng> points;
+
+  static List<String> _strings(Object? v) =>
+      v is List ? v.whereType<String>().toList() : const [];
+
+  factory RouteOption.fromJson(Map<String, dynamic> j) {
+    final coords =
+        ((j['geometry'] as Map?)?['coordinates'] as List?) ?? const [];
+    return RouteOption(
+      rank: _i(j['rank']),
+      destination: RouteDestination.fromJson(
+        (j['destination'] as Map?)?.cast<String, dynamic>() ?? const {},
+      ),
+      distanceM: _i(j['distance_m']),
+      durationS: _i(j['duration_s']),
+      avoidsHazards: j['avoids_hazards'] == true,
+      reasons: _strings(j['reasons']),
+      warnings: _strings(j['warnings']),
+      points: [
+        for (final c in coords)
+          if (c is List && c.length >= 2) LatLng(_d(c[1]), _d(c[0])),
+      ],
+    );
+  }
+}
+
+class RouteAdvice {
+  const RouteAdvice({
+    required this.mode,
+    required this.origin,
+    required this.options,
+    required this.suggestPosko,
+    required this.warnings,
+    required this.disclaimer,
+    required this.fetchedAt,
+  });
+
+  final String mode;
+  final LatLng origin;
+  final List<RouteOption> options;
+  final RouteOption? suggestPosko;
+  final List<String> warnings;
+  final String disclaimer;
+  final DateTime fetchedAt;
+
+  RouteOption? get best => options.isEmpty ? null : options.first;
+
+  factory RouteAdvice.fromJson(Map<String, dynamic> j, {DateTime? fetchedAt}) {
+    final o = (j['origin'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final suggest = j['suggest_posko'];
+    return RouteAdvice(
+      mode: _s(j['mode']),
+      origin: LatLng(_d(o['lat']), _d(o['lng'])),
+      options: _list(j['options']).map(RouteOption.fromJson).toList(),
+      suggestPosko: suggest is Map
+          ? RouteOption.fromJson(suggest.cast<String, dynamic>())
+          : null,
+      warnings: RouteOption._strings(j['warnings']),
+      disclaimer: _s(j['disclaimer']),
+      fetchedAt: fetchedAt ?? DateTime.now(),
+    );
+  }
+}

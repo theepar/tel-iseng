@@ -7,11 +7,12 @@ import '../config.dart';
 import '../identity/device_identity.dart';
 
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.code, [this.message = '']);
+  ApiException(this.statusCode, this.code, [this.message = '', this.body]);
 
   final int statusCode;
   final String code;
   final String message;
+  final Object? body;
 
   bool get isNetwork => statusCode == 0;
 
@@ -160,7 +161,7 @@ class ApiClient {
         retried: true,
       );
     }
-    throw ApiException(res.statusCode, code, message);
+    throw ApiException(res.statusCode, code, message, decoded);
   }
 
   void close() => _http.close();
