@@ -27,6 +27,8 @@ func (h *Groups) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, groups.ErrNotFound):
 		status = http.StatusNotFound
+	case errors.Is(err, groups.ErrInvitesOff):
+		status = http.StatusForbidden
 	case errors.Is(err, groups.ErrInvalidCode), errors.Is(err, groups.ErrBadVoucher):
 		status = http.StatusForbidden
 	case errors.Is(err, groups.ErrInvalidName), errors.Is(err, groups.ErrSelfKick), errors.Is(err, groups.ErrMissingProof):
@@ -126,6 +128,21 @@ func (h *Groups) Invite(w http.ResponseWriter, r *http.Request) {
 		"code":        code,
 		"valid_until": until.UTC().Format(time.RFC3339),
 	})
+}
+
+func (h *Groups) SetInvites(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := httpx.Decode(r, &req); err != nil || req.Enabled == nil {
+		httpx.Error(w, http.StatusBadRequest, "bad_body", "enabled is required")
+		return
+	}
+	if err := h.Svc.SetInvites(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"), *req.Enabled); err != nil {
+		h.fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]bool{"invites_enabled": *req.Enabled})
 }
 
 func (h *Groups) Rename(w http.ResponseWriter, r *http.Request) {

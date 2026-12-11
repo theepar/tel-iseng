@@ -64,7 +64,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 
 ### Kelompok dan posko komunitas
 
-Perangkat terdaftar dapat membuat kelompok. Semua anggota setara dan tidak ada admin. Untuk bergabung, perangkat baru wajib memakai kode kelompok atau voucher dari anggota. Kode undangan berganti setiap 30 menit, dan kode dari periode sebelumnya masih berlaku. Mengeluarkan anggota perlu satu suara dalam kelompok berisi dua orang dan dua suara dalam kelompok yang lebih besar. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online.
+Perangkat terdaftar dapat membuat kelompok. Semua anggota setara dan tidak ada admin. Untuk bergabung, perangkat baru wajib memakai kode kelompok atau voucher dari anggota. Kode undangan berganti setiap 30 menit, dan kode dari periode sebelumnya masih berlaku. Mengeluarkan anggota perlu satu suara dalam kelompok berisi dua orang dan dua suara dalam kelompok yang lebih besar. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online. Undangan **nyala secara bawaan**. Anggota mana pun bisa mematikannya lewat `PUT /api/groups/{id}/invites`. Saat mati, kode dan voucher ditolak sehingga tidak ada yang bisa bergabung sampai undangan dinyalakan lagi.
 
 Anggota aktif dapat mengajukan posko atau titik kumpul dengan **judul, tipe, dan koordinat**. Alamat, kapasitas, deskripsi, dan daftar kebutuhan bersifat opsional. Koordinat harus berada di wilayah yang dipilih. Simpan `request_id` yang sama saat mengulang pengiriman usulan.
 
@@ -78,6 +78,17 @@ stateDiagram-v2
 ```
 
 Paket publik menampilkan titik yang terbit dengan `source: "community"`. Anggota bisa memperbarui deskripsi, kapasitas, dan kebutuhan. Setelah sinkronisasi, titik yang diarsipkan hanya terlihat di daftar kelompok. Klien dapat memakai koordinat titik sebagai tujuan dan menampilkan rute evakuasi yang tersedia.
+
+### Forum kelompok terenkripsi
+
+Setiap kelompok punya forum obrolan dengan enkripsi end-to-end. Server hanya menyimpan ciphertext dan salinan kunci yang terbungkus untuk tiap anggota. Server tidak pernah memegang kunci obrolan, jadi isi pesan tetap rahasia walau database bocor atau pesan diteruskan lewat HP lain.
+
+1. Setiap HP membuat kunci X25519 dan mendaftarkannya ke `PUT /api/devices/me/enc-key` dengan tanda tangan kunci identitas.
+2. Kunci grup berlaku per **epoch**. Epoch sama dengan `secret_version` dan naik setiap ada anggota yang keluar atau dikeluarkan, sehingga anggota lama tidak bisa membaca pesan baru.
+3. Anggota pertama yang online di epoch baru membuat kunci grup acak lalu mengunggah salinan terbungkus ke `POST /api/groups/{id}/keys`. Setelah itu hanya pemegang kunci yang boleh membungkus untuk anggota lain. `GET /api/groups/{id}/keys` menampilkan anggota yang belum punya salinan.
+4. Pesan dikirim ke `POST /api/groups/{id}/messages` sebagai ciphertext. `client_id` mencegah pesan ganda saat dikirim ulang. Pesan disimpan 30 hari.
+
+Forum posko untuk relawan terbuka bagi semua orang dan masih direncanakan.
 
 ### Ringkasan SOS
 
@@ -148,7 +159,7 @@ Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binar
 
 ## Referensi API
 
-Swagger memuat parameter, skema respons, dan kode HTTP untuk 24 operasi.
+Swagger memuat parameter, skema respons, dan kode HTTP untuk 30 operasi.
 
 | Area | Endpoint utama | Akses |
 | --- | --- | --- |
@@ -157,7 +168,8 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 24 operasi.
 | Bahaya | `GET /api/magma/status`, `GET /api/magma/var/{code}`, `GET /api/alerts` | Perangkat terdaftar dalam daftar akses MAGMA |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
 | Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. |
-| Kelompok | `/api/groups` dan subroute bergabung, undangan, anggota, serta riwayat | Tanda tangan perangkat |
+| Kelompok | `/api/groups` dan subroute bergabung, undangan, saklar undangan, anggota, serta riwayat | Tanda tangan perangkat |
+| Forum kelompok | `PUT /api/devices/me/enc-key`, `GET/POST /api/groups/{id}/keys`, `GET/POST /api/groups/{id}/messages` | Tanda tangan perangkat dan keanggotaan |
 | Posko | `GET/POST /api/groups/{id}/shelters`, `PUT /api/groups/{id}/shelters/{site}`, `POST /api/groups/{id}/shelters/{site}/archive` | Tanda tangan perangkat dan keanggotaan |
 | SOS | `PUT /api/regions/{slug}/sos-summaries/{sos}` | Tanda tangan perangkat. Body kosong. |
 | Ringkasan SOS | `GET /api/regions/{slug}/sos-summary` | Publik. Mengembalikan `received_last_24h`. |
@@ -167,9 +179,9 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 24 operasi.
 | `200`, `201`, `204` | Berhasil. `201` untuk kelompok baru. `204` tanpa body. |
 | `206` | Sebagian file MBTiles berhasil dikirim sesuai `Range`. |
 | `400`, `413` | Masukan tidak valid atau body terlalu besar. |
-| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses MAGMA yang ditolak atau undangan dan voucher yang tidak valid. |
+| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses MAGMA yang ditolak, undangan dan voucher yang tidak valid, atau undangan yang dimatikan (`invites_disabled`). |
 | `404` | Wilayah, file, kelompok, atau posko tidak ditemukan atau tidak dapat diakses. |
-| `409` | Konflik seperti tanda tangan terulang, batas kelompok, atau UUID SOS milik wilayah lain. |
+| `409` | Konflik seperti tanda tangan terulang, batas kelompok, UUID SOS milik wilayah lain, atau epoch kunci forum yang tidak dikenal. |
 | `429` | Batas permintaan tercapai. Ikuti header `Retry-After`. |
 | `500`, `503` | Gagal diproses oleh server atau integrasi MAGMA sedang tidak tersedia. |
 
@@ -211,6 +223,24 @@ join
 <group id>
 <new device id>
 <unix ts>
+```
+
+Kunci enkripsi forum diikat ke identitas dengan tanda tangan ECDSA atas pesan berikut. Klien wajib memeriksa bahwa SHA-256 `pubkey` anggota menghasilkan `device_id` dan bahwa `enc_sig` valid sebelum membungkus kunci grup. Dengan begitu server tidak bisa menukar kunci.
+
+```
+tel-iseng-v1
+enc-key
+<device id>
+<base64 enc_pub>
+```
+
+Format yang dipakai tes ([chat_test.go](internal/routes/chat_test.go)) dan disarankan untuk klien:
+
+```
+kek     = HKDF-SHA256(X25519(my_priv, their_pub), info = "tel-iseng-v1 group-key <group id> <epoch>")
+wrapped = nonce(12) || AES-256-GCM(kek, group_key)
+aad     = "tel-iseng-v1\nmsg\n<group id>\n<epoch>\n<sender>\n<client_id>"
+message = AES-256-GCM(group_key, nonce, plaintext, aad)
 ```
 
 Peringatan memakai `payload` berupa JSON dalam Base64 dan `sig` berupa tanda tangan Ed25519 atas byte JSON asli. Bundel public key Ed25519 yang tepercaya ke aplikasi dan verifikasi tanda tangan sebelum membaca isi peringatan. [Implementasi verifikasi](internal/alerts/alerts.go)
@@ -281,4 +311,4 @@ go vet ./...
 go build ./...
 ```
 
-Tes mencakup verifikasi tanda tangan, undangan dan voucher, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.
+Tes mencakup verifikasi tanda tangan, undangan dan voucher, saklar undangan, forum terenkripsi dan rotasi kunci, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.

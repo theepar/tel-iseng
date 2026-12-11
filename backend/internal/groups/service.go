@@ -39,6 +39,7 @@ var (
 	ErrSelfKick     = errors.New("cannot_kick_self")
 	ErrNotMember    = errors.New("target_not_member")
 	ErrMissingProof = errors.New("code_or_voucher_required")
+	ErrInvitesOff   = errors.New("invites_disabled")
 )
 
 type Service struct {
@@ -158,6 +159,14 @@ func (s *Service) Join(ctx context.Context, deviceID string, req JoinRequest) (*
 		return nil, err
 	}
 
+	if !invitesEnabled(ctx, tx, req.GroupID) {
+		if isMember(ctx, tx, req.GroupID, deviceID) {
+			tx.Rollback()
+			return s.Get(ctx, deviceID, req.GroupID)
+		}
+		return nil, ErrInvitesOff
+	}
+
 	now := s.Now()
 	switch {
 	case req.Code != "":
@@ -251,8 +260,8 @@ func (s *Service) Get(ctx context.Context, deviceID, groupID string) (*Group, er
 	g := &Group{ID: groupID}
 	var enc []byte
 	err := s.db.QueryRowContext(ctx,
-		`SELECT name, secret_enc, secret_version, created_at FROM user_groups WHERE id = ?`, groupID).
-		Scan(&g.Name, &enc, &g.SecretVersion, &g.CreatedAt)
+		`SELECT name, secret_enc, secret_version, invites_enabled, created_at FROM user_groups WHERE id = ?`, groupID).
+		Scan(&g.Name, &enc, &g.SecretVersion, &g.InvitesEnabled, &g.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -263,15 +272,23 @@ func (s *Service) Get(ctx context.Context, deviceID, groupID string) (*Group, er
 	g.Secret = base64.StdEncoding.EncodeToString(secret)
 
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT device_id, display_name, joined_at FROM group_members WHERE group_id = ? ORDER BY joined_at, rowid`, groupID)
+		`SELECT m.device_id, m.display_name, m.joined_at, d.pubkey, d.enc_pub, d.enc_sig
+		 FROM group_members m JOIN devices d ON d.device_id = m.device_id
+		 WHERE m.group_id = ? ORDER BY m.joined_at, m.rowid`, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.DeviceID, &m.DisplayName, &m.JoinedAt); err != nil {
+		var pub, encPub, encSig []byte
+		if err := rows.Scan(&m.DeviceID, &m.DisplayName, &m.JoinedAt, &pub, &encPub, &encSig); err != nil {
 			return nil, err
+		}
+		m.PubKey = base64.StdEncoding.EncodeToString(pub)
+		if len(encPub) > 0 {
+			m.EncPub = base64.StdEncoding.EncodeToString(encPub)
+			m.EncSig = base64.StdEncoding.EncodeToString(encSig)
 		}
 		g.Members = append(g.Members, m)
 	}
@@ -302,12 +319,41 @@ func (s *Service) Invite(ctx context.Context, deviceID, groupID string) (code st
 	if !isMember(ctx, s.db, groupID, deviceID) {
 		return "", time.Time{}, ErrNotFound
 	}
+	if !invitesEnabled(ctx, s.db, groupID) {
+		return "", time.Time{}, ErrInvitesOff
+	}
 	secret, _, err := s.secret(ctx, s.db, groupID)
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	code, validUntil = Code(secret, s.Now())
 	return code, validUntil, nil
+}
+
+// SetInvites turns joining by code or voucher on or off. Any member may do it.
+func (s *Service) SetInvites(ctx context.Context, deviceID, groupID string, enabled bool) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if !isMember(ctx, tx, groupID, deviceID) {
+		return ErrNotFound
+	}
+	if invitesEnabled(ctx, tx, groupID) == enabled {
+		return nil
+	}
+	flag, typ := 0, "invites_off"
+	if enabled {
+		flag, typ = 1, "invites_on"
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE user_groups SET invites_enabled = ? WHERE id = ?`, flag, groupID); err != nil {
+		return err
+	}
+	if err := addEvent(ctx, tx, groupID, typ, deviceID, memberName(ctx, tx, groupID, deviceID), "", "", s.Now().Unix()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Service) Rename(ctx context.Context, deviceID, groupID, name string) error {
@@ -432,6 +478,9 @@ func (s *Service) removeMember(ctx context.Context, tx *sql.Tx, groupID, deviceI
 		groupID, deviceID, deviceID); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM group_key_envelopes WHERE group_id = ? AND recipient = ?`, groupID, deviceID); err != nil {
+		return err
+	}
 	_, err := tx.ExecContext(ctx,
 		`UPDATE user_groups SET secret_enc = ?, secret_version = secret_version + 1 WHERE id = ?`,
 		s.seal.Seal(newSecret(), []byte(groupID)), groupID)
@@ -492,6 +541,12 @@ func isMember(ctx context.Context, q querier, groupID, deviceID string) bool {
 	var n int
 	q.QueryRowContext(ctx, `SELECT COUNT(*) FROM group_members WHERE group_id = ? AND device_id = ?`, groupID, deviceID).Scan(&n)
 	return n > 0
+}
+
+func invitesEnabled(ctx context.Context, q querier, groupID string) bool {
+	var on bool
+	q.QueryRowContext(ctx, `SELECT invites_enabled FROM user_groups WHERE id = ?`, groupID).Scan(&on)
+	return on
 }
 
 func memberName(ctx context.Context, q querier, groupID, deviceID string) string {

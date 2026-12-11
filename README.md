@@ -6,7 +6,7 @@ Proyek **MAGMA API Hack 2026** untuk evakuasi, permintaan bantuan, dan koordinas
 
 - **Rute evakuasi offline** ke titik kumpul atau posko terdekat. Peta, posko, rute, dan kontak darurat tersimpan di HP.
 - **SOS tanpa internet** lewat jaringan antar-HP (Nearby). SMS menjadi cadangan bila ada sinyal seluler.
-- **Kelompok keluarga** untuk berbagi status dan lokasi antar-anggota.
+- **Kelompok keluarga** untuk berbagi status dan lokasi antar-anggota. Setiap kelompok punya **forum obrolan terenkripsi end-to-end**. Server hanya menyimpan pesan teracak dan tidak bisa membacanya.
 - **Posko komunitas**: anggota kelompok bisa mengusulkan titik kumpul atau posko beserta daftar kebutuhan.
 - **Status bahaya dari PVMBG / MAGMA Indonesia**: gunung api, letusan, gempa dan potensi tsunami, serta gerakan tanah. Peringatan ditandatangani server agar tidak bisa dipalsukan saat diteruskan antar-HP.
 
@@ -20,8 +20,9 @@ Aplikasi hanya punya **satu peran: pengguna**. Tidak ada login, admin, atau akun
 | --- | --- |
 | Identitas | HP membuat kunci sendiri saat pertama dibuka. Pengguna cukup mengisi nama tampilan. |
 | Gabung kelompok keluarga | Perlu **kode kelompok**. Kode berganti tiap 30 menit dan bisa ditunjukkan oleh anggota mana pun. Saat offline, anggota bisa memberi voucher langsung ke HP baru. |
+| Menutup kelompok | Undangan nyala secara bawaan. Anggota mana pun bisa mematikannya. Saat mati, tidak ada yang bisa bergabung. |
 | Mengeluarkan anggota | Perlu suara dari dua anggota, atau satu suara bila anggota kelompok hanya dua. |
-| Menjadi relawan | Terbuka untuk semua pengguna, tanpa PIN dan tanpa harus masuk kelompok. Forum obrolan relawan direncanakan. |
+| Menjadi relawan | Terbuka untuk semua pengguna, tanpa PIN dan tanpa harus masuk kelompok. Forum posko untuk relawan direncanakan. |
 
 Pengelola server (VPS) hanya merawat data wilayah dan menerbitkan usulan posko lewat CLI. Itu bukan peran di aplikasi.
 
@@ -42,7 +43,7 @@ flowchart LR
 
 | Bagian | Status |
 | --- | --- |
-| **Backend** | Siap dijalankan dengan Docker Compose atau Go 1.27. Ada paket wilayah, identitas perangkat, kelompok, posko komunitas, ringkasan SOS, peringatan bertanda tangan, dan Swagger. |
+| **Backend** | Siap dijalankan dengan Docker Compose atau Go 1.27. Ada paket wilayah, identitas perangkat, kelompok, forum kelompok terenkripsi, posko komunitas, ringkasan SOS, peringatan bertanda tangan, dan Swagger. |
 | **MAGMA** | Proxy dan cache sudah ada. Data MAGMA hanya untuk perangkat tim (NDA). Pemetaan field ke respons live masih perlu diverifikasi. |
 | **Android** | Belum dibuat. Rencananya Flutter, dengan peta dan rute offline, SOS via Nearby dan cadangan SMS, pesan status, serta antrean prioritas SOS. Aturan wajibnya ada di [mobile/README.md](mobile/README.md). |
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/chat"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/controllers"
 	"github.com/theepar/tel-iseng/backend/internal/groups"
@@ -25,6 +26,7 @@ type Deps struct {
 	Regions             *region.Store
 	Auth                *auth.Auth
 	Groups              *groups.Service
+	Chat                *chat.Service
 	Magma               *magma.Aggregator
 	MagmaAllowedDevices map[string]struct{}
 	Alerts              *alerts.Store
@@ -43,6 +45,10 @@ func New(d Deps) http.Handler {
 		JoinIPLim: ratelimit.New(30, time.Minute), TrustProxy: d.TrustProxy,
 	}
 	communityAPI := controllers.Community{Store: sites, Log: d.Log}
+	if d.Chat == nil {
+		d.Chat = chat.NewService(d.DB)
+	}
+	chatAPI := controllers.Chat{Svc: d.Chat, Log: d.Log, PostLimit: ratelimit.New(60, time.Minute)}
 
 	mux := http.NewServeMux()
 	signed := func(pattern string, handler http.HandlerFunc) {
@@ -82,10 +88,17 @@ func New(d Deps) http.Handler {
 	signed("POST /api/groups/join", groupAPI.Join)
 	signed("GET /api/groups/{id}", groupAPI.Show)
 	signed("GET /api/groups/{id}/invite", groupAPI.Invite)
+	signed("PUT /api/groups/{id}/invites", groupAPI.SetInvites)
 	signed("PATCH /api/groups/{id}/me", groupAPI.Rename)
 	signed("POST /api/groups/{id}/kick/{device}", groupAPI.Kick)
 	signed("POST /api/groups/{id}/leave", groupAPI.Leave)
 	signed("GET /api/groups/{id}/events", groupAPI.Events)
+
+	signed("PUT /api/devices/me/enc-key", chatAPI.SetEncKey)
+	signed("GET /api/groups/{id}/keys", chatAPI.Keys)
+	signed("POST /api/groups/{id}/keys", chatAPI.PutKeys)
+	signed("GET /api/groups/{id}/messages", chatAPI.List)
+	signed("POST /api/groups/{id}/messages", chatAPI.Post)
 
 	signed("GET /api/groups/{id}/shelters", communityAPI.Shelters)
 	signed("POST /api/groups/{id}/shelters", communityAPI.Submit)

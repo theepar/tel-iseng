@@ -12,6 +12,7 @@
     {"name": "MAGMA & Peringatan"},
     {"name": "Perangkat"},
     {"name": "Kelompok"},
+    {"name": "Forum Kelompok"},
     {"name": "Posko & SOS"}
   ],
   "paths": {
@@ -583,7 +584,7 @@
             }
           },
           "403": {
-            "description": "Kode undangan atau voucher tidak valid Kode error: invalid_code, invalid_voucher.",
+            "description": "Kode undangan atau voucher tidak valid, atau undangan dimatikan Kode error: invalid_code, invalid_voucher, invites_disabled.",
             "content": {
               "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "invalid_code"}}
             }
@@ -938,6 +939,328 @@
           },
           "409": {
             "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/invites": {
+      "put": {
+        "tags": ["Kelompok"],
+        "summary": "Nyalakan atau matikan undangan",
+        "description": "Semua anggota boleh mengubah. Bawaan: nyala. Saat mati, kode undangan dan voucher ditolak sehingga tidak ada yang bisa bergabung.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "properties": {"enabled": {"type": "boolean"}}, "required": ["enabled"]}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Status undangan sekarang.",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"invites_enabled": {"type": "boolean"}}, "required": ["invites_enabled"]}}}
+          },
+          "400": {
+            "description": "Body JSON tidak valid atau isi tidak sah Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota Kode error: not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/me/enc-key": {
+      "put": {
+        "tags": ["Forum Kelompok"],
+        "summary": "Daftarkan kunci enkripsi X25519 perangkat",
+        "description": "sig = ECDSA P-256 (kunci identitas) atas SHA-256 dari: tel-iseng-v1, enc-key, device ID, enc_pub Base64. Pisahkan dengan newline. Mengganti kunci menghapus salinan kunci grup untuk perangkat ini.",
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "properties": {"enc_pub": {"type": "string", "description": "32 byte X25519, Base64."}, "sig": {"type": "string", "description": "ASN.1 DER, Base64."}}, "required": ["enc_pub", "sig"]}}}
+        },
+        "responses": {
+          "204": {"description": "Kunci tersimpan."},
+          "400": {
+            "description": "Body JSON tidak valid atau isi tidak sah Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota Kode error: not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/keys": {
+      "get": {
+        "tags": ["Forum Kelompok"],
+        "summary": "Salinan kunci grup milik saya",
+        "description": "missing berisi anggota yang belum punya salinan kunci epoch sekarang. Hanya diisi bila perangkat ini memegang kunci epoch sekarang.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Status kunci.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChatKeyState"}}}
+          },
+          "400": {
+            "description": "Body JSON tidak valid atau isi tidak sah Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota Kode error: not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Forum Kelompok"],
+        "summary": "Unggah kunci grup terbungkus",
+        "description": "Pengunggah pertama sebuah epoch harus di epoch sekarang dan menyertakan salinan untuk dirinya. Setelah itu hanya pemegang kunci epoch tersebut yang boleh membungkus untuk anggota lain. Server tidak pernah melihat kunci grup.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChatKeyUpload"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Jumlah salinan baru yang tersimpan.",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"stored": {"type": "integer"}}, "required": ["stored"]}}}
+          },
+          "400": {
+            "description": "Body JSON tidak valid atau isi tidak sah Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota Kode error: not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai, atau epoch kunci tidak dikenal/sudah dipegang anggota lain Kode error: replayed, unknown_key_epoch, key_epoch_taken.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{id}/messages": {
+      "get": {
+        "tags": ["Forum Kelompok"],
+        "summary": "Pesan forum kelompok (terenkripsi)",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}
+        ],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "responses": {
+          "200": {
+            "description": "Maksimal 200 pesan setelah ID after. Isi tetap ciphertext.",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"messages": {"type": "array", "items": {"$ref": "#/components/schemas/ChatMessage"}}}, "required": ["messages"]}}}
+          },
+          "400": {
+            "description": "Body JSON tidak valid atau isi tidak sah Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota Kode error: not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai Kode error: rate_limited.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
+            },
+            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan Kode error: internal.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Forum Kelompok"],
+        "summary": "Kirim pesan terenkripsi",
+        "description": "Pengirim harus memegang kunci epoch yang dipakai. client_id yang sama tidak membuat pesan kedua. Batas 60 pesan per menit per perangkat.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChatPost"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Pesan tersimpan.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChatMessage"}}}
+          },
+          "400": {
+            "description": "Body JSON tidak valid atau isi tidak sah Kode error: bad_body, invalid_request, invalid_enc_key, recipient_without_enc_key.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}
+            }
+          },
+          "404": {
+            "description": "Kelompok tidak ditemukan atau perangkat bukan anggota Kode error: not_found.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "not_found"}}
+            }
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai, atau epoch kunci tidak dikenal/sudah dipegang anggota lain Kode error: replayed, unknown_key_epoch, key_epoch_taken.",
             "content": {
               "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}
             }
@@ -1497,9 +1820,12 @@
         "properties": {
           "device_id": {"type": "string"},
           "display_name": {"type": "string"},
-          "joined_at": {"type": "integer", "format": "int64"}
+          "joined_at": {"type": "integer", "format": "int64"},
+          "pubkey": {"type": "string", "description": "Kunci identitas P-256 tak terkompresi, Base64. SHA-256-nya harus menghasilkan device_id."},
+          "enc_pub": {"type": "string", "description": "Kunci X25519, Base64. Kosong bila belum didaftarkan."},
+          "enc_sig": {"type": "string", "description": "Tanda tangan pengikat enc_pub, Base64."}
         },
-        "required": ["device_id", "display_name", "joined_at"]
+        "required": ["device_id", "display_name", "joined_at", "pubkey"]
       },
       "Group": {
         "type": "object",
@@ -1508,10 +1834,68 @@
           "name": {"type": "string"},
           "secret": {"type": "string"},
           "secret_version": {"type": "integer"},
+          "invites_enabled": {"type": "boolean"},
           "created_at": {"type": "integer", "format": "int64"},
           "members": {"type": "array", "items": {"$ref": "#/components/schemas/GroupMember"}}
         },
-        "required": ["id", "name", "secret", "secret_version", "created_at", "members"]
+        "required": ["id", "name", "secret", "secret_version", "invites_enabled", "created_at", "members"]
+      },
+      "ChatEnvelope": {
+        "type": "object",
+        "properties": {
+          "epoch": {"type": "integer"},
+          "sender": {"type": "string"},
+          "wrapped": {"type": "string", "description": "Kunci grup terbungkus, Base64. Isi tidak dibaca server."}
+        },
+        "required": ["epoch", "sender", "wrapped"]
+      },
+      "ChatKeyState": {
+        "type": "object",
+        "properties": {
+          "current_epoch": {"type": "integer"},
+          "envelopes": {"type": "array", "items": {"$ref": "#/components/schemas/ChatEnvelope"}},
+          "missing": {"type": "array", "items": {"type": "string"}}
+        },
+        "required": ["current_epoch", "envelopes", "missing"]
+      },
+      "ChatKeyUpload": {
+        "type": "object",
+        "properties": {
+          "epoch": {"type": "integer"},
+          "envelopes": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {"recipient": {"type": "string"}, "wrapped": {"type": "string", "description": "Base64, maksimal 512 byte."}},
+              "required": ["recipient", "wrapped"]
+            }
+          }
+        },
+        "required": ["epoch", "envelopes"]
+      },
+      "ChatPost": {
+        "type": "object",
+        "properties": {
+          "client_id": {"type": "string", "description": "8-64 karakter [A-Za-z0-9_-], unik per pengirim."},
+          "epoch": {"type": "integer"},
+          "nonce": {"type": "string", "description": "12 atau 24 byte, Base64."},
+          "ciphertext": {"type": "string", "description": "16 byte sampai 16 KiB, Base64."}
+        },
+        "required": ["client_id", "epoch", "nonce", "ciphertext"]
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "client_id": {"type": "string"},
+          "sender": {"type": "string"},
+          "epoch": {"type": "integer"},
+          "nonce": {"type": "string"},
+          "ciphertext": {"type": "string"},
+          "created_at": {"type": "integer", "format": "int64"}
+        },
+        "required": ["id", "client_id", "sender", "epoch", "nonce", "ciphertext", "created_at"]
       },
       "GroupSummary": {
         "type": "object",

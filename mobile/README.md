@@ -41,7 +41,7 @@ The backend already handles its side of these rules. Each section notes what the
 ## Privacy and safety
 
 - Never keep location history. Store only the latest position.
-- Never broadcast in the clear that someone is elderly, alone, or that their house is empty. SOS packets stay readable by volunteers. Encrypt group location sharing with the group key.
+- Never broadcast in the clear that someone is elderly, alone, or that their house is empty. SOS packets stay readable by volunteers. Encrypt group location sharing and forum messages end to end with the group key for the current epoch. Never derive that key from the group `secret`: the server knows the secret. See "Forum kelompok terenkripsi" in [backend/README.md](../backend/README.md).
 - No public map of SOS.
 
 ## SMS and network

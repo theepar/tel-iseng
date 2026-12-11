@@ -4,15 +4,19 @@ type Member struct {
 	DeviceID    string `json:"device_id"`
 	DisplayName string `json:"display_name"`
 	JoinedAt    int64  `json:"joined_at"`
+	PubKey      string `json:"pubkey"`
+	EncPub      string `json:"enc_pub,omitempty"`
+	EncSig      string `json:"enc_sig,omitempty"`
 }
 
 type Group struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Secret        string   `json:"secret"`
-	SecretVersion int      `json:"secret_version"`
-	CreatedAt     int64    `json:"created_at"`
-	Members       []Member `json:"members"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Secret         string   `json:"secret"`
+	SecretVersion  int      `json:"secret_version"`
+	InvitesEnabled bool     `json:"invites_enabled"`
+	CreatedAt      int64    `json:"created_at"`
+	Members        []Member `json:"members"`
 }
 
 type Summary struct {

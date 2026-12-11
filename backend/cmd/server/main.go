@@ -17,6 +17,7 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/chat"
 	"github.com/theepar/tel-iseng/backend/internal/config"
 	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
@@ -81,6 +82,7 @@ func serve(log *slog.Logger) error {
 		return err
 	}
 	groupSvc := groups.NewService(db, sealer)
+	chatSvc := chat.NewService(db)
 	alertStore := alerts.NewStore(db, cfg.SigningKey)
 	cache := magma.NewCache(db)
 
@@ -93,7 +95,7 @@ func serve(log *slog.Logger) error {
 		log.Warn("MAGMA credentials not set: /api/magma/* disabled")
 	}
 
-	go cleanupLoop(ctx, log, cache, alertStore, groupSvc)
+	go cleanupLoop(ctx, log, cache, alertStore, groupSvc, chatSvc)
 
 	handler := routes.New(routes.Deps{
 		DB:                  db,
@@ -101,6 +103,7 @@ func serve(log *slog.Logger) error {
 		Regions:             regions,
 		Auth:                auth.New(db),
 		Groups:              groupSvc,
+		Chat:                chatSvc,
 		Magma:               agg,
 		Alerts:              alertStore,
 		MagmaAllowedDevices: cfg.MagmaAllowedDevices,
@@ -133,7 +136,7 @@ func serve(log *slog.Logger) error {
 	return srv.Shutdown(shutdownCtx)
 }
 
-func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *alerts.Store, gs *groups.Service) {
+func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *alerts.Store, gs *groups.Service, cs *chat.Service) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
@@ -147,6 +150,9 @@ func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *
 		}
 		if err := gs.Cleanup(ctx); err != nil {
 			log.Warn("groups cleanup", "err", err)
+		}
+		if err := cs.Cleanup(ctx); err != nil {
+			log.Warn("chat cleanup", "err", err)
 		}
 		select {
 		case <-ctx.Done():
