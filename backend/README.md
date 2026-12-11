@@ -113,7 +113,6 @@ docker compose logs -f api
 | Perintah | Hasil |
 | --- | --- |
 | `docker compose run --rm api check-data` | Validasi data wilayah. |
-| `docker compose run --rm api pinhash <pin>` | Hash PIN relawan untuk `VOLUNTEER_PINS`. |
 | `docker compose run --rm api shelters pending` | Lihat usulan posko. |
 | `docker compose run --rm api purge-magma` | Hapus cache MAGMA dan peringatan. |
 | `docker compose --profile test run --rm test` | Jalankan `go vet` dan `go test` di dalam container. |
@@ -139,14 +138,13 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `MAGMA_BASE_URL`, `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Konfigurasi upstream MAGMA di backend. URL harus HTTPS. Bila belum lengkap, status dan VAR mengembalikan HTTP `503`. |
 | `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca data MAGMA dan peringatan. Pisahkan dengan koma. |
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
-| `VOLUNTEER_PINS` | Kosong | Entri `slug=hash` yang dipisahkan koma. Buat hash dengan `go run ./cmd/server pinhash <pin>`. |
 | `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. |
 
 Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binary pada instalasi yang sudah berjalan.
 
 ## Referensi API
 
-Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
+Swagger memuat parameter, skema respons, dan kode HTTP untuk 24 operasi.
 
 | Area | Endpoint utama | Akses |
 | --- | --- | --- |
@@ -154,7 +152,6 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
 | Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /tiles/{file}` | Publik |
 | Bahaya | `GET /api/magma/status`, `GET /api/magma/var/{code}`, `GET /api/alerts` | Perangkat terdaftar dalam daftar akses MAGMA |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
-| Relawan | `POST /api/volunteer/verify` | PIN wilayah. Maksimal 5 kali/menit/IP. PIN salah menghasilkan HTTP `200` dengan `{"ok":false}`. |
 | Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. |
 | Kelompok | `/api/groups` dan subroute bergabung, undangan, anggota, serta riwayat | Tanda tangan perangkat |
 | Posko | `GET/POST /api/groups/{id}/shelters`, `PUT /api/groups/{id}/shelters/{site}`, `POST /api/groups/{id}/shelters/{site}/archive` | Tanda tangan perangkat dan keanggotaan |

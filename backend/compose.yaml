@@ -5,7 +5,6 @@
 #
 # Helper commands (no local Go needed):
 #   docker compose run --rm api keygen
-#   docker compose run --rm api pinhash 482913
 #   docker compose run --rm api check-data
 #   docker compose run --rm api purge-magma
 #   docker compose --profile test run --rm test     # go vet + go test

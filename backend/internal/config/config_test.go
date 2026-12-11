@@ -53,22 +53,6 @@ func TestDotEnvDoesNotOverride(t *testing.T) {
 	os.Unsetenv("MAGMA_APP_ID")
 }
 
-func TestVolunteerPins(t *testing.T) {
-	setEnv(t)
-	t.Setenv("VOLUNTEER_PINS", "magelang-sleman=pbkdf2$1$abc$def, other=pbkdf2$1$x$y")
-	cfg, err := Load("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.VolunteerPins["magelang-sleman"] != "pbkdf2$1$abc$def" || len(cfg.VolunteerPins) != 2 {
-		t.Fatalf("pins = %v", cfg.VolunteerPins)
-	}
-	t.Setenv("VOLUNTEER_PINS", "broken")
-	if _, err := Load(""); err == nil {
-		t.Fatal("bad entry must fail")
-	}
-}
-
 func TestMagmaConfiguration(t *testing.T) {
 	setEnv(t)
 	t.Setenv("MAGMA_BASE_URL", "https://magma.example.test/data/")

@@ -56,18 +56,16 @@ func newTestServer(t *testing.T, withTiles bool, configure ...func(*Deps)) *test
 	t.Cleanup(func() { db.Close() })
 	sl, _ := seal.New(make([]byte, 32))
 	_, sk, _ := ed25519.GenerateKey(nil)
-	pinHash, _ := auth.HashPIN("482913")
 	as := alerts.NewStore(db, sk)
 
 	deps := Deps{
-		DB:            db,
-		Log:           slog.New(slog.DiscardHandler),
-		Regions:       regions,
-		Auth:          auth.New(db),
-		Groups:        groups.NewService(db, sl),
-		Alerts:        as,
-		VolunteerPins: map[string]string{"magelang-sleman": pinHash},
-		Version:       "test",
+		DB:      db,
+		Log:     slog.New(slog.DiscardHandler),
+		Regions: regions,
+		Auth:    auth.New(db),
+		Groups:  groups.NewService(db, sl),
+		Alerts:  as,
+		Version: "test",
 	}
 	for _, apply := range configure {
 		apply(&deps)
@@ -254,28 +252,6 @@ func TestMagmaReadsRequireApprovedDevice(t *testing.T) {
 		if code := ts.call(http.MethodGet, path, nil, unapproved, nil); code != http.StatusForbidden {
 			t.Errorf("%s: unapproved device returned %d", path, code)
 		}
-	}
-}
-
-func TestVolunteerVerify(t *testing.T) {
-	ts := newTestServer(t, false)
-	var res struct {
-		OK bool `json:"ok"`
-	}
-	ts.call("POST", "/api/volunteer/verify", map[string]string{"slug": "magelang-sleman", "pin": "482913"}, nil, &res)
-	if !res.OK {
-		t.Fatal("correct PIN must pass")
-	}
-	ts.call("POST", "/api/volunteer/verify", map[string]string{"slug": "magelang-sleman", "pin": "000000"}, nil, &res)
-	if res.OK {
-		t.Fatal("wrong PIN must fail")
-	}
-
-	for range 3 {
-		ts.call("POST", "/api/volunteer/verify", map[string]string{"slug": "x", "pin": "1"}, nil, nil)
-	}
-	if code := ts.call("POST", "/api/volunteer/verify", map[string]string{"slug": "x", "pin": "1"}, nil, nil); code != 429 {
-		t.Fatalf("6th try: %d, want 429", code)
 	}
 }
 

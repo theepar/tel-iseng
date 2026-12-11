@@ -41,8 +41,6 @@ func main() {
 		err = serve(log)
 	case "keygen":
 		err = keygen()
-	case "pinhash":
-		err = pinhash()
 	case "check-data":
 		err = checkData()
 	case "purge-magma":
@@ -105,7 +103,6 @@ func serve(log *slog.Logger) error {
 		Groups:              groupSvc,
 		Magma:               agg,
 		Alerts:              alertStore,
-		VolunteerPins:       cfg.VolunteerPins,
 		MagmaAllowedDevices: cfg.MagmaAllowedDevices,
 		TrustProxy:          cfg.TrustProxy,
 		Version:             version,
@@ -170,18 +167,6 @@ func keygen() error {
 	fmt.Printf("SIGNING_KEY=%s\n", base64.StdEncoding.EncodeToString(seed))
 	fmt.Printf("# Bundle this public key in the app to verify alerts:\n")
 	fmt.Printf("# ALERT_PUBLIC_KEY=%s\n", base64.StdEncoding.EncodeToString(pub))
-	return nil
-}
-
-func pinhash() error {
-	if len(os.Args) != 3 || len(os.Args[2]) < 4 {
-		return errors.New("usage: server pinhash <pin of 4+ digits>")
-	}
-	h, err := auth.HashPIN(os.Args[2])
-	if err != nil {
-		return err
-	}
-	fmt.Println(h)
 	return nil
 }
 

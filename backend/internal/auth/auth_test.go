@@ -201,16 +201,3 @@ func TestReplayRejected(t *testing.T) {
 		t.Fatalf("replay must be 409, got %d", second.Code)
 	}
 }
-
-func TestPIN(t *testing.T) {
-	hash, err := HashPIN("482913")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !VerifyPIN(hash, "482913") {
-		t.Fatal("correct PIN must verify")
-	}
-	if VerifyPIN(hash, "000000") || VerifyPIN("garbage", "482913") || VerifyPIN("", "") {
-		t.Fatal("wrong PIN or bad hash must fail")
-	}
-}

@@ -28,7 +28,6 @@ type Deps struct {
 	Magma               *magma.Aggregator
 	MagmaAllowedDevices map[string]struct{}
 	Alerts              *alerts.Store
-	VolunteerPins       map[string]string
 	TrustProxy          bool
 	Version             string
 }
@@ -39,9 +38,6 @@ func New(d Deps) http.Handler {
 	magmaAPI := controllers.Magma{Service: d.Magma, Log: d.Log}
 	alertAPI := controllers.Alerts{Store: d.Alerts}
 	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
-	volunteers := controllers.Volunteers{
-		Pins: d.VolunteerPins, PinLimit: ratelimit.New(5, time.Minute), TrustProxy: d.TrustProxy,
-	}
 	groupAPI := controllers.Groups{
 		Svc: d.Groups, Log: d.Log, JoinLimit: ratelimit.New(10, time.Minute),
 		JoinIPLim: ratelimit.New(30, time.Minute), TrustProxy: d.TrustProxy,
@@ -78,7 +74,6 @@ func New(d Deps) http.Handler {
 	}
 	magmaReader("GET /api/alerts", alertAPI.Index)
 	mux.HandleFunc("GET /api/alerts/public-key", alertAPI.PublicKey)
-	mux.HandleFunc("POST /api/volunteer/verify", volunteers.Verify)
 	mux.HandleFunc("POST /api/devices/register", d.Auth.Register)
 	mux.HandleFunc("GET /api/regions/{slug}/sos-summary", communityAPI.SOSSummary)
 

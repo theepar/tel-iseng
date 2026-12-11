@@ -375,57 +375,6 @@
         }
       }
     },
-    "/api/volunteer/verify": {
-      "post": {
-        "tags": ["Perangkat"],
-        "summary": "Verifikasi PIN relawan",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {"slug": {"type": "string"}, "pin": {"type": "string"}},
-                "required": ["slug", "pin"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "ok bernilai false jika PIN atau wilayah salah.",
-            "content": {
-              "application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}}
-            }
-          },
-          "400": {
-            "description": "Body JSON tidak valid Kode error: bad_body.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}
-            }
-          },
-          "413": {
-            "description": "Body melebihi batas Kode error: too_large.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "too_large"}}
-            }
-          },
-          "429": {
-            "description": "Batas permintaan tercapai Kode error: rate_limited.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "rate_limited"}}
-            },
-            "headers": {"Retry-After": {"description": "Waktu tunggu dalam detik.", "schema": {"type": "integer"}}}
-          },
-          "500": {
-            "description": "Server gagal memproses permintaan Kode error: internal.",
-            "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "internal"}}
-            }
-          }
-        }
-      }
-    },
     "/api/devices/register": {
       "post": {
         "tags": ["Perangkat"],

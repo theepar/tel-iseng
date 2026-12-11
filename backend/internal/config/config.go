@@ -28,8 +28,6 @@ type Config struct {
 
 	SigningKey ed25519.PrivateKey
 
-	VolunteerPins map[string]string
-
 	TrustProxy bool
 }
 
@@ -52,7 +50,6 @@ func Load(envFile string) (Config, error) {
 		MagmaAppID:          os.Getenv("MAGMA_APP_ID"),
 		MagmaSecretKey:      os.Getenv("MAGMA_SECRET_KEY"),
 		TrustProxy:          os.Getenv("TRUST_PROXY") == "true",
-		VolunteerPins:       map[string]string{},
 		MagmaAllowedDevices: map[string]struct{}{},
 	}
 
@@ -91,18 +88,6 @@ func Load(envFile string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.SigningKey = ed25519.NewKeyFromSeed(seed)
-
-	for entry := range strings.SplitSeq(os.Getenv("VOLUNTEER_PINS"), ",") {
-		entry = strings.TrimSpace(entry)
-		if entry == "" {
-			continue
-		}
-		slug, hash, ok := strings.Cut(entry, "=")
-		if !ok || slug == "" || hash == "" {
-			return Config{}, fmt.Errorf("VOLUNTEER_PINS: bad entry %q, want slug=hash", slug)
-		}
-		cfg.VolunteerPins[slug] = hash
-	}
 
 	return cfg, nil
 }
