@@ -57,7 +57,6 @@ Kirim arsip dan checksum dari `backend/dist/`. Arsip berisi binary dan data wila
 | Direktori | Isi |
 | --- | --- |
 | [backend/](backend) | API Go, migrasi SQLite, dan data wilayah. |
-| [mobile/](mobile) | Lokasi klien Flutter. |
-| [docs/](docs) | [Catatan desain dan risiko aplikasi offline](docs/PITFALLS.md). |
+| [mobile/](mobile) | Lokasi klien Flutter. [Aturan aplikasi offline](mobile/README.md) yang wajib diikuti. |
 
 Sumber data geologi **PVMBG / MAGMA Indonesia**. Data peta © OpenStreetMap contributors.
