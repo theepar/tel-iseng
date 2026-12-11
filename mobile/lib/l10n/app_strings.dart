@@ -92,7 +92,7 @@ abstract final class AppStrings {
   static const String familyInfoTitle = 'Apa itu Lingkar Keluarga?';
   static const String familyInfoBody =
       'Lingkar Keluarga membantu Anda memantau status keselamatan anggota keluarga saat darurat, berbagi posisi terakhir, serta menyepakati titik kumpul dan rute evakuasi.\n\n'
-      'Anggota terhubung menggunakan kode kelompok 8 karakter yang berganti setiap 30 menit, sehingga tetap aman dan privat.';
+      'Anggota terhubung menggunakan kode kelompok 6 karakter yang berganti setiap 10 menit, atau kode tetap pilihan kelompok, sehingga tetap aman dan privat.';
   static const String familyAddButton = 'Tambah';
   static const String familyStatusBadge = 'Status Keluarga';
   static const String familyStatusSafe = 'Aman';
@@ -108,14 +108,14 @@ abstract final class AppStrings {
   static const String familyMarkSafe = 'Tandai Aman';
   static const String familyCodeSheetTitle = 'Hubungkan Lingkar Keluarga';
   static const String familyCodeSheetSubtitle =
-      'Masukkan kode 8 karakter dari anggota keluarga atau bagikan kode Anda.';
+      'Masukkan kode 6 karakter dari anggota keluarga atau bagikan kode Anda.';
   static const String familyCodeTabJoin = 'Gabung Kode';
   static const String familyCodeTabShare = 'Kode Saya';
-  static const String familyCodeHint = 'Contoh: K7M2P9QX';
+  static const String familyCodeHint = 'Contoh: K7M2P9';
   static const String familyDisplayNameHint = 'Nama tampilan Anda';
   static const String familyJoinButton = 'Gabung dengan Kode';
   static const String familyShareNote =
-      'Kode berganti setiap 30 menit. Anggota baru dapat bergabung memakai kode ini.';
+      'Kode berganti setiap 10 menit, kecuali kelompok memakai kode tetap. Anggota baru dapat bergabung memakai kode ini.';
   static const String familyCopyCode = 'Salin Kode';
   static const String familyCodeCopied = 'Kode keluarga disalin.';
   static const String familyJoinedSuccess =

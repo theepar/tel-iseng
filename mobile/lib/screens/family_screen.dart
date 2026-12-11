@@ -75,7 +75,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   // Includes user as the 4th member in the summary card (1 check-in by default)
   FamilyMemberStatus _myStatus = FamilyMemberStatus.checkIn;
-  String _inviteCode = 'K7M2P9QX';
+  String _inviteCode = 'K7M2P9';
 
   int get _safeCount =>
       _members.where((m) => m.status == FamilyMemberStatus.safe).length +
