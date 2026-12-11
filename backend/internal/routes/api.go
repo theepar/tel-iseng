@@ -66,6 +66,7 @@ func New(d Deps) http.Handler {
 		Store: d.Forum, Log: d.Log, Identify: d.Auth.Identify, TrustProxy: d.TrustProxy,
 		CreateDeviceLimit: ratelimit.New(10, time.Hour), CreateIPLimit: ratelimit.New(30, time.Hour),
 		PostDeviceLimit: ratelimit.New(20, time.Minute), PostIPLimit: ratelimit.New(120, time.Minute),
+		PostIPDayLimit: ratelimit.New(3000, 24*time.Hour),
 	}
 	syncAPI := controllers.Sync{
 		Regions: d.Regions, Sites: sites, Closures: closureStore, Forums: d.Forum, Magma: d.Magma, Alerts: d.Alerts,
