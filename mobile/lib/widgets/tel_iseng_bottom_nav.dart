@@ -61,9 +61,9 @@ class TelIsengBottomNav extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: _NavItem(
-                    icon: Icons.verified_user_outlined,
-                    activeIcon: Icons.verified_user,
-                    label: AppStrings.navVolunteer,
+                    icon: Icons.forum_outlined,
+                    activeIcon: Icons.forum,
+                    label: AppStrings.navPosko,
                     selected: currentIndex == 2,
                     onTap: () => onTabSelected(2),
                   ),

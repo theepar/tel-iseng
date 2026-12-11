@@ -23,7 +23,7 @@ abstract final class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primaryBlue,
         surface: AppColors.surfaceWhite,
-      ),
+      ).copyWith(primary: AppColors.primaryBlue),
       scaffoldBackgroundColor: AppColors.surfaceWhite,
       fontFamily: 'Roboto',
     );

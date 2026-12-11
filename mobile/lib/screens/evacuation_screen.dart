@@ -8,6 +8,7 @@ import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hazard_layer_sheet.dart';
 import '../widgets/map_controls.dart';
+import '../widgets/route_advice_sheet.dart';
 import 'evacuation_navigation_screen.dart';
 
 enum EvacuationFilter { route, safeDistance, shelter }
@@ -267,6 +268,38 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
               style: TextStyle(
                 fontSize: 10,
                 color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: topPadding + 96,
+          left: 14,
+          child: Material(
+            color: AppColors.primaryBlue,
+            elevation: 3,
+            shadowColor: AppColors.shadow,
+            borderRadius: BorderRadius.circular(22),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: () => showRouteAdviceSheet(context),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.forum, size: 17, color: Colors.white),
+                    SizedBox(width: 7),
+                    Text(
+                      AppStrings.routeButton,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

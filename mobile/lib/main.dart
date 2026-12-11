@@ -6,7 +6,7 @@ import 'l10n/app_strings.dart';
 import 'screens/disaster_history_screen.dart';
 import 'screens/evacuation_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/volunteer_screen.dart';
+import 'screens/posko_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/tel_iseng_bottom_nav.dart';
 
@@ -55,7 +55,7 @@ class _AppShellState extends State<AppShell> {
         children: const [
           HomeScreen(),
           EvacuationScreen(),
-          VolunteerScreen(),
+          PoskoScreen(),
           DisasterHistoryScreen(),
         ],
       ),

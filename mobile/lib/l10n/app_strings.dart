@@ -3,7 +3,7 @@ abstract final class AppStrings {
 
   static const String navHome = 'Beranda';
   static const String navEvacuation = 'Evakuasi';
-  static const String navVolunteer = 'Relawan';
+  static const String navPosko = 'Posko';
   static const String centerHistorySemanticLabel = 'Riwayat Bencana';
 
   static const String zoomInLabel = 'Perbesar peta';
@@ -87,12 +87,119 @@ abstract final class AppStrings {
   static const String activeNavCollapseMap = 'Kecilkan peta';
 
 
-  static const String volunteerTitle = 'Relawan Lapangan';
-  static const String volunteerNeedLabel = 'Kebutuhan Relawan';
-  static const String volunteerLogisticsLabel =
-      'Kebutuhan Logistik & Peralatan';
-  static const String volunteerSubtitle =
-      'Pantau laporan SOS dari perangkat sekitar dan validasi tanda tangan paket.';
+  static const String poskoTitle = 'Posko';
+  static const String poskoIntro =
+      'Posko adalah tempat berkumpul, tempat aman, dan tempat mengobrol. '
+      'Ketuk posko untuk membuka forumnya. Siapa pun boleh ikut tanpa mendaftar.';
+  static const String poskoCreate = 'Buat posko';
+  static const String poskoMineTitle = 'Posko saya';
+  static const String poskoNearbyTitle = 'Posko di sekitar';
+  static const String poskoEmpty = 'Belum ada posko di wilayah ini.';
+  static const String poskoEmptyHint =
+      'Buat posko pertama agar warga tahu ke mana harus berkumpul.';
+  static const String poskoOpenLabel = 'Buka';
+  static const String poskoClosedLabel = 'Ditutup';
+  static const String poskoNeedsLabel = 'Kebutuhan';
+  static const String poskoMessagesSuffix = 'pesan';
+  static const String poskoEditNeeds = 'Ubah kebutuhan';
+  static const String poskoClose = 'Tutup posko';
+  static const String poskoCloseConfirmTitle = 'Tutup posko ini?';
+  static const String poskoCloseConfirmBody =
+      'Posko hilang dari peta dan forumnya ditutup. Pesan lama tetap bisa dibaca sementara.';
+  static const String poskoCloseConfirmYes = 'Ya, tutup';
+  static const String poskoSaved = 'Perubahan disimpan.';
+  static const String poskoClosedDone = 'Posko ditutup.';
+  static const String poskoOfflineNote =
+      'Perlu internet untuk melihat dan membuat posko.';
+  static const String poskoTypePosko = 'Posko';
+  static const String poskoTypeShelter = 'Tempat pengungsian';
+  static const String poskoTypeAssembly = 'Titik kumpul';
+  static const String poskoTypeSafePoint = 'Titik aman';
+
+  static const String editorTitle = 'Buat Posko';
+  static const String editorNameLabel = 'Nama posko';
+  static const String editorNameHint = 'Contoh: Balai Dusun Kaliurang';
+  static const String editorAddressLabel = 'Alamat singkat (opsional)';
+  static const String editorNeedsLabel = 'Kebutuhan saat ini (opsional)';
+  static const String editorNeedsHint = 'Contoh: air minum, selimut, popok bayi';
+  static const String editorDescriptionLabel = 'Keterangan (opsional)';
+  static const String editorCapacityLabel = 'Perkiraan daya tampung (orang)';
+  static const String editorLocationTitle = 'Lokasi posko';
+  static const String editorLocationHint =
+      'Ketuk peta untuk memindahkan titik, atau pakai lokasi saya.';
+  static const String editorUseMyLocation = 'Lokasi saya';
+  static const String editorChecking = 'Memeriksa zona bahaya...';
+  static const String editorSafeHere = 'Titik ini di luar zona bahaya.';
+  static const String editorDangerHere =
+      'Titik ini masih di dalam zona bahaya. Pilih titik yang lebih aman bila bisa.';
+  static const String editorSubmit = 'Terbitkan posko';
+  static const String editorNameRequired = 'Nama posko wajib diisi.';
+  static const String editorNameTooLong = 'Nama posko terlalu panjang.';
+  static const String editorCapacityInvalid = 'Daya tampung harus berupa angka.';
+  static const String editorCreated = 'Posko diterbitkan.';
+  static const String editorDangerDialogTitle = 'Yakin buat posko di sini?';
+  static const String editorDangerDialogChange = 'Pilih lokasi lain';
+  static const String editorDangerDialogConfirm = 'Tetap buat di sini';
+
+  static const String forumHint = 'Tulis pesan...';
+  static const String forumSend = 'Kirim';
+  static const String forumEmpty = 'Belum ada pesan. Jadilah yang pertama menulis.';
+  static const String forumPublicNote =
+      'Forum terbuka dan tidak dienkripsi. Jangan menulis data pribadi.';
+  static const String forumClosedBanner =
+      'Posko ini sudah ditutup. Pesan lama masih bisa dibaca.';
+  static const String forumQueued = 'Menunggu sinyal';
+  static const String forumFailed = 'Gagal terkirim';
+  static const String forumRename = 'Ubah nama tampilan';
+  static const String forumRenameHint = 'Nama yang tampil di pesan';
+  static const String forumRenameSave = 'Simpan';
+  static const String forumOfflineNote = 'Forum butuh internet untuk dibuka.';
+  static const String forumLoadFailed = 'Gagal memuat pesan. Tarik untuk mencoba lagi.';
+  static const String forumRetry = 'Coba lagi';
+
+  static const String cancel = 'Batal';
+  static const String save = 'Simpan';
+  static const String errNoSignal = 'Tidak ada sinyal. Coba lagi saat tersambung.';
+  static const String errRateLimited = 'Terlalu sering. Tunggu sebentar lalu coba lagi.';
+  static const String errPoskoLimit =
+      'Batas posko aktif tercapai. Tutup posko lama dulu.';
+  static const String errForumClosed = 'Forum posko ini sudah ditutup.';
+  static const String errDuplicateText = 'Pesan yang sama baru saja dikirim.';
+  static const String errNotFound = 'Data tidak ditemukan.';
+  static const String errGeneric = 'Terjadi kendala. Coba lagi sebentar.';
+
+  static const String routeProfileTitle = 'Kebutuhan rombongan';
+  static const String routeProfilePeople = 'Jumlah orang';
+  static const String routeProfileHint = 'Tersimpan di perangkat ini saja.';
+  static const String needAccessible = 'Ramah disabilitas';
+  static const String needWater = 'Air bersih';
+  static const String needToilet = 'Toilet';
+  static const String needKitchen = 'Dapur umum';
+  static const String needPower = 'Listrik';
+  static const String needMedical = 'Medis';
+
+  static const String routeSheetTitle = 'Posko tujuan';
+  static const String routeSheetSubtitle =
+      'Posko terdekat didahulukan. Rute menghindari zona bahaya dan jalan yang dilaporkan tertutup.';
+  static const String routeModeWalk = 'Jalan kaki';
+  static const String routeModeBike = 'Motor';
+  static const String routeModeCar = 'Mobil';
+  static const String routeButton = 'Pilihan posko';
+  static const String routeNearestPosko = 'Posko terdekat';
+  static const String routeAvoids = 'Menghindari zona bahaya';
+  static const String routeCrossesHazard = 'Melewati zona bahaya';
+  static const String routeOpenForum = 'Forum';
+  static const String routeLoading = 'Menghitung rute...';
+  static const String routeOfflineCached =
+      'Tidak ada sinyal. Menampilkan saran terakhir.';
+  static const String routeUnavailable =
+      'Saran rute belum bisa dihitung. Coba lagi sebentar.';
+  static const String routeEmpty = 'Belum ada tujuan yang bisa dijangkau.';
+  static const String routeSuggestTitle = 'Belum ada posko yang terjangkau';
+  static const String routeSuggestBody =
+      'Titik aman terdekat bisa dijadikan posko baru agar warga punya tempat berkumpul.';
+  static const String routeSuggestAction = 'Buat posko di sini';
+  static const String routeRetry = 'Hitung ulang';
 
   // Disaster history screen (Riwayat Bencana)
   static const String historyTitle = 'Riwayat Bencana';

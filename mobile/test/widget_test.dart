@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tel_iseng/l10n/app_strings.dart';
+import 'package:tel_iseng/widgets/tel_iseng_bottom_nav.dart';
 import 'package:tel_iseng/main.dart';
 
 void main() {
@@ -57,7 +58,7 @@ void main() {
 
     expect(find.text(AppStrings.navHome), findsOneWidget);
     expect(find.text(AppStrings.navEvacuation), findsOneWidget);
-    expect(find.text(AppStrings.navVolunteer), findsOneWidget);
+    expect(find.text(AppStrings.navPosko), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel(AppStrings.layersLabel));
     await tester.pumpAndSettle();
@@ -77,7 +78,7 @@ void main() {
     expect(find.text(AppStrings.evacuationMetricDistanceValue), findsOneWidget);
     expect(find.text(AppStrings.evacuationMetricCapacityValue), findsOneWidget);
     expect(find.text(AppStrings.evacuationPillSafeDistance), findsOneWidget);
-    expect(find.text(AppStrings.evacuationPillShelter), findsOneWidget);
+    expect(find.text(AppStrings.evacuationPillShelter), findsWidgets);
 
     await tester.tap(find.text(AppStrings.evacuationPillSafeDistance));
     await tester.pump();
@@ -111,15 +112,17 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(AppStrings.navVolunteer));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TelIsengBottomNav),
+        matching: find.text(AppStrings.navPosko),
+      ),
+    );
     await tester.pump();
-    expect(find.text(AppStrings.volunteerTitle), findsOneWidget);
-    expect(find.text('Gunung Api'), findsOneWidget);
-    expect(find.text('Distribusi Masker N95 & Logistik Posko'), findsOneWidget);
-    await tester.tap(find.text('Distribusi Masker N95 & Logistik Posko'));
-    await tester.pumpAndSettle();
-    expect(find.text('14/20 orang'), findsOneWidget);
-    expect(find.text('Masker N95'), findsOneWidget);
+    expect(find.text(AppStrings.poskoTitle), findsWidgets);
+    expect(find.text(AppStrings.poskoCreate), findsOneWidget);
+    expect(find.text(AppStrings.poskoIntro), findsOneWidget);
+    expect(find.text(AppStrings.poskoEmpty), findsOneWidget);
 
     await tester.tap(
       find.bySemanticsLabel(AppStrings.centerHistorySemanticLabel),
