@@ -5,9 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
-	"net/netip"
 	"strings"
 	"time"
 )
@@ -42,25 +40,6 @@ func Decode(r *http.Request, dst any) error {
 		return err
 	}
 	return nil
-}
-
-func ClientIP(r *http.Request, trustProxy bool) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	peer, err := netip.ParseAddr(host)
-	if err != nil {
-		return host
-	}
-	peer = peer.Unmap()
-	if trustProxy && peer.IsLoopback() {
-		forwarded := strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
-		if ip, err := netip.ParseAddr(forwarded); err == nil && ip.Zone() == "" {
-			return ip.Unmap().String()
-		}
-	}
-	return peer.String()
 }
 
 type statusRecorder struct {

@@ -21,7 +21,7 @@ type Community struct {
 	Log         *slog.Logger
 	DeviceLimit *ratelimit.Limiter
 	IPLimit     *ratelimit.Limiter
-	TrustProxy  bool
+	TrustProxy  httpx.Proxies
 }
 
 type poskoBody struct {

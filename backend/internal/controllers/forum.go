@@ -23,7 +23,7 @@ type Forums struct {
 	ConnectLimit    *ratelimit.Limiter
 	Sockets         *SocketGuard
 	PingEvery       time.Duration
-	TrustProxy      bool
+	TrustProxy      httpx.Proxies
 }
 
 type forumPost struct {
@@ -114,7 +114,7 @@ func (c Forums) fail(w http.ResponseWriter, err error) {
 	}
 }
 
-func allowLimits(w http.ResponseWriter, r *http.Request, trustProxy bool, device, ip *ratelimit.Limiter, deviceID string) bool {
+func allowLimits(w http.ResponseWriter, r *http.Request, trustProxy httpx.Proxies, device, ip *ratelimit.Limiter, deviceID string) bool {
 	for _, lim := range []struct {
 		l   *ratelimit.Limiter
 		key string

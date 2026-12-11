@@ -22,7 +22,12 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/routing"
 )
 
-const RegisterPerIPPerHour = 60
+const (
+	RegisterPerIPPerHour          = 60
+	RegisterPerFingerprintPerHour = 300
+	DevicesPerIPPerDay            = 500
+	SignedPerDevicePerMinute      = 120
+)
 
 type Deps struct {
 	DB                  *sql.DB
@@ -35,7 +40,7 @@ type Deps struct {
 	Magma               *magma.Aggregator
 	MagmaAllowedDevices map[string]struct{}
 	Alerts              *alerts.Store
-	TrustProxy          bool
+	TrustProxy          httpx.Proxies
 	Version             string
 }
 
@@ -73,8 +78,15 @@ func New(d Deps) http.Handler {
 	}
 
 	mux := http.NewServeMux()
+	deviceLimit := ratelimit.New(SignedPerDevicePerMinute, time.Minute)
 	signed := func(pattern string, handler http.HandlerFunc) {
-		mux.Handle(pattern, d.Auth.Require(handler))
+		mux.Handle(pattern, d.Auth.Require(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if ok, retry := deviceLimit.Allow(auth.DeviceFrom(r.Context())); !ok {
+				tooMany(w, retry)
+				return
+			}
+			handler(w, r)
+		})))
 	}
 	magmaReader := func(pattern string, handler http.HandlerFunc) {
 		signed(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -103,13 +115,28 @@ func New(d Deps) http.Handler {
 	}
 	mux.HandleFunc("GET /api/alerts", alertAPI.Index)
 	mux.HandleFunc("GET /api/alerts/public-key", alertAPI.PublicKey)
-	registerLimit := ratelimit.New(RegisterPerIPPerHour, time.Hour)
+	registerIP := ratelimit.New(RegisterPerIPPerHour, time.Hour)
+	registerFingerprint := ratelimit.New(RegisterPerFingerprintPerHour, time.Hour)
+	registerIPDay := ratelimit.New(DevicesPerIPPerDay, 24*time.Hour)
 	mux.HandleFunc("POST /api/devices/register", func(w http.ResponseWriter, r *http.Request) {
-		if ok, retry := registerLimit.Allow(httpx.ClientIP(r, d.TrustProxy)); !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
-			httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "")
-			return
+		ip := httpx.ClientIP(r, d.TrustProxy)
+		fingerprint := httpx.Fingerprint(r, d.TrustProxy)
+		for _, check := range []struct {
+			l   *ratelimit.Limiter
+			key string
+		}{
+			{registerIP, ip},
+			{registerIPDay, ip},
+			{registerFingerprint, fingerprint},
+		} {
+			if blocked, retry := check.l.Blocked(check.key); blocked {
+				tooMany(w, retry)
+				return
+			}
 		}
+		registerIP.Hit(ip)
+		registerIPDay.Hit(ip)
+		registerFingerprint.Hit(fingerprint)
 		d.Auth.Register(w, r)
 	})
 	mux.HandleFunc("GET /api/regions/{slug}/sos-summary", communityAPI.SOSSummary)
@@ -133,19 +160,23 @@ func New(d Deps) http.Handler {
 	return httpx.Middleware(d.Log, httpx.CORS(limitByIP(httpx.Gzip(mux, "/tiles/"), d.TrustProxy)))
 }
 
-func limitByIP(next http.Handler, trustProxy bool) http.Handler {
+func limitByIP(next http.Handler, trustProxy httpx.Proxies) http.Handler {
 	limiter := ratelimit.New(240, time.Minute)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
 		if !strings.HasPrefix(r.URL.Path, "/tiles/") {
 			if ok, retry := limiter.Allow(httpx.ClientIP(r, trustProxy)); !ok {
-				w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
-				httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "")
+				tooMany(w, retry)
 				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func tooMany(w http.ResponseWriter, retry time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+	httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "")
 }
 
 func PoskoSource(sites *community.Store) forum.Source {

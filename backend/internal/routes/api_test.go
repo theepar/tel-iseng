@@ -24,6 +24,7 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
+	"github.com/theepar/tel-iseng/backend/internal/httpx"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/store"
 )
@@ -314,5 +315,55 @@ func TestRegisterIsLimitedPerIP(t *testing.T) {
 	resp := register()
 	if resp.StatusCode != http.StatusTooManyRequests || resp.Header.Get("Retry-After") == "" {
 		t.Fatalf("registration over the per-IP limit: HTTP %d, Retry-After %q", resp.StatusCode, resp.Header.Get("Retry-After"))
+	}
+}
+
+func TestRegisterLimitUsesRealClientIP(t *testing.T) {
+	ts := newTestServer(t, false, func(d *Deps) {
+		d.TrustProxy, _ = httpx.ParseProxies(true, "")
+	})
+	register := func(client string) int {
+		k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		spki, _ := x509.MarshalPKIXPublicKey(&k.PublicKey)
+		raw, _ := json.Marshal(map[string]string{"public_key": base64.StdEncoding.EncodeToString(spki)})
+		req, _ := http.NewRequest("POST", ts.URL+"/api/devices/register", bytes.NewReader(raw))
+		req.Header.Set("CF-Connecting-IP", client)
+		if err := auth.SignRequest(req, raw, k, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	for i := 0; i < RegisterPerIPPerHour; i++ {
+		if code := register("198.51.100.1"); code != http.StatusOK {
+			t.Fatalf("registration %d: HTTP %d", i, code)
+		}
+	}
+	if code := register("198.51.100.1"); code != http.StatusTooManyRequests {
+		t.Fatalf("over the per-IP limit: HTTP %d", code)
+	}
+	if code := register("203.0.113.1"); code != http.StatusOK {
+		t.Fatalf("another client IP must have its own budget: HTTP %d", code)
+	}
+}
+
+func TestSignedRequestsAreLimitedPerDevice(t *testing.T) {
+	ts := newTestServer(t, false)
+	key, _ := ts.newDevice()
+	for i := 0; i < SignedPerDevicePerMinute; i++ {
+		if code := ts.call("GET", "/api/poskos/mine", nil, key, nil); code != http.StatusOK {
+			t.Fatalf("request %d: HTTP %d", i, code)
+		}
+	}
+	if code := ts.call("GET", "/api/poskos/mine", nil, key, nil); code != http.StatusTooManyRequests {
+		t.Fatalf("over the per-device limit: HTTP %d", code)
+	}
+	other, _ := ts.newDevice()
+	if code := ts.call("GET", "/api/poskos/mine", nil, other, nil); code != http.StatusOK {
+		t.Fatalf("another device must have its own budget: HTTP %d", code)
 	}
 }

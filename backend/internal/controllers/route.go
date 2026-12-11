@@ -18,7 +18,7 @@ type Routes struct {
 	Advisor    *routing.Advisor
 	Log        *slog.Logger
 	IPLimit    *ratelimit.Limiter
-	TrustProxy bool
+	TrustProxy httpx.Proxies
 }
 
 func (c Routes) Advice(w http.ResponseWriter, r *http.Request) {

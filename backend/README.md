@@ -173,7 +173,8 @@ Setiap percobaan menghitung ke batas kirim, termasuk yang tidak valid dan pengul
 - **Tidak ada moderasi.** Tidak ada peran admin atau relawan. Isi yang menyesatkan atau kasar tidak bisa dihapus.
 - **Tidak ada enkripsi.** Pesan terlihat oleh siapa pun beserta 4 karakter ID perangkat pengirimnya, dan server dapat membacanya. Jangan menulis data sensitif di forum.
 - Perangkat didaftarkan sendiri. Seseorang dengan banyak perangkat bisa mengirim spam lewat batas per perangkat, dan batas per IP (termasuk 60 pendaftaran per jam per IP) hanya mengurangi risikonya. Tidak ada jalur laporan penyalahgunaan.
-- Batas laju dan penyaring teks kembar disimpan di memori. Batas reset saat server restart dan hanya berlaku untuk satu instance. Batas per IP bergantung pada `TRUST_PROXY` yang benar di belakang Cloudflare atau reverse proxy. Bila salah, server hanya melihat IP proxy.
+- Batas laju dan penyaring teks kembar disimpan di memori. Batas reset saat server restart dan hanya berlaku untuk satu instance. Batas per IP bergantung pada `TRUST_PROXY` atau `TRUSTED_PROXIES` yang benar di belakang Cloudflare atau reverse proxy. Bila salah, server hanya melihat IP proxy dan batas per IP berlaku untuk semua pengguna sekaligus.
+- Pendaftaran perangkat dibatasi per IP (60 per jam, 500 per hari) dan per sidik jari (300 per jam). Sidik jari adalah hash dari jaringan /24 (IPv4) atau /48 (IPv6), `User-Agent`, dan `Accept-Language`. Setiap perangkat terdaftar dibatasi 120 permintaan bertanda tangan per menit.
 - Obrolan keluarga tidak ada. Satu-satunya obrolan adalah forum publik per posko. Status anggota keluarga (aman, menuju posko, lapor) tidak punya endpoint dan tetap di perangkat.
 
 ### Saran rute
@@ -277,6 +278,7 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
 | `VALHALLA_URL` | Kosong | URL dasar Valhalla (`http://host:8002`) untuk saran rute. Kosong menonaktifkan `route-advice`. |
 | `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. Batas per IP (forum publik, koneksi realtime, pembuatan posko) bergantung pada pengaturan ini. |
+| `TRUSTED_PROXIES` | kosong | Daftar IP atau CIDR proxy tepercaya, dipisah koma, misalnya alamat tempat cloudflared terhubung. Dari peer ini server membaca `CF-Connecting-IP`, lalu hop paling kanan yang tidak tepercaya di `X-Forwarded-For`. Dari peer lain kedua header diabaikan. |
 
 Simpan `.env` di luar Git. Pertahankan `SIGNING_KEY` saat mengganti binary pada instalasi yang sudah berjalan. `DATA_KEY` lama di `.env` tidak dipakai lagi dan boleh dihapus.
 

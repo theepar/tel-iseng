@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/theepar/tel-iseng/backend/internal/httpx"
 )
 
 type Config struct {
@@ -28,7 +30,7 @@ type Config struct {
 
 	SigningKey ed25519.PrivateKey
 
-	TrustProxy bool
+	TrustProxy httpx.Proxies
 }
 
 var deviceIDPattern = regexp.MustCompile(`^[a-z2-7]{16}$`)
@@ -50,7 +52,6 @@ func Load(envFile string) (Config, error) {
 		MagmaAppID:          os.Getenv("MAGMA_APP_ID"),
 		MagmaSecretKey:      os.Getenv("MAGMA_SECRET_KEY"),
 		ValhallaURL:         strings.TrimRight(os.Getenv("VALHALLA_URL"), "/"),
-		TrustProxy:          os.Getenv("TRUST_PROXY") == "true",
 		MagmaAllowedDevices: map[string]struct{}{},
 	}
 
@@ -78,6 +79,12 @@ func Load(envFile string) (Config, error) {
 		}
 		cfg.MagmaAllowedDevices[id] = struct{}{}
 	}
+
+	proxies, err := httpx.ParseProxies(os.Getenv("TRUST_PROXY") == "true", os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		return Config{}, errors.New("TRUSTED_PROXIES must be comma-separated IP addresses or CIDR ranges")
+	}
+	cfg.TrustProxy = proxies
 
 	poll, err := time.ParseDuration(getenv("MAGMA_POLL_EVERY", "3m"))
 	if err != nil || poll < time.Minute {
