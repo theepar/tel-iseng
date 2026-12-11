@@ -32,12 +32,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openLayersSheet() {
+    final sheetMinHeight = MediaQuery.sizeOf(context).height * 0.31;
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: AppColors.surfaceWhite,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) {
         return StatefulBuilder(
@@ -47,67 +49,74 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() => _selectedLayer = filter);
             }
 
-            return SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      AppStrings.mapLayerTitle,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryBlue,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      AppStrings.mapLayerSubtitle,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+            return ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sheetMinHeight),
+              child: SizedBox(
+                width: double.infinity,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _LayerFilterChip(
-                          icon: Icons.layers,
-                          label: AppStrings.layerAll,
-                          selected: _selectedLayer == HazardLayerFilter.all,
-                          onTap: () => selectLayer(HazardLayerFilter.all),
+                        const Text(
+                          AppStrings.mapLayerTitle,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryBlue,
+                          ),
                         ),
-                        _LayerFilterChip(
-                          icon: Icons.domain,
-                          label: AppStrings.layerEarthquake,
-                          selected:
-                              _selectedLayer == HazardLayerFilter.earthquake,
-                          onTap: () =>
-                              selectLayer(HazardLayerFilter.earthquake),
+                        const SizedBox(height: 4),
+                        const Text(
+                          AppStrings.mapLayerSubtitle,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                        _LayerFilterChip(
-                          icon: Icons.volcano,
-                          label: AppStrings.layerVolcano,
-                          selected:
-                              _selectedLayer == HazardLayerFilter.volcano,
-                          onTap: () => selectLayer(HazardLayerFilter.volcano),
-                        ),
-                        _LayerFilterChip(
-                          icon: Icons.landslide,
-                          label: AppStrings.layerLandslide,
-                          selected:
-                              _selectedLayer == HazardLayerFilter.landslide,
-                          onTap: () =>
-                              selectLayer(HazardLayerFilter.landslide),
+                        const SizedBox(height: 18),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            _LayerFilterChip(
+                              icon: Icons.layers,
+                              label: AppStrings.layerAll,
+                              selected: _selectedLayer == HazardLayerFilter.all,
+                              onTap: () => selectLayer(HazardLayerFilter.all),
+                            ),
+                            _LayerFilterChip(
+                              icon: Icons.domain,
+                              label: AppStrings.layerEarthquake,
+                              selected: _selectedLayer ==
+                                  HazardLayerFilter.earthquake,
+                              onTap: () =>
+                                  selectLayer(HazardLayerFilter.earthquake),
+                            ),
+                            _LayerFilterChip(
+                              icon: Icons.volcano,
+                              label: AppStrings.layerVolcano,
+                              selected:
+                                  _selectedLayer == HazardLayerFilter.volcano,
+                              onTap: () =>
+                                  selectLayer(HazardLayerFilter.volcano),
+                            ),
+                            _LayerFilterChip(
+                              icon: Icons.landslide,
+                              label: AppStrings.layerLandslide,
+                              selected:
+                                  _selectedLayer == HazardLayerFilter.landslide,
+                              onTap: () =>
+                                  selectLayer(HazardLayerFilter.landslide),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             );
