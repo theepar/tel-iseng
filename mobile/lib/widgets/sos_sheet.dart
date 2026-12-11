@@ -117,11 +117,7 @@ class _SosSheetState extends State<SosSheet> {
               ),
             ),
             const SizedBox(height: 18),
-            const Icon(
-              Icons.sos_rounded,
-              size: 40,
-              color: AppColors.iconRed,
-            ),
+            const Icon(Icons.sos_rounded, size: 40, color: AppColors.iconRed),
             const SizedBox(height: 10),
             const Text(
               AppStrings.sosTitle,

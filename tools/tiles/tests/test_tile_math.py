@@ -3,12 +3,10 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import tile_math  # noqa: E402
-
+import tile_math
 
 class TileMathTests(unittest.TestCase):
     def test_known_tile(self):
-        # Yogyakarta Tugu monument (-7.7827, 110.3671) at z16 -> OSM tile 52321/33004 region; check roundtrip instead.
         x, y = tile_math.lonlat_to_tile(110.3671, -7.7827, 16)
         west, south, east, north = tile_math.tile_bounds(x, y, 16)
         self.assertTrue(west <= 110.3671 <= east)
@@ -52,7 +50,6 @@ class TileMathTests(unittest.TestCase):
             self.assertLessEqual(s, bbox[1])
 
     def test_boundary_bbox_does_not_add_extra_tile(self):
-        # bbox exactly equal to tile (1,1,2): [0, -66.51..., 90, 0]-ish; use exact tile bounds.
         w, s, e, n = tile_math.tile_bounds(2, 1, 2)
         self.assertEqual(tile_math.tile_range([w, s, e, n], 2), (2, 2, 1, 1))
         self.assertEqual(tile_math.count_tiles([w, s, e, n], 2), 1)
@@ -79,7 +76,7 @@ class TileMathTests(unittest.TestCase):
         est2 = tile_math.estimate(bbox, 10, 14, avg_tile_kb=30)
         self.assertAlmostEqual(est2["size_mb"], est["size_mb"] * 2)
         default = tile_math.estimate(bbox, 10, 14)
-        self.assertAlmostEqual(default["size_mb"], est["size_mb"])  # default constant is 15 KB
+        self.assertAlmostEqual(default["size_mb"], est["size_mb"])
 
     def test_validation(self):
         with self.assertRaises(ValueError):
@@ -95,7 +92,6 @@ class TileMathTests(unittest.TestCase):
         r = tile_math.get_region("magelang-sleman")
         self.assertEqual((r["min_zoom"], r["max_zoom"]), (10, 16))
         b = r["bbox"]
-        # Merapi summit and Magelang city must be inside.
         for lng, lat in ((110.4457, -7.5407), (110.2177, -7.4797), (110.3676, -7.7828)):
             self.assertTrue(b[0] <= lng <= b[2] and b[1] <= lat <= b[3], (lng, lat))
         base = tile_math.get_region("indonesia-basemap")
@@ -103,7 +99,6 @@ class TileMathTests(unittest.TestCase):
         self.assertLessEqual(est["size_mb"], base["max_size_mb"])
         with self.assertRaises(KeyError):
             tile_math.get_region("nope")
-
 
 if __name__ == "__main__":
     unittest.main()

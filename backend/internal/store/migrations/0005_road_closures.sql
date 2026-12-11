@@ -1,5 +1,3 @@
--- Crowd-reported road closures. A closure is shown only after two devices
--- confirm it. seq orders visible changes so clients sync with a cursor.
 CREATE TABLE road_closures (
     id          TEXT PRIMARY KEY,
     region_slug TEXT NOT NULL,
@@ -23,8 +21,6 @@ CREATE TABLE road_closure_votes (
     PRIMARY KEY (closure_id, device_id)
 );
 
--- purged_seq: highest seq deleted by cleanup. A client cursor below it may
--- have missed a removal and must reload the full list.
 CREATE TABLE road_closure_meta (
     key   TEXT PRIMARY KEY,
     value INTEGER NOT NULL

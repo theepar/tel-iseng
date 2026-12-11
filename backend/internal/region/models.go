@@ -15,7 +15,7 @@ type Region struct {
 	DataVersion string  `json:"data_version"`
 	TilesURL    string  `json:"tiles_url,omitempty"`
 	TilesSizeMB float64 `json:"tiles_size_mb"`
-	// TilesSizeBytes is exact so the app can check free storage before downloading.
+
 	TilesSizeBytes int64 `json:"tiles_size_bytes"`
 }
 
@@ -66,8 +66,6 @@ type Pack struct {
 	HazardZones []HazardZone `json:"hazard_zones,omitempty"`
 }
 
-// HazardZone is a fixed danger area (for example a volcano hazard map zone).
-// Routing must avoid it. Live danger radii come from MAGMA status instead.
 type HazardZone struct {
 	ID         string          `json:"id"`
 	Name       string          `json:"name"`

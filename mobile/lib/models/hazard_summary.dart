@@ -23,7 +23,6 @@ class HazardSummary {
   final String scaleValue;
   final String distanceValue;
 
-  /// Default sample matching the design and `magelang-sleman` region.
   static const HazardSummary merapiSample = HazardSummary(
     name: AppStrings.merapiName,
     regionLabel: AppStrings.merapiLocation,

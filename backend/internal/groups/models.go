@@ -1,5 +1,7 @@
 package groups
 
+import "time"
+
 type Member struct {
 	DeviceID    string `json:"device_id"`
 	DisplayName string `json:"display_name"`
@@ -15,6 +17,7 @@ type Group struct {
 	Secret         string   `json:"secret"`
 	SecretVersion  int      `json:"secret_version"`
 	InvitesEnabled bool     `json:"invites_enabled"`
+	CodeMode       string   `json:"code_mode"`
 	CreatedAt      int64    `json:"created_at"`
 	Members        []Member `json:"members"`
 }
@@ -33,6 +36,12 @@ type Event struct {
 	Target     string `json:"target,omitempty"`
 	TargetName string `json:"target_name,omitempty"`
 	At         int64  `json:"at"`
+}
+
+type Invite struct {
+	Mode       string
+	Code       string
+	ValidUntil time.Time
 }
 
 type KickResult struct {

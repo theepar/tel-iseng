@@ -110,6 +110,7 @@ func serve(log *slog.Logger) error {
 		Auth:                auth.New(db),
 		Groups:              groupSvc,
 		Chat:                chatSvc,
+		Seal:                sealer,
 		Magma:               agg,
 		Alerts:              alertStore,
 		MagmaAllowedDevices: cfg.MagmaAllowedDevices,
@@ -248,8 +249,6 @@ func importMagmaToken(input io.Reader) error {
 	return magma.NewCache(db).ImportToken(ctx, string(token))
 }
 
-// healthcheck exits non-zero unless the local server answers /healthz. The
-// distroless image has no shell or curl, so Docker's HEALTHCHECK calls this.
 func healthcheck() error {
 	addr := os.Getenv("ADDR")
 	if addr == "" {

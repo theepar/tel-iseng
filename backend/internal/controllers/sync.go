@@ -13,24 +13,19 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
+	"github.com/theepar/tel-iseng/backend/internal/forum"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 )
 
-// alertPage matches the LIMIT in alerts.Store.List.
 const alertPage = 100
 
-// Sync answers "what changed since my versions?" in one request, so a phone
-// that just got signal back pays one round trip and, when nothing changed,
-// an empty 204.
-//
-// Every part is public and needs no signature, so a phone with a wrong
-// clock or no registration still gets the latest status and alerts.
 type Sync struct {
 	Regions  *region.Store
 	Sites    *community.Store
 	Closures *closures.Store
+	Forums   *forum.Store
 	Magma    *magma.Aggregator
 	Alerts   *alerts.Store
 	Log      *slog.Logger
@@ -57,6 +52,7 @@ type syncResponse struct {
 	Alerts   *syncAlerts     `json:"alerts,omitempty"`
 	Magma    *syncMagma      `json:"magma,omitempty"`
 	Closures *closures.Delta `json:"closures,omitempty"`
+	Forums   *forum.Delta    `json:"forums,omitempty"`
 	Pack     *region.Pack    `json:"pack,omitempty"`
 	Tiles    *syncTiles      `json:"tiles,omitempty"`
 }
@@ -66,7 +62,8 @@ func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	cursor, okAlerts := parseCursor(q.Get("alerts"))
 	closureCursor, okClosures := parseCursor(q.Get("closures"))
-	if !okAlerts || !okClosures {
+	forumCursor, okForums := parseCursor(q.Get("forums"))
+	if !okAlerts || !okClosures || !okForums {
 		httpx.Error(w, http.StatusBadRequest, "bad_cursor", "")
 		return
 	}
@@ -102,6 +99,17 @@ func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 		out.Closures = d
 	}
 
+	if c.Forums != nil {
+		// Sync is unsigned, so "mine" is always false here.
+		d, err := c.Forums.Changes(r.Context(), slug, forumCursor, "")
+		if err != nil {
+			c.Log.Warn("sync forums", "err", err)
+			httpx.Error(w, http.StatusInternalServerError, "internal", "")
+			return
+		}
+		out.Forums = d
+	}
+
 	if err := c.addHazards(r, &out, q.Get("magma"), cursor); err != nil {
 		c.Log.Warn("sync hazards", "err", err)
 		httpx.Error(w, http.StatusInternalServerError, "internal", "")
@@ -117,10 +125,9 @@ func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 
 func (c Sync) addHazards(r *http.Request, out *syncResponse, magmaVersion string, cursor int64) error {
 	if c.Magma != nil {
-		// Status reads only the local cache; it never calls MAGMA upstream.
+
 		if st, err := c.Magma.Status(r.Context()); err == nil {
-			// Hash the content only: every poll moves fetched_at and expires_at,
-			// and resending an unchanged status each poll wastes data.
+
 			content := *st
 			content.FetchedAt, content.ExpiresAt = time.Time{}, time.Time{}
 			b, err := json.Marshal(content)

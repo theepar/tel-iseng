@@ -112,7 +112,7 @@ func TestSyncHazardParts(t *testing.T) {
 		"magma":  {first.Magma.Version},
 		"alerts": {strconv.FormatInt(first.Alerts.Cursor, 10)},
 	}
-	// A new poll with the same content must not resend the status.
+
 	putStatus(3, time.Now().Add(time.Minute))
 	if code := ts.call("GET", syncPath(have), nil, nil, nil); code != http.StatusNoContent {
 		t.Fatalf("unchanged content after a new poll: HTTP %d, want 204", code)
@@ -131,7 +131,6 @@ func TestSyncIgnoresSignature(t *testing.T) {
 	device, _ := ts.newDevice()
 	ts.alerts.Add(context.Background(), alerts.Alert{Kind: "volcano_level", Code: "MER", From: 2, To: 3})
 
-	// A phone with a wrong clock signs badly; sync must not care.
 	req, _ := http.NewRequest("GET", ts.URL+syncPath(nil), nil)
 	if err := auth.SignRequest(req, nil, device, time.Now().Add(-time.Hour)); err != nil {
 		t.Fatal(err)

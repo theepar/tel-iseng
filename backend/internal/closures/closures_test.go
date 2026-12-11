@@ -57,7 +57,6 @@ func TestClosureLifecycle(t *testing.T) {
 		t.Fatalf("pending closures must stay hidden: %+v", d)
 	}
 
-	// About 20 m away: merges into the same closure and makes it visible.
 	second, err := s.Report(ctx, slug, "dev-b", -7.60018, 110.4, "landslide")
 	if err != nil || second.ID != first.ID || second.State != "active" || second.Confirmations != 2 {
 		t.Fatalf("second report: %+v %v", second, err)
@@ -70,7 +69,6 @@ func TestClosureLifecycle(t *testing.T) {
 		t.Fatalf("no change after cursor: %+v", d)
 	}
 
-	// Same device again or another kind nearby does not confirm it.
 	again, _ := s.Report(ctx, slug, "dev-a", -7.6, 110.4, "landslide")
 	if again.Confirmations != 2 {
 		t.Fatalf("duplicate device counted: %+v", again)
@@ -80,7 +78,6 @@ func TestClosureLifecycle(t *testing.T) {
 		t.Fatal("a different kind must not merge")
 	}
 
-	// One "open" vote is not enough; two are.
 	if c, _ := s.Vote(ctx, slug, first.ID, "dev-a", false); c.State != "active" {
 		t.Fatalf("one open vote removed it: %+v", c)
 	}
@@ -109,7 +106,6 @@ func TestClosureExpiryAndPurge(t *testing.T) {
 		t.Fatalf("expiry delta: %+v", d)
 	}
 
-	// After cleanup, an old cursor may have missed removals: reload in full.
 	*now = now.Add(Retain + time.Hour)
 	d = mustDelta(t, s, start.Cursor)
 	if d == nil || !d.Reset || len(d.Items) != 0 {

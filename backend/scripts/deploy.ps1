@@ -1,21 +1,3 @@
-<#
-.SYNOPSIS
-Build the backend on this PC, send it to the server, switch over and clean up.
-
-.DESCRIPTION
-1. Pulls the latest main (rebase) unless -NoPull. Refuses a dirty work tree.
-2. Runs go vet and go test unless -SkipTests.
-3. Builds the Linux release with build-release.ps1, stamped with the commit.
-4. Uploads it over SSH (key auth only), checks the SHA-256 and region data.
-5. Stops the service, backs up the database, points `current` at the new
-   release and starts it again. If /healthz fails, it rolls back.
-6. Keeps only the current and previous release and the newest database
-   backups on the server, and empties the upload inbox.
-
-.EXAMPLE
-./scripts/deploy.ps1
-./scripts/deploy.ps1 -NoPull -SkipTests
-#>
 param(
     [string]$Server = 'homelab',
     [string]$AppDir = '.local/share/tel-iseng',
@@ -32,7 +14,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $backendDir = Split-Path -Parent $PSScriptRoot
 $repoDir = Split-Path -Parent $backendDir
-# Git for Windows ships a tar that cannot write the archive; use the Windows one.
+
 $env:PATH = "$env:SystemRoot\System32;$env:PATH"
 
 function Step($text) { Write-Host "==> $text" -ForegroundColor Cyan }
@@ -117,8 +99,7 @@ rm -f inbox/*
 echo "releases: $(ls -1 releases | tr '\n' ' ')"
 echo "backups:  $(ls -1d var.bak-* 2>/dev/null | tr '\n' ' ')"
 '@
-    # Send the script base64-encoded in the command, not on stdin: Windows
-    # PowerShell adds a UTF-8 BOM to piped text, which breaks `set -eu`.
+
     $remote = $remote -replace "`r", ''
     $encoded = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($remote))
     $remoteArgs = "$AppDir $archiveName $releaseId $Service $KeepReleases $KeepBackups"

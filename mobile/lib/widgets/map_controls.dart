@@ -69,11 +69,7 @@ class _MapControlButton extends StatelessWidget {
           child: SizedBox(
             width: 42,
             height: 42,
-            child: Icon(
-              icon,
-              size: 22,
-              color: AppColors.textPrimary,
-            ),
+            child: Icon(icon, size: 22, color: AppColors.textPrimary),
           ),
         ),
       ),

@@ -6,10 +6,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import build_mbtiles  # noqa: E402
-import tile_math  # noqa: E402
-from support import make_png, write_tile  # noqa: E402
-
+import build_mbtiles
+import tile_math
+from support import make_png, write_tile
 
 class BuildMBTilesTests(unittest.TestCase):
     def setUp(self):
@@ -18,7 +17,6 @@ class BuildMBTilesTests(unittest.TestCase):
         self.tiles = os.path.join(self.tmp.name, "tiles")
         self.out = os.path.join(self.tmp.name, "out", "t.mbtiles")
         self.bbox = [110.30, -7.60, 110.40, -7.50]
-        # Synthetic tiles for every tile covering bbox at z10..z12, each with unique bytes.
         self.expected = {}
         for z, x, y in tile_math.iter_tiles(self.bbox, 10, 12):
             data = make_png(color=(x % 256, y % 256, z), size=2)
@@ -41,7 +39,6 @@ class BuildMBTilesTests(unittest.TestCase):
                 (z, x, row)).fetchone()
             self.assertIsNotNone(got, (z, x, y))
             self.assertEqual(bytes(got[0]), data)
-            # And the XYZ row must NOT be stored under the unflipped row (unless symmetric).
             if row != y:
                 other = conn.execute(
                     "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
@@ -155,7 +152,7 @@ class BuildMBTilesTests(unittest.TestCase):
         with self.assertRaises(build_mbtiles.MBTilesError):
             build_mbtiles.build_mbtiles(empty, self.out, "T")
         bad = os.path.join(self.tmp.name, "bad")
-        write_tile(bad, 1, 5, 0, make_png())  # x=5 invalid at z1
+        write_tile(bad, 1, 5, 0, make_png())
         with self.assertRaises(build_mbtiles.MBTilesError):
             build_mbtiles.build_mbtiles(bad, self.out, "T")
 
@@ -165,7 +162,6 @@ class BuildMBTilesTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(build_mbtiles.main(["-o", self.out, "--verify"]), 0)
         self.assertEqual(build_mbtiles.main(["-o", os.path.join(self.tmp.name, "x.mbtiles"), "--verify"]), 1)
-
 
 if __name__ == "__main__":
     unittest.main()

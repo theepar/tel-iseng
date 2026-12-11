@@ -112,15 +112,10 @@ func (s *Store) PurgeAll(ctx context.Context) (int64, error) {
 	return res.RowsAffected()
 }
 
-// Expired reports whether the alert is past its expiry time. An alert with no
-// expiry (Exp == 0) counts as expired: the server always sets one.
 func (a *Alert) Expired(now time.Time) bool {
 	return a.Exp <= now.Unix()
 }
 
-// VerifyAt checks the signature like Verify, then also rejects unknown payload
-// versions and alerts that expired at or before now, so an old signed alert
-// cannot be replayed as a current warning.
 func VerifyAt(pubB64 string, sa Signed, now time.Time) (*Alert, bool) {
 	a, ok := Verify(pubB64, sa)
 	if !ok || a.V != 1 || a.Expired(now) {
@@ -129,8 +124,6 @@ func VerifyAt(pubB64 string, sa Signed, now time.Time) (*Alert, bool) {
 	return a, true
 }
 
-// Verify checks only the Ed25519 signature and that the payload is valid JSON.
-// Use VerifyAt to also enforce version and expiry.
 func Verify(pubB64 string, sa Signed) (*Alert, bool) {
 	pub, err1 := base64.StdEncoding.DecodeString(pubB64)
 	payload, err2 := base64.StdEncoding.DecodeString(sa.Payload)

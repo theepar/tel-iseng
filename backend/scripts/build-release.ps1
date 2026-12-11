@@ -1,7 +1,7 @@
 param(
     [ValidateSet('amd64', 'arm64')]
     [string]$Architecture = 'amd64',
-    # Shown by GET /healthz. deploy.ps1 passes the git commit.
+
     [ValidatePattern('^[A-Za-z0-9._-]+$')]
     [string]$Version = 'dev'
 )

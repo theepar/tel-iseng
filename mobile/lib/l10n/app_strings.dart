@@ -1,21 +1,17 @@
-/// Centralized Bahasa Indonesia UI strings (single l10n file per mobile/README.md).
 abstract final class AppStrings {
   static const String appName = 'Tel-Iseng';
 
-  // Bottom navigation
   static const String navHome = 'Beranda';
   static const String navEvacuation = 'Evakuasi';
   static const String navFamily = 'Keluarga';
   static const String navVolunteer = 'Relawan';
   static const String sosSemanticLabel = 'Kirim SOS Darurat';
 
-  // Map controls & attribution
   static const String zoomInLabel = 'Perbesar peta';
   static const String zoomOutLabel = 'Perkecil peta';
   static const String layersLabel = 'Lapisan peta';
   static const String osmAttribution = '© OpenStreetMap contributors';
 
-  // Map layer sheet
   static const String mapLayerTitle = 'Layer Peta Bencana';
   static const String mapLayerSubtitle =
       'Pilih jenis bencana geologi atau aktifkan peta offline.';
@@ -24,7 +20,6 @@ abstract final class AppStrings {
   static const String layerVolcano = 'Gunung Api';
   static const String layerLandslide = 'Gerakan tanah';
 
-  // Volcano / Hazard info card (mock data matching design)
   static const String merapiName = 'Gunung Merapi';
   static const String merapiLocation = 'Sleman, DIY - Jawa Tengah';
   static const String merapiCoordsUpdated =
@@ -33,7 +28,6 @@ abstract final class AppStrings {
       'Guguran lava pijar teramati ke arah barat daya sejauh 1.800 m. '
       'Potensi awan panas guguran di sektor selatan-barat daya dalam radius 7 km.';
 
-  // Metric labels & sample values
   static const String metricTimeLabel = 'Waktu';
   static const String metricScaleLabel = 'Skala';
   static const String metricDistanceLabel = 'Jarak';
@@ -41,7 +35,6 @@ abstract final class AppStrings {
   static const String sampleScaleValue = 'Level III';
   static const String sampleDistanceValue = '7 km';
 
-  // SOS modal
   static const String sosTitle = 'Sinyal Darurat SOS';
   static const String sosInstruction =
       'Tahan tombol selama 2 detik untuk mengirim SOS melalui jaringan antar-HP (Nearby).';
@@ -54,7 +47,6 @@ abstract final class AppStrings {
       'Perangkat di sekitar akan meneruskan sinyal Anda secara otomatis.';
   static const String close = 'Tutup';
 
-  // Evacuation screen
   static const String evacuationTitle = 'Rute Evakuasi';
   static const String evacuationPillRoute = 'Rute Evakuasi';
   static const String evacuationPillSafeDistance = 'Jarak Aman';
@@ -82,22 +74,17 @@ abstract final class AppStrings {
   static const String safeDistanceLimitLabel = 'Batas aman: 7.0 km dari puncak';
   static const String safeDistanceAutoGps = 'Deteksi GPS otomatis aktif';
 
-  // Active evacuation navigation screen
   static const String activeNavTitle = 'Navigasi Evakuasi Aktif';
-  static const String activeNavDestName =
-      'Stadion Maguwoharjo (Area Terbuka)';
-  static const String activeNavDestDesc =
-      'Menjauhi zona bahaya Gunung Merapi';
+  static const String activeNavDestName = 'Stadion Maguwoharjo (Area Terbuka)';
+  static const String activeNavDestDesc = 'Menjauhi zona bahaya Gunung Merapi';
   static const String activeNavRemainingSuffix = 'tersisa';
   static const String activeNavSimulateNext = 'Simulasi Langkah Berikutnya';
   static const String activeNavMarkSafe = 'Tandai Sudah Aman di Posko';
-  static const String activeNavMarkedSafeMsg =
-      'Status aman di posko tercatat.';
+  static const String activeNavMarkedSafeMsg = 'Status aman di posko tercatat.';
   static const String activeNavAllStepsTitle = 'Panduan Jalur Lengkap';
   static const String activeNavExpandMap = 'Perluas peta';
   static const String activeNavCollapseMap = 'Kecilkan peta';
 
-  // Family screen (Lingkar Keluarga)
   static const String familyTitle = 'Lingkar Keluarga';
   static const String familyInfoSemanticLabel = 'Tentang Lingkar Keluarga';
   static const String familyInfoTitle = 'Apa itu Lingkar Keluarga?';
@@ -120,8 +107,7 @@ abstract final class AppStrings {
   static const String familyRouteButton = 'Rute';
   static const String familyMembersTitle = 'Anggota Keluarga';
   static const String familyRequestCheck = 'Minta Cek';
-  static const String familyRequestCheckSent =
-      'Permintaan cek status dikirim.';
+  static const String familyRequestCheckSent = 'Permintaan cek status dikirim.';
   static const String familyMarkSafe = 'Tandai Aman';
   static const String familyCodeSheetTitle = 'Hubungkan Lingkar Keluarga';
   static const String familyCodeSheetSubtitle =
@@ -137,7 +123,7 @@ abstract final class AppStrings {
   static const String familyCodeCopied = 'Kode keluarga disalin.';
   static const String familyJoinedSuccess =
       'Terhubung ke Lingkar Keluarga dengan kode.';
-  // Volunteer screen (Relawan Lapangan)
+
   static const String volunteerTitle = 'Relawan Lapangan';
   static const String volunteerNeedLabel = 'Kebutuhan Relawan';
   static const String volunteerLogisticsLabel =

@@ -147,7 +147,7 @@ func loginExpiry(date string) time.Time {
 	}
 	for _, layout := range []string{time.DateTime, time.DateOnly} {
 		if day, err := time.Parse(layout, date); err == nil {
-			// A MAGMA expiry date without timezone includes that full UTC day.
+
 			return day.Truncate(24*time.Hour).AddDate(0, 0, 1)
 		}
 	}

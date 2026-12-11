@@ -18,7 +18,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import tile_math  # noqa: E402
+import tile_math
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 DEFAULT_ATTRIBUTION = "© OpenStreetMap contributors"
@@ -31,22 +31,17 @@ SCHEMA = (
 )
 TILE_INDEX_SQL = "CREATE UNIQUE INDEX tile_index ON tiles (zoom_level, tile_column, tile_row)"
 
-
 class MBTilesError(Exception):
     pass
-
 
 def xyz_to_tms_row(z, y):
     return (1 << z) - 1 - y
 
-
 def tms_row_to_xyz(z, row):
     return (1 << z) - 1 - row
 
-
 def _fmt(v):
     return ("%.6f" % v).rstrip("0").rstrip(".")
-
 
 def scan_tiles(tiles_dir):
     """Yield (z, x, y, path) for every <z>/<x>/<y>.png under tiles_dir, validating coordinates."""
@@ -70,7 +65,6 @@ def scan_tiles(tiles_dir):
                     raise MBTilesError("tile coordinates out of range for zoom %d: %s" % (z, f.path))
                 yield z, x, y, f.path
 
-
 def derive_bounds(coords):
     """Bounds [w, s, e, n] of the max-zoom tiles in coords (iterable of (z, x, y))."""
     coords = list(coords)
@@ -82,7 +76,6 @@ def derive_bounds(coords):
     west, north = tile_math.tile_to_lonlat(min(xs), min(ys), zmax)
     east, south = tile_math.tile_to_lonlat(max(xs) + 1, max(ys) + 1, zmax)
     return [west, south, east, north]
-
 
 def build_metadata(name, bounds, minzoom, maxzoom, attribution=DEFAULT_ATTRIBUTION,
                    description="", version="1", center=None, extra=None):
@@ -106,7 +99,6 @@ def build_metadata(name, bounds, minzoom, maxzoom, attribution=DEFAULT_ATTRIBUTI
     if extra:
         meta.update({str(k): str(v) for k, v in extra.items()})
     return meta
-
 
 def build_mbtiles(tiles_dir, output, name, bounds=None, minzoom=None, maxzoom=None,
                   attribution=DEFAULT_ATTRIBUTION, description="", version="1",
@@ -171,7 +163,6 @@ def build_mbtiles(tiles_dir, output, name, bounds=None, minzoom=None, maxzoom=No
     os.replace(tmp, output)
     return meta, count
 
-
 class VerifyReport:
     def __init__(self):
         self.errors = []
@@ -181,7 +172,6 @@ class VerifyReport:
     @property
     def ok(self):
         return not self.errors
-
 
 def verify_mbtiles(path, integrity=True):
     """Check structure, metadata and tile rows of an MBTiles file. Returns VerifyReport."""
@@ -294,7 +284,6 @@ def verify_mbtiles(path, integrity=True):
     rep.info["size_mb"] = os.path.getsize(path) / (1024.0 * 1024.0)
     return rep
 
-
 def print_report(rep, path):
     print("verify %s" % path)
     info = rep.info
@@ -305,7 +294,6 @@ def print_report(rep, path):
     for e in rep.errors:
         print("  ERROR: %s" % e)
     print("  result: %s" % ("OK" if rep.ok else "FAILED"))
-
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Build / verify an MBTiles 1.3 raster tileset from z/x/y.png tiles.")
@@ -323,7 +311,6 @@ def parse_args(argv=None):
     p.add_argument("--force", action="store_true", help="overwrite an existing output file")
     p.add_argument("--verify", action="store_true", help="verify the file (after building, or an existing one if no tiles_dir)")
     return p.parse_args(argv)
-
 
 def main(argv=None):
     args = parse_args(argv)
@@ -350,7 +337,6 @@ def main(argv=None):
         print("error: %s" % exc, file=sys.stderr)
         return 2
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -24,10 +24,7 @@ class _FamilyMember {
   final String distance;
   final FamilyMemberStatus status;
 
-  _FamilyMember copyWith({
-    FamilyMemberStatus? status,
-    String? lastUpdated,
-  }) {
+  _FamilyMember copyWith({FamilyMemberStatus? status, String? lastUpdated}) {
     return _FamilyMember(
       initial: initial,
       name: name,
@@ -74,7 +71,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
     ),
   ];
 
-  // Includes user as the 4th member in the summary card (1 check-in by default)
   FamilyMemberStatus _myStatus = FamilyMemberStatus.checkIn;
   String _inviteCode = 'K7M2P9QX';
 
@@ -406,8 +402,10 @@ class _FamilyStatusCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(14),
@@ -522,10 +520,7 @@ class _StatusMetric extends StatelessWidget {
         Container(
           width: 34,
           height: 34,
-          decoration: BoxDecoration(
-            color: circleColor,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: circleColor, shape: BoxShape.circle),
           child: Icon(icon, size: 18, color: iconColor),
         ),
         const SizedBox(height: 8),
@@ -540,10 +535,7 @@ class _StatusMetric extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 11.5,
-            color: AppColors.textMuted,
-          ),
+          style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
         ),
       ],
     );
@@ -551,9 +543,7 @@ class _StatusMetric extends StatelessWidget {
 }
 
 class _GatheringPointBanner extends StatelessWidget {
-  const _GatheringPointBanner({
-    required this.onRoutePressed,
-  });
+  const _GatheringPointBanner({required this.onRoutePressed});
 
   final VoidCallback onRoutePressed;
 
@@ -602,10 +592,7 @@ class _GatheringPointBanner extends StatelessWidget {
                 SizedBox(height: 2),
                 Text(
                   AppStrings.familyGatherSubtitle,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF94A3B8),
-                  ),
+                  style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                 ),
               ],
             ),
@@ -650,15 +637,13 @@ class _FamilyMemberCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSafe = member.status == FamilyMemberStatus.safe;
-    final avatarBg =
-        isSafe ? const Color(0xFFDCFCE7) : const Color(0xFFE0F2FE);
-    final avatarFg =
-        isSafe ? const Color(0xFF16A34A) : const Color(0xFF0284C7);
+    final avatarBg = isSafe ? const Color(0xFFDCFCE7) : const Color(0xFFE0F2FE);
+    final avatarFg = isSafe ? const Color(0xFF16A34A) : const Color(0xFF0284C7);
     final badgeText = isSafe
         ? AppStrings.familyStatusSafe
         : member.status == FamilyMemberStatus.evacuating
-            ? AppStrings.familyStatusHeadingPosko
-            : AppStrings.familyStatusCheckIn;
+        ? AppStrings.familyStatusHeadingPosko
+        : AppStrings.familyStatusCheckIn;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -714,8 +699,10 @@ class _FamilyMemberCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: avatarBg,
                   borderRadius: BorderRadius.circular(12),
@@ -895,10 +882,7 @@ class _FamilyCodeSetupSheetState extends State<_FamilyCodeSetupSheet> {
             const SizedBox(height: 4),
             const Text(
               AppStrings.familyCodeSheetSubtitle,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             Row(
@@ -992,10 +976,7 @@ class _FamilyCodeSetupSheetState extends State<_FamilyCodeSetupSheet> {
               const SizedBox(height: 10),
               const Text(
                 AppStrings.familyShareNote,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 14),
               SizedBox(

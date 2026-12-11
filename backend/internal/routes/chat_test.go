@@ -18,7 +18,6 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/chat"
 )
 
-// chatDevice plays a phone: identity key, X25519 key and the group keys it holds.
 type chatDevice struct {
 	id   string
 	sign *ecdsa.PrivateKey
@@ -56,8 +55,6 @@ func (d *chatDevice) publish(ts *testServer) int {
 	}, d.sign, nil)
 }
 
-// verifiedEncKey checks, like a client must, that the server did not swap keys:
-// pubkey hashes to device_id, and enc_sig binds enc_pub to that pubkey.
 func verifiedEncKey(t *testing.T, m member) *ecdh.PublicKey {
 	t.Helper()
 	raw, _ := base64.StdEncoding.DecodeString(m.PubKey)

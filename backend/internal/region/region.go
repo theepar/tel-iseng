@@ -113,8 +113,6 @@ func (s *Store) VolcanoCodes() []string {
 
 var packFiles = []string{"region.json", "shelters.json", "routes.geojson", "contacts.json"}
 
-// hazardFile is optional. It joins data_version only when present, so regions
-// without it keep their version.
 const hazardFile = "hazard_zones.geojson"
 
 func loadRegion(dir string) (*Pack, error) {
@@ -347,8 +345,6 @@ type zoneProps struct {
 	Notes      string `json:"notes"`
 }
 
-// maxZonePoints keeps the pack small for weak signal. Simplify bigger shapes
-// (for example with mapshaper -simplify) before adding them.
 const maxZonePoints = 2000
 
 func parseHazardZones(b []byte, r *Region) ([]HazardZone, error) {

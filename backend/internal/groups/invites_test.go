@@ -32,7 +32,7 @@ func TestInvitesSwitch(t *testing.T) {
 	if got, _ := e.svc.Get(ctx, a, g.ID); got.InvitesEnabled {
 		t.Fatal("group must report invites off")
 	}
-	if _, _, err := e.svc.Invite(ctx, a, g.ID); !errors.Is(err, ErrInvitesOff) {
+	if _, err := e.svc.Invite(ctx, a, g.ID); !errors.Is(err, ErrInvitesOff) {
 		t.Fatalf("invite while off: %v", err)
 	}
 	if _, err := e.svc.Join(ctx, c, JoinRequest{GroupID: g.ID, Code: code}); !errors.Is(err, ErrInvitesOff) {

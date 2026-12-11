@@ -1,10 +1,3 @@
-// Package chat stores the end-to-end encrypted group forum.
-//
-// The server never sees a chat key or plaintext. Each device publishes an
-// X25519 encryption key signed by its identity key. A member generates the
-// group key for an epoch (epoch = the group's secret_version, which changes
-// whenever someone leaves or is kicked) and uploads one wrapped copy per
-// member. Messages are opaque ciphertext tagged with the epoch they use.
 package chat
 
 import (
@@ -87,8 +80,6 @@ type Message struct {
 	CreatedAt  int64  `json:"created_at"`
 }
 
-// EncKeyString is what a device signs with its identity key to bind its
-// encryption key. Clients verify the same signature before wrapping a key.
 func EncKeyString(deviceID string, encPub []byte) string {
 	return strings.Join([]string{"tel-iseng-v1", "enc-key", deviceID, base64.StdEncoding.EncodeToString(encPub)}, "\n")
 }
@@ -121,7 +112,7 @@ func (s *Service) SetEncKey(ctx context.Context, deviceID string, encPub, sig []
 	if _, err := tx.ExecContext(ctx, `UPDATE devices SET enc_pub = ?, enc_sig = ? WHERE device_id = ?`, encPub, sig, deviceID); err != nil {
 		return err
 	}
-	// Copies wrapped for the old key are useless now; drop them so members re-wrap.
+
 	if _, err := tx.ExecContext(ctx, `DELETE FROM group_key_envelopes WHERE recipient = ?`, deviceID); err != nil {
 		return err
 	}
@@ -181,9 +172,6 @@ func (s *Service) Keys(ctx context.Context, deviceID, groupID string) (*KeyState
 	return st, missing.Err()
 }
 
-// PutKeys stores wrapped copies of an epoch's group key. The first uploader of
-// an epoch must be on the current epoch and include a copy for itself; after
-// that only members who already hold the key may wrap it for others.
 func (s *Service) PutKeys(ctx context.Context, deviceID, groupID string, up KeyUpload) (int, error) {
 	if len(up.Envelopes) == 0 || len(up.Envelopes) > MaxEnvelopes {
 		return 0, ErrInvalid
@@ -306,7 +294,6 @@ func (s *Service) List(ctx context.Context, deviceID, groupID string, after int6
 	return out, rows.Err()
 }
 
-// Cleanup drops old messages, then key copies for past epochs no message uses.
 func (s *Service) Cleanup(ctx context.Context) error {
 	cutoff := s.Now().Add(-MessageRetention).Unix()
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM group_messages WHERE created_at < ?`, cutoff); err != nil {
@@ -328,8 +315,6 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-// currentEpoch returns the group's key epoch, or ErrNotFound when the device
-// is not a member (non-members must not learn the group exists).
 func currentEpoch(ctx context.Context, q querier, groupID, deviceID string) (int, error) {
 	var epoch int
 	err := q.QueryRowContext(ctx,

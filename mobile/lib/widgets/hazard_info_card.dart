@@ -7,10 +7,7 @@ import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
 
 class HazardInfoCard extends StatelessWidget {
-  const HazardInfoCard({
-    super.key,
-    required this.summary,
-  });
+  const HazardInfoCard({super.key, required this.summary});
 
   final HazardSummary summary;
 
@@ -66,9 +63,7 @@ class HazardInfoCard extends StatelessWidget {
                       width: 24,
                       height: 24,
                       child: CustomPaint(
-                        painter: _SeismicPulsePainter(
-                          color: AppColors.iconRed,
-                        ),
+                        painter: _SeismicPulsePainter(color: AppColors.iconRed),
                       ),
                     ),
                     value: summary.scaleValue,
@@ -94,11 +89,7 @@ class HazardInfoCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: AppColors.divider,
-            ),
+            child: Divider(height: 1, thickness: 1, color: AppColors.divider),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -203,11 +194,7 @@ class _DetailRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1.5),
-          child: Icon(
-            icon,
-            size: 16,
-            color: iconColor,
-          ),
+          child: Icon(icon, size: 16, color: iconColor),
         ),
         const SizedBox(width: 8),
         Expanded(

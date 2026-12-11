@@ -29,7 +29,6 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
   static const LatLng _merapiPeak = LatLng(-7.5407, 110.4457);
   static const LatLng _userPosition = LatLng(-7.6267, 110.4567);
 
-  // Glagaharjo shelter & sample official route near Merapi (Sleman)
   static const LatLng _shelterPoint = LatLng(-7.6267, 110.4567);
   static const List<LatLng> _officialRoute = [
     LatLng(-7.5880, 110.4480),
@@ -192,10 +191,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
             ),
             child: const Text(
               AppStrings.osmAttribution,
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -309,11 +305,7 @@ class _EvacuationMetricsCard extends StatelessWidget {
                 label: AppStrings.evacuationMetricTimeLabel,
               ),
             ),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: AppColors.divider,
-            ),
+            VerticalDivider(width: 1, thickness: 1, color: AppColors.divider),
             Expanded(
               child: _EvacMetricSlot(
                 icon: Icons.route_outlined,
@@ -323,11 +315,7 @@ class _EvacuationMetricsCard extends StatelessWidget {
                 label: AppStrings.evacuationMetricDistanceLabel,
               ),
             ),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: AppColors.divider,
-            ),
+            VerticalDivider(width: 1, thickness: 1, color: AppColors.divider),
             Expanded(
               child: _EvacMetricSlot(
                 icon: Icons.shield_outlined,
@@ -367,15 +355,8 @@ class _EvacMetricSlot extends StatelessWidget {
         Container(
           width: 34,
           height: 34,
-          decoration: BoxDecoration(
-            color: circleColor,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: iconColor,
-          ),
+          decoration: BoxDecoration(color: circleColor, shape: BoxShape.circle),
+          child: Icon(icon, size: 18, color: iconColor),
         ),
         const SizedBox(height: 8),
         Text(
@@ -543,10 +524,8 @@ class _SafeDistanceGpsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSafe = distanceKm >= safeRadiusKm;
-    final badgeBg =
-        isSafe ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
-    final badgeFg =
-        isSafe ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+    final badgeBg = isSafe ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
+    final badgeFg = isSafe ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
 
     final lat = userPosition.latitude.abs().toStringAsFixed(4);
     final lng = userPosition.longitude.abs().toStringAsFixed(4);
@@ -622,28 +601,19 @@ class _SafeDistanceGpsCard extends StatelessWidget {
               const SizedBox(width: 8),
               const Text(
                 'dari puncak',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textMuted,
-                ),
+                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
               ),
             ],
           ),
           const SizedBox(height: 6),
           const Text(
             AppStrings.safeDistanceLimitLabel,
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 2),
           Text(
             'GPS: $lat° $latDir, $lng° $lngDir',
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textMuted,
-            ),
+            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
           ),
           const SizedBox(height: 10),
           Row(
@@ -680,11 +650,7 @@ class _SafeDistanceGpsCard extends StatelessWidget {
                   ),
                 ),
                 onPressed: onStartNavigation,
-                icon: const Icon(
-                  Icons.near_me,
-                  size: 17,
-                  color: Colors.white,
-                ),
+                icon: const Icon(Icons.near_me, size: 17, color: Colors.white),
                 label: const Text(
                   AppStrings.evacuationStartButton,
                   style: TextStyle(

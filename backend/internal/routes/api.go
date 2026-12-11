@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"log/slog"
 	"net/http"
@@ -14,20 +15,26 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/controllers"
+	"github.com/theepar/tel-iseng/backend/internal/forum"
 	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/ratelimit"
 	"github.com/theepar/tel-iseng/backend/internal/region"
+	"github.com/theepar/tel-iseng/backend/internal/seal"
 )
 
 type Deps struct {
-	DB                  *sql.DB
-	Log                 *slog.Logger
-	Regions             *region.Store
-	Auth                *auth.Auth
-	Groups              *groups.Service
-	Chat                *chat.Service
+	DB      *sql.DB
+	Log     *slog.Logger
+	Regions *region.Store
+	Auth    *auth.Auth
+	Groups  *groups.Service
+	Chat    *chat.Service
+	// Seal seals public forum messages at rest. Tests may leave it nil, which
+	// uses a random key that is lost on restart. Forum overrides the store.
+	Seal                *seal.Sealer
+	Forum               *forum.Store
 	Magma               *magma.Aggregator
 	MagmaAllowedDevices map[string]struct{}
 	Alerts              *alerts.Store
@@ -45,14 +52,30 @@ func New(d Deps) http.Handler {
 		Store: closureStore, Log: d.Log, TrustProxy: d.TrustProxy,
 		DeviceLimit: ratelimit.New(20, time.Hour), IPLimit: ratelimit.New(60, time.Hour),
 	}
+	if d.Forum == nil {
+		if d.Seal == nil {
+			key := make([]byte, 32)
+			rand.Read(key)
+			d.Seal, _ = seal.New(key)
+		}
+		d.Forum = forum.NewStore(d.DB, d.Regions, d.Seal)
+	}
+	forumAPI := controllers.Forums{
+		Store: d.Forum, Log: d.Log, Identify: d.Auth.Identify, TrustProxy: d.TrustProxy,
+		CreateDeviceLimit: ratelimit.New(10, time.Hour), CreateIPLimit: ratelimit.New(30, time.Hour),
+		PostDeviceLimit: ratelimit.New(20, time.Minute), PostIPLimit: ratelimit.New(120, time.Minute),
+	}
 	syncAPI := controllers.Sync{
-		Regions: d.Regions, Sites: sites, Closures: closureStore, Magma: d.Magma, Alerts: d.Alerts,
+		Regions: d.Regions, Sites: sites, Closures: closureStore, Forums: d.Forum, Magma: d.Magma, Alerts: d.Alerts,
 		Log: d.Log,
 	}
 	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
 	groupAPI := controllers.Groups{
-		Svc: d.Groups, Log: d.Log, JoinLimit: ratelimit.New(10, time.Minute),
-		JoinIPLim: ratelimit.New(30, time.Minute), TrustProxy: d.TrustProxy,
+		Svc: d.Groups, Log: d.Log, TrustProxy: d.TrustProxy,
+
+		JoinLimit:    ratelimit.New(10, 10*time.Minute),
+		JoinIPLim:    ratelimit.New(30, 10*time.Minute),
+		JoinGroupLim: ratelimit.New(60, 10*time.Minute),
 	}
 	communityAPI := controllers.Community{Store: sites, Log: d.Log}
 	if d.Chat == nil {
@@ -82,9 +105,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/pack/{slug}", regions.Pack)
 	mux.HandleFunc("GET /api/regions/{slug}/sync", syncAPI.Show)
 	mux.HandleFunc("GET /tiles/{file}", regions.Tiles)
-	// Status and alerts are public: every phone needs them to stay safe.
-	// Phones only read the server's cached copy; MAGMA is polled once.
-	// Detailed VAR reports stay limited to MAGMA_ALLOWED_DEVICE_IDS.
+
 	mux.HandleFunc("GET /api/magma/status", magmaAPI.Status)
 	if d.Magma == nil {
 		mux.HandleFunc("GET /api/magma/var/{code}", magmaAPI.VAR)
@@ -99,12 +120,20 @@ func New(d Deps) http.Handler {
 	signed("POST /api/regions/{slug}/closures", closureAPI.Report)
 	signed("POST /api/regions/{slug}/closures/{closure}/votes", closureAPI.Vote)
 
+	// Public forums: reads need no signature, writes need a registered device.
+	mux.HandleFunc("GET /api/regions/{slug}/forums", forumAPI.Index)
+	signed("POST /api/regions/{slug}/forums", forumAPI.Create)
+	signed("POST /api/forums/{id}/close", forumAPI.Close)
+	mux.HandleFunc("GET /api/forums/{id}/messages", forumAPI.Messages)
+	signed("POST /api/forums/{id}/messages", forumAPI.Post)
+
 	signed("POST /api/groups", groupAPI.Create)
 	signed("GET /api/groups", groupAPI.Index)
 	signed("POST /api/groups/join", groupAPI.Join)
 	signed("GET /api/groups/{id}", groupAPI.Show)
 	signed("GET /api/groups/{id}/invite", groupAPI.Invite)
 	signed("PUT /api/groups/{id}/invites", groupAPI.SetInvites)
+	signed("PUT /api/groups/{id}/code", groupAPI.SetCode)
 	signed("PATCH /api/groups/{id}/me", groupAPI.Rename)
 	signed("POST /api/groups/{id}/kick/{device}", groupAPI.Kick)
 	signed("POST /api/groups/{id}/leave", groupAPI.Leave)

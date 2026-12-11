@@ -310,8 +310,7 @@ class _EmbeddedRouteMap extends StatelessWidget {
               ),
               children: [
                 TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'id.teliseng.tel_iseng',
                 ),
                 PolylineLayer(
@@ -345,8 +344,7 @@ class _EmbeddedRouteMap extends StatelessWidget {
               left: 10,
               bottom: 10,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(6),
@@ -597,8 +595,7 @@ class _RouteStepTile extends StatelessWidget {
               Icon(
                 Icons.turn_right_rounded,
                 size: 22,
-                color:
-                    isActive ? AppColors.primaryBlue : AppColors.textMuted,
+                color: isActive ? AppColors.primaryBlue : AppColors.textMuted,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -752,10 +749,7 @@ class _FullScreenRouteMapState extends State<_FullScreenRouteMap> {
               ),
               child: const Text(
                 AppStrings.osmAttribution,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
               ),
             ),
           ),

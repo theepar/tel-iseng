@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base32"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -30,17 +32,22 @@ const (
 )
 
 var (
-	ErrNotFound     = errors.New("not_found")
-	ErrInvalidCode  = errors.New("invalid_code")
-	ErrBadVoucher   = errors.New("invalid_voucher")
-	ErrInvalidName  = errors.New("invalid_name")
-	ErrGroupFull    = errors.New("group_full")
-	ErrTooMany      = errors.New("too_many_groups")
-	ErrSelfKick     = errors.New("cannot_kick_self")
-	ErrNotMember    = errors.New("target_not_member")
-	ErrMissingProof = errors.New("code_or_voucher_required")
-	ErrInvitesOff   = errors.New("invites_disabled")
+	ErrNotFound      = errors.New("not_found")
+	ErrInvalidCode   = errors.New("invalid_code")
+	ErrBadVoucher    = errors.New("invalid_voucher")
+	ErrInvalidName   = errors.New("invalid_name")
+	ErrGroupFull     = errors.New("group_full")
+	ErrTooMany       = errors.New("too_many_groups")
+	ErrSelfKick      = errors.New("cannot_kick_self")
+	ErrNotMember     = errors.New("target_not_member")
+	ErrMissingProof  = errors.New("code_or_voucher_required")
+	ErrInvitesOff    = errors.New("invites_disabled")
+	ErrCodeFormat    = errors.New("invalid_code_format")
+	ErrNobodyOlder   = errors.New("nobody_older")
+	ErrVoterNotOlder = errors.New("voter_not_older")
 )
+
+var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 type Service struct {
 	db   *sql.DB
@@ -97,6 +104,10 @@ func (s *Service) displayName(deviceID, name string) (string, error) {
 }
 
 func (s *Service) Create(ctx context.Context, deviceID, groupName, displayName string) (*Group, error) {
+	return s.CreateWithCode(ctx, deviceID, groupName, displayName, "")
+}
+
+func (s *Service) CreateWithCode(ctx context.Context, deviceID, groupName, displayName, fixedCode string) (*Group, error) {
 	groupName, err := cleanName(groupName, MaxGroupName)
 	if err != nil || groupName == "" {
 		return nil, ErrInvalidName
@@ -104,6 +115,10 @@ func (s *Service) Create(ctx context.Context, deviceID, groupName, displayName s
 	displayName, err = s.displayName(deviceID, displayName)
 	if err != nil {
 		return nil, err
+	}
+	fixedCode = NormalizeCode(fixedCode)
+	if fixedCode != "" && !ValidCodeFormat(fixedCode) {
+		return nil, ErrCodeFormat
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -118,9 +133,14 @@ func (s *Service) Create(ctx context.Context, deviceID, groupName, displayName s
 
 	id := newID()
 	now := s.Now().Unix()
+	mode, codeEnc := CodeModeRotating, []byte(nil)
+	if fixedCode != "" {
+		mode, codeEnc = CodeModeFixed, s.sealCode(id, fixedCode)
+	}
 	_, err = tx.ExecContext(ctx,
-		`INSERT INTO user_groups (id, name, secret_enc, secret_version, created_by, created_at) VALUES (?, ?, ?, 1, ?, ?)`,
-		id, groupName, s.seal.Seal(newSecret(), []byte(id)), deviceID, now)
+		`INSERT INTO user_groups (id, name, secret_enc, secret_version, created_by, created_at, code_mode, code_enc)
+		 VALUES (?, ?, ?, 1, ?, ?, ?, ?)`,
+		id, groupName, s.seal.Seal(newSecret(), []byte(id)), deviceID, now, mode, codeEnc)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +190,11 @@ func (s *Service) Join(ctx context.Context, deviceID string, req JoinRequest) (*
 	now := s.Now()
 	switch {
 	case req.Code != "":
-		if !VerifyCode(secret, req.Code, now) {
+		ok, err := s.codeAccepted(ctx, tx, req.GroupID, secret, req.Code, now)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
 			return nil, ErrInvalidCode
 		}
 	case req.Voucher != nil:
@@ -260,8 +284,8 @@ func (s *Service) Get(ctx context.Context, deviceID, groupID string) (*Group, er
 	g := &Group{ID: groupID}
 	var enc []byte
 	err := s.db.QueryRowContext(ctx,
-		`SELECT name, secret_enc, secret_version, invites_enabled, created_at FROM user_groups WHERE id = ?`, groupID).
-		Scan(&g.Name, &enc, &g.SecretVersion, &g.InvitesEnabled, &g.CreatedAt)
+		`SELECT name, secret_enc, secret_version, invites_enabled, code_mode, created_at FROM user_groups WHERE id = ?`, groupID).
+		Scan(&g.Name, &enc, &g.SecretVersion, &g.InvitesEnabled, &g.CodeMode, &g.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -315,22 +339,101 @@ func (s *Service) Mine(ctx context.Context, deviceID string) ([]Summary, error) 
 	return out, rows.Err()
 }
 
-func (s *Service) Invite(ctx context.Context, deviceID, groupID string) (code string, validUntil time.Time, err error) {
+func (s *Service) Invite(ctx context.Context, deviceID, groupID string) (*Invite, error) {
 	if !isMember(ctx, s.db, groupID, deviceID) {
-		return "", time.Time{}, ErrNotFound
+		return nil, ErrNotFound
 	}
 	if !invitesEnabled(ctx, s.db, groupID) {
-		return "", time.Time{}, ErrInvitesOff
+		return nil, ErrInvitesOff
+	}
+	mode, fixed, err := s.fixedCode(ctx, s.db, groupID)
+	if err != nil {
+		return nil, err
+	}
+	if mode == CodeModeFixed {
+		return &Invite{Mode: mode, Code: fixed}, nil
 	}
 	secret, _, err := s.secret(ctx, s.db, groupID)
 	if err != nil {
-		return "", time.Time{}, err
+		return nil, err
 	}
-	code, validUntil = Code(secret, s.Now())
-	return code, validUntil, nil
+	code, validUntil := Code(secret, s.Now())
+	return &Invite{Mode: CodeModeRotating, Code: code, ValidUntil: validUntil}, nil
 }
 
-// SetInvites turns joining by code or voucher on or off. Any member may do it.
+func (s *Service) SetCode(ctx context.Context, deviceID, groupID, code string) (mode string, err error) {
+	code = NormalizeCode(code)
+	if code != "" && !ValidCodeFormat(code) {
+		return "", ErrCodeFormat
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	if !isMember(ctx, tx, groupID, deviceID) {
+		return "", ErrNotFound
+	}
+	oldMode, oldCode, err := s.fixedCode(ctx, tx, groupID)
+	if err != nil {
+		return "", err
+	}
+	mode = CodeModeRotating
+	if code != "" {
+		mode = CodeModeFixed
+	}
+	if mode == oldMode && code == oldCode {
+		return mode, nil
+	}
+	var enc []byte
+	if mode == CodeModeFixed {
+		enc = s.sealCode(groupID, code)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE user_groups SET code_mode = ?, code_enc = ? WHERE id = ?`, mode, enc, groupID); err != nil {
+		return "", err
+	}
+	if err := addEvent(ctx, tx, groupID, "code_change", deviceID, memberName(ctx, tx, groupID, deviceID), "", "", s.Now().Unix()); err != nil {
+		return "", err
+	}
+	return mode, tx.Commit()
+}
+
+func codeAD(groupID string) []byte { return []byte("code\n" + groupID) }
+
+func (s *Service) sealCode(groupID, code string) []byte {
+	return s.seal.Seal([]byte(code), codeAD(groupID))
+}
+
+func (s *Service) fixedCode(ctx context.Context, q querier, groupID string) (mode, code string, err error) {
+	var enc []byte
+	err = q.QueryRowContext(ctx, `SELECT code_mode, code_enc FROM user_groups WHERE id = ?`, groupID).Scan(&mode, &enc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", ErrNotFound
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if mode != CodeModeFixed {
+		return CodeModeRotating, "", nil
+	}
+	plain, err := s.seal.Open(enc, codeAD(groupID))
+	if err != nil {
+		return "", "", fmt.Errorf("open group code: %w", err)
+	}
+	return mode, string(plain), nil
+}
+
+func (s *Service) codeAccepted(ctx context.Context, q querier, groupID string, secret []byte, code string, now time.Time) (bool, error) {
+	mode, fixed, err := s.fixedCode(ctx, q, groupID)
+	if err != nil {
+		return false, err
+	}
+	if mode == CodeModeFixed {
+		return hmac.Equal([]byte(fixed), []byte(NormalizeCode(code))), nil
+	}
+	return VerifyCode(secret, code, now), nil
+}
+
 func (s *Service) SetInvites(ctx context.Context, deviceID, groupID string, enabled bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -396,8 +499,34 @@ func (s *Service) Kick(ctx context.Context, voter, groupID, target string) (*Kic
 	if !isMember(ctx, tx, groupID, voter) {
 		return nil, ErrNotFound
 	}
-	if !isMember(ctx, tx, groupID, target) {
+	var targetJoined, targetRow int64
+	err = tx.QueryRowContext(ctx, `SELECT joined_at, rowid FROM group_members WHERE group_id = ? AND device_id = ?`,
+		groupID, target).Scan(&targetJoined, &targetRow)
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotMember
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	const older = `(m.joined_at < ?1 OR (m.joined_at = ?1 AND m.rowid < ?2))`
+	var olderCount int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM group_members m WHERE m.group_id = ?3 AND `+older,
+		targetJoined, targetRow, groupID).Scan(&olderCount); err != nil {
+		return nil, err
+	}
+	if olderCount == 0 {
+		return nil, ErrNobodyOlder
+	}
+	var voterIsOlder int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM group_members m WHERE m.group_id = ?3 AND m.device_id = ?4 AND `+older,
+		targetJoined, targetRow, groupID, voter).Scan(&voterIsOlder); err != nil {
+		return nil, err
+	}
+	if voterIsOlder == 0 {
+		return nil, ErrVoterNotOlder
 	}
 
 	now := s.Now().Unix()
@@ -420,13 +549,22 @@ func (s *Service) Kick(ctx context.Context, voter, groupID, target string) (*Kic
 		}
 	}
 
-	var votes, members int
-	tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM group_kick_votes WHERE group_id = ? AND target = ?`, groupID, target).Scan(&votes)
-	tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM group_members WHERE group_id = ?`, groupID).Scan(&members)
-	result := &KickResult{Votes: votes, Needed: neededVotes(members)}
+	var votes int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM group_kick_votes v JOIN group_members m ON m.group_id = v.group_id AND m.device_id = v.voter
+		 WHERE v.group_id = ?3 AND v.target = ?4 AND `+older,
+		targetJoined, targetRow, groupID, target).Scan(&votes); err != nil {
+		return nil, err
+	}
+	result := &KickResult{Votes: votes, Needed: min(2, olderCount)}
 
 	if votes >= result.Needed {
 		if err := s.removeMember(ctx, tx, groupID, target); err != nil {
+			return nil, err
+		}
+
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE user_groups SET code_mode = 'rotating', code_enc = NULL WHERE id = ?`, groupID); err != nil {
 			return nil, err
 		}
 		if err := addEvent(ctx, tx, groupID, "kick", voter, voterName, target, targetName, now); err != nil {
@@ -435,13 +573,6 @@ func (s *Service) Kick(ctx context.Context, voter, groupID, target string) (*Kic
 		result.Kicked = true
 	}
 	return result, tx.Commit()
-}
-
-func neededVotes(members int) int {
-	if members <= 2 {
-		return 1
-	}
-	return 2
 }
 
 func (s *Service) Leave(ctx context.Context, deviceID, groupID string) error {

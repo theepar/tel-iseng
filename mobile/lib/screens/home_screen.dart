@@ -91,7 +91,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             _LayerFilterChip(
                               icon: Icons.domain,
                               label: AppStrings.layerEarthquake,
-                              selected: _selectedLayer ==
+                              selected:
+                                  _selectedLayer ==
                                   HazardLayerFilter.earthquake,
                               onTap: () =>
                                   selectLayer(HazardLayerFilter.earthquake),
@@ -175,10 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: const Text(
               AppStrings.osmAttribution,
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -217,10 +215,10 @@ class _LayerFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor =
-        selected ? AppColors.primaryBlue : const Color(0xFFF3F4F6);
-    final foregroundColor =
-        selected ? Colors.white : const Color(0xFF374151);
+    final backgroundColor = selected
+        ? AppColors.primaryBlue
+        : const Color(0xFFF3F4F6);
+    final foregroundColor = selected ? Colors.white : const Color(0xFF374151);
 
     return Material(
       color: backgroundColor,
@@ -233,11 +231,7 @@ class _LayerFilterChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 16,
-                color: foregroundColor,
-              ),
+              Icon(icon, size: 16, color: foregroundColor),
               const SizedBox(width: 7),
               Text(
                 label,

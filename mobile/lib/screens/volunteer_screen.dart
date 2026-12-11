@@ -50,11 +50,7 @@ class _VolunteerScreenState extends State<VolunteerScreen> {
       location: 'Barak Pengungsian Glagaharjo',
       filledCount: 14,
       totalCount: 20,
-      logistics: [
-        'Masker N95',
-        'Air Bersih',
-        'Obat Tetes Mata',
-      ],
+      logistics: ['Masker N95', 'Air Bersih', 'Obat Tetes Mata'],
     ),
     _VolunteerTask(
       hazardTag: 'Gempa',
@@ -66,11 +62,7 @@ class _VolunteerScreenState extends State<VolunteerScreen> {
       location: 'Stadion Maguwoharjo – Sektor Barat',
       filledCount: 8,
       totalCount: 15,
-      logistics: [
-        'Tenda Pleoton',
-        'Terpal',
-        'Penerangan Portabel',
-      ],
+      logistics: ['Tenda Pleoton', 'Terpal', 'Penerangan Portabel'],
     ),
     _VolunteerTask(
       hazardTag: 'Longsor',
@@ -82,11 +74,7 @@ class _VolunteerScreenState extends State<VolunteerScreen> {
       location: 'Perbukitan Menoreh – Jalur Samigaluh',
       filledCount: 6,
       totalCount: 12,
-      logistics: [
-        'Sekop & Cangkul',
-        'Tali Pengaman',
-        'HT / Radio Komunikasi',
-      ],
+      logistics: ['Sekop & Cangkul', 'Tali Pengaman', 'HT / Radio Komunikasi'],
     ),
   ];
 

@@ -93,10 +93,7 @@ class TelIsengBottomNav extends StatelessWidget {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: onSosPressed,
-                child: const SizedBox(
-                  width: 66,
-                  height: 66,
-                ),
+                child: const SizedBox(width: 66, height: 66),
               ),
             ),
           ),
@@ -129,11 +126,7 @@ class _NavItem extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            selected ? activeIcon : icon,
-            size: 22,
-            color: color,
-          ),
+          Icon(selected ? activeIcon : icon, size: 22, color: color),
           const SizedBox(height: 3),
           Text(
             label,

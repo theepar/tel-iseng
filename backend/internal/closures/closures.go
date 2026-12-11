@@ -1,6 +1,3 @@
-// Package closures stores crowd-reported road closures. A report becomes
-// visible after MinConfirm distinct devices confirm it, and disappears when
-// MinConfirm devices mark the road open or nobody reconfirms it in time.
 package closures
 
 import (
@@ -18,18 +15,16 @@ import (
 )
 
 const (
-	// MinConfirm is the number of distinct devices needed to show a closure
-	// and, separately, to remove it again.
 	MinConfirm = 2
-	// MergeRadiusM merges a new report into an open one of the same kind.
+
 	MergeRadiusM = 50
 	PendingTTL   = 2 * time.Hour
 	ActiveTTL    = 12 * time.Hour
-	// Retain keeps removed closures so clients can learn about the removal.
+
 	Retain = 3 * 24 * time.Hour
-	// PageSize caps one delta page.
+
 	PageSize = 200
-	// MaxActive caps a full reload. A region never has this many real closures.
+
 	MaxActive = 1000
 )
 
@@ -51,8 +46,6 @@ type Closure struct {
 	ExpiresAt     int64   `json:"expires_at"`
 }
 
-// Delta is what a client needs to bring its closure list up to Cursor.
-// With Reset the client replaces its whole list with Items.
 type Delta struct {
 	Cursor  int64     `json:"cursor"`
 	Reset   bool      `json:"reset,omitempty"`
@@ -71,8 +64,6 @@ func NewStore(db *sql.DB, regions *region.Store) *Store {
 	return &Store{db: db, regions: regions, Now: time.Now}
 }
 
-// Report records that deviceID sees a closure at lat/lng. A report within
-// MergeRadiusM of a live closure of the same kind confirms that one instead.
 func (s *Store) Report(ctx context.Context, slug, deviceID string, lat, lng float64, kind string) (*Closure, error) {
 	reg := s.regions.Get(slug)
 	if reg == nil {
@@ -113,8 +104,6 @@ func (s *Store) Report(ctx context.Context, slug, deviceID string, lat, lng floa
 	return c, tx.Commit()
 }
 
-// Vote records whether deviceID still sees the closure (blocked) or found the
-// road open again.
 func (s *Store) Vote(ctx context.Context, slug, id, deviceID string, blocked bool) (*Closure, error) {
 	now := s.Now().Unix()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -140,9 +129,6 @@ func (s *Store) Vote(ctx context.Context, slug, id, deviceID string, blocked boo
 	return c, tx.Commit()
 }
 
-// Changes returns the visible changes after cursor. Cursor 0, or a cursor
-// older than the cleanup watermark, returns the full active list with Reset.
-// A nil Delta means nothing changed.
 func (s *Store) Changes(ctx context.Context, slug string, cursor int64) (*Delta, error) {
 	if s.regions.Get(slug) == nil {
 		return nil, ErrNotFound
@@ -226,7 +212,7 @@ func readClosures(rows *sql.Rows, err error) ([]Closure, error) {
 }
 
 func nearest(ctx context.Context, tx *sql.Tx, slug, kind string, lat, lng float64, now int64) (string, error) {
-	// About 0.001 degrees is 110 m, enough to prefilter MergeRadiusM.
+
 	const d = 0.001
 	rows, err := tx.QueryContext(ctx, `SELECT id, lat, lng FROM road_closures
 		WHERE region_slug = ? AND kind = ? AND state IN ('pending', 'active') AND expires_at > ?
@@ -250,8 +236,6 @@ func nearest(ctx context.Context, tx *sql.Tx, slug, kind string, lat, lng float6
 	return best, rows.Err()
 }
 
-// vote stores one device's vote and moves the closure to its new state.
-// Only changes a client can see (shown, extended, removed) get a new seq.
 func vote(ctx context.Context, tx *sql.Tx, id, deviceID string, blocked bool, now int64) (*Closure, error) {
 	_, err := tx.ExecContext(ctx, `INSERT INTO road_closure_votes (closure_id, device_id, blocked, voted_at)
 		VALUES (?, ?, ?, ?) ON CONFLICT(closure_id, device_id)
@@ -308,8 +292,6 @@ func vote(ctx context.Context, tx *sql.Tx, id, deviceID string, blocked bool, no
 	return &items[0], nil
 }
 
-// sweep expires overdue closures and deletes old removed ones, lazily on
-// each call, so no background job is needed.
 func sweep(ctx context.Context, tx *sql.Tx, slug string, now int64) error {
 	_, err := tx.ExecContext(ctx, `UPDATE road_closures SET state = 'expired', updated_at = ?,
 		seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM road_closures)

@@ -20,6 +20,8 @@ type Groups struct {
 	JoinLimit  *ratelimit.Limiter
 	TrustProxy bool
 	JoinIPLim  *ratelimit.Limiter
+
+	JoinGroupLim *ratelimit.Limiter
 }
 
 func (h *Groups) fail(w http.ResponseWriter, err error) {
@@ -29,9 +31,11 @@ func (h *Groups) fail(w http.ResponseWriter, err error) {
 		status = http.StatusNotFound
 	case errors.Is(err, groups.ErrInvitesOff):
 		status = http.StatusForbidden
-	case errors.Is(err, groups.ErrInvalidCode), errors.Is(err, groups.ErrBadVoucher):
+	case errors.Is(err, groups.ErrInvalidCode), errors.Is(err, groups.ErrBadVoucher),
+		errors.Is(err, groups.ErrNobodyOlder), errors.Is(err, groups.ErrVoterNotOlder):
 		status = http.StatusForbidden
-	case errors.Is(err, groups.ErrInvalidName), errors.Is(err, groups.ErrSelfKick), errors.Is(err, groups.ErrMissingProof):
+	case errors.Is(err, groups.ErrInvalidName), errors.Is(err, groups.ErrSelfKick), errors.Is(err, groups.ErrMissingProof),
+		errors.Is(err, groups.ErrCodeFormat):
 		status = http.StatusBadRequest
 	case errors.Is(err, groups.ErrNotMember):
 		status = http.StatusNotFound
@@ -50,12 +54,13 @@ func (h *Groups) Create(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name        string `json:"name"`
 		DisplayName string `json:"display_name"`
+		Code        string `json:"code"`
 	}
 	if err := httpx.Decode(r, &req); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "bad_body", err.Error())
 		return
 	}
-	g, err := h.Svc.Create(r.Context(), auth.DeviceFrom(r.Context()), req.Name, req.DisplayName)
+	g, err := h.Svc.CreateWithCode(r.Context(), auth.DeviceFrom(r.Context()), req.Name, req.DisplayName, req.Code)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -74,7 +79,7 @@ func (h *Groups) Index(w http.ResponseWriter, r *http.Request) {
 
 func (h *Groups) Join(w http.ResponseWriter, r *http.Request) {
 	device := auth.DeviceFrom(r.Context())
-	if !h.allowJoin(w, r, device) {
+	if !h.allowJoin(w, h.JoinLimit, device) || !h.allowJoin(w, h.JoinIPLim, httpx.ClientIP(r, h.TrustProxy)) {
 		return
 	}
 	var req groups.JoinRequest
@@ -83,6 +88,9 @@ func (h *Groups) Join(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.GroupID = strings.ToLower(strings.TrimSpace(req.GroupID))
+	if !h.allowJoin(w, h.JoinGroupLim, req.GroupID) {
+		return
+	}
 	g, err := h.Svc.Join(r.Context(), device, req)
 	if err != nil {
 		h.fail(w, err)
@@ -91,19 +99,14 @@ func (h *Groups) Join(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, g)
 }
 
-func (h *Groups) allowJoin(w http.ResponseWriter, r *http.Request, device string) bool {
-	for _, lim := range []struct {
-		l   *ratelimit.Limiter
-		key string
-	}{{h.JoinLimit, device}, {h.JoinIPLim, httpx.ClientIP(r, h.TrustProxy)}} {
-		if lim.l == nil {
-			continue
-		}
-		if ok, retry := lim.l.Allow(lim.key); !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
-			httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "")
-			return false
-		}
+func (h *Groups) allowJoin(w http.ResponseWriter, lim *ratelimit.Limiter, key string) bool {
+	if lim == nil {
+		return true
+	}
+	if ok, retry := lim.Allow(key); !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "")
+		return false
 	}
 	return true
 }
@@ -118,16 +121,53 @@ func (h *Groups) Show(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Groups) Invite(w http.ResponseWriter, r *http.Request) {
-	code, until, err := h.Svc.Invite(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"))
+	inv, err := h.Svc.Invite(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"))
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{
-		"group_id":    r.PathValue("id"),
-		"code":        code,
-		"valid_until": until.UTC().Format(time.RFC3339),
-	})
+	body := map[string]any{
+		"group_id":  r.PathValue("id"),
+		"code_mode": inv.Mode,
+		"code":      inv.Code,
+	}
+	if !inv.ValidUntil.IsZero() {
+		body["valid_until"] = inv.ValidUntil.UTC().Format(time.RFC3339)
+	}
+	httpx.JSON(w, http.StatusOK, body)
+}
+
+func (h *Groups) SetCode(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Code *string `json:"code"`
+		Mode string  `json:"mode"`
+	}
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "bad_body", err.Error())
+		return
+	}
+	if req.Mode != "" && req.Mode != groups.CodeModeRotating && req.Mode != groups.CodeModeFixed {
+		httpx.Error(w, http.StatusBadRequest, "bad_body", "mode must be rotating or fixed")
+		return
+	}
+	code := ""
+	if req.Code != nil {
+		code = *req.Code
+	}
+	switch {
+	case req.Mode == groups.CodeModeRotating && code != "":
+		httpx.Error(w, http.StatusBadRequest, "bad_body", "code must be empty when mode is rotating")
+		return
+	case req.Mode == groups.CodeModeFixed && code == "", req.Mode == "" && req.Code == nil:
+		httpx.Error(w, http.StatusBadRequest, "bad_body", "code is required")
+		return
+	}
+	mode, err := h.Svc.SetCode(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"), code)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]string{"code_mode": mode})
 }
 
 func (h *Groups) SetInvites(w http.ResponseWriter, r *http.Request) {

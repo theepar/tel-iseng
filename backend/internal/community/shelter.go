@@ -23,7 +23,7 @@ var (
 type Store struct {
 	db      *sql.DB
 	regions *region.Store
-	// Now is the clock for SOS summaries. Tests replace it.
+
 	Now func() time.Time
 }
 

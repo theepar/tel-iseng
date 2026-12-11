@@ -15,18 +15,14 @@ import math
 import os
 import sys
 
-# Web Mercator latitude limit.
 MAX_LAT = 85.0511287798066
-# Average size of one rendered 256px PNG tile. Override per region ("avg_tile_kb") or via --avg-kb.
 DEFAULT_AVG_TILE_KB = 15.0
 MAX_ZOOM = 22
 
 REGIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "regions.json")
 
-
 def clamp_lat(lat):
     return max(-MAX_LAT, min(MAX_LAT, lat))
-
 
 def validate_bbox(bbox):
     """Return bbox as 4 floats [minLng, minLat, maxLng, maxLat] or raise ValueError."""
@@ -41,13 +37,11 @@ def validate_bbox(bbox):
         raise ValueError("bbox needs -90 <= minLat < maxLat <= 90")
     return [min_lng, min_lat, max_lng, max_lat]
 
-
 def validate_zoom_range(min_zoom, max_zoom):
     if not (isinstance(min_zoom, int) and isinstance(max_zoom, int)):
         raise ValueError("zoom levels must be integers")
     if not (0 <= min_zoom <= max_zoom <= MAX_ZOOM):
         raise ValueError("need 0 <= min_zoom <= max_zoom <= %d" % MAX_ZOOM)
-
 
 def lonlat_to_tile_float(lng, lat, z):
     """Fractional XYZ tile coordinates of a point at zoom z."""
@@ -58,7 +52,6 @@ def lonlat_to_tile_float(lng, lat, z):
     y = (1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n
     return x, y
 
-
 def lonlat_to_tile(lng, lat, z):
     """Integer XYZ tile (x, y) containing the point, clamped to the valid range."""
     n = 2 ** z
@@ -67,7 +60,6 @@ def lonlat_to_tile(lng, lat, z):
     y = min(max(int(math.floor(fy)), 0), n - 1)
     return x, y
 
-
 def tile_to_lonlat(x, y, z):
     """(lng, lat) of the north-west corner of tile (x, y, z). x/y may be fractional."""
     n = 2 ** z
@@ -75,22 +67,18 @@ def tile_to_lonlat(x, y, z):
     lat = math.degrees(math.atan(math.sinh(math.pi * (1.0 - 2.0 * y / n))))
     return lng, lat
 
-
 def tile_bounds(x, y, z):
     """(west, south, east, north) of an XYZ tile."""
     west, north = tile_to_lonlat(x, y, z)
     east, south = tile_to_lonlat(x + 1, y + 1, z)
     return west, south, east, north
 
-
 def tile_range(bbox, z):
     """Inclusive (x_min, x_max, y_min, y_max) of tiles covering bbox at zoom z."""
     min_lng, min_lat, max_lng, max_lat = validate_bbox(bbox)
     n = 2 ** z
-    fx0, fy0 = lonlat_to_tile_float(min_lng, max_lat, z)  # north-west
-    fx1, fy1 = lonlat_to_tile_float(max_lng, min_lat, z)  # south-east
-    # A bbox edge lying exactly on a tile boundary must not pull in the neighbouring tile;
-    # eps absorbs float round-off from the projection.
+    fx0, fy0 = lonlat_to_tile_float(min_lng, max_lat, z)
+    fx1, fy1 = lonlat_to_tile_float(max_lng, min_lat, z)
     eps = 1e-9
     x_min = int(math.floor(fx0 + eps))
     y_min = int(math.floor(fy0 + eps))
@@ -101,11 +89,9 @@ def tile_range(bbox, z):
     clamp = lambda v: min(max(v, 0), n - 1)
     return clamp(x_min), clamp(x_max), clamp(y_min), clamp(y_max)
 
-
 def count_tiles(bbox, z):
     x0, x1, y0, y1 = tile_range(bbox, z)
     return (x1 - x0 + 1) * (y1 - y0 + 1)
-
 
 def iter_tiles(bbox, min_zoom, max_zoom):
     """Yield (z, x, y) for every tile covering bbox, low zoom first."""
@@ -115,7 +101,6 @@ def iter_tiles(bbox, min_zoom, max_zoom):
         for x in range(x0, x1 + 1):
             for y in range(y0, y1 + 1):
                 yield z, x, y
-
 
 def estimate(bbox, min_zoom, max_zoom, avg_tile_kb=DEFAULT_AVG_TILE_KB):
     """Tile counts and estimated size.
@@ -139,7 +124,6 @@ def estimate(bbox, min_zoom, max_zoom, avg_tile_kb=DEFAULT_AVG_TILE_KB):
         "avg_tile_kb": avg_tile_kb,
     }
 
-
 def format_estimate(est):
     lines = ["zoom      tiles   est. MB"]
     for row in est["per_zoom"]:
@@ -147,12 +131,10 @@ def format_estimate(est):
     lines.append("total %9d %9.1f   (avg %.1f KB/tile)" % (est["total_tiles"], est["size_mb"], est["avg_tile_kb"]))
     return "\n".join(lines)
 
-
 def load_regions(path=REGIONS_FILE):
     with open(path, "r", encoding="utf-8") as fh:
         data = json.load(fh)
     return data["regions"]
-
 
 def get_region(slug, path=REGIONS_FILE):
     for region in load_regions(path):
@@ -162,7 +144,6 @@ def get_region(slug, path=REGIONS_FILE):
             return region
     known = ", ".join(r.get("slug", "?") for r in load_regions(path))
     raise KeyError("unknown region %r (known: %s)" % (slug, known))
-
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="Estimate tile count and size for a bbox (no network, no rendering).")
@@ -203,7 +184,6 @@ def main(argv=None):
     if limit and est["size_mb"] > float(limit):
         print("WARNING: estimate exceeds max_size_mb=%s; shrink bbox or lower max_zoom." % limit)
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

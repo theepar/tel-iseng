@@ -60,7 +60,7 @@ func TestCleanupKeepsKeysStillInUse(t *testing.T) {
 func TestValidClientID(t *testing.T) {
 	for id, want := range map[string]bool{
 		"msg-0001_a": true, "short": false, "has space1": false, "émoji-0001": false,
-		"0123456789012345678901234567890123456789012345678901234567890123": true,
+		"0123456789012345678901234567890123456789012345678901234567890123":  true,
 		"01234567890123456789012345678901234567890123456789012345678901234": false,
 	} {
 		if validClientID(id) != want {

@@ -21,8 +21,8 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import build_mbtiles  # noqa: E402
-import tile_math  # noqa: E402
+import build_mbtiles
+import tile_math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ALLOWED_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -31,17 +31,15 @@ DEFAULT_WORKERS = 4
 MAX_WORKERS = 16
 PNG_SIGNATURE = build_mbtiles.PNG_SIGNATURE
 
-
 class HostRefused(ValueError):
     """Raised when a URL does not point at the local machine."""
-
 
 def assert_local_url(url):
     """Return url if it is http(s) on localhost/127.0.0.1/::1, else raise HostRefused."""
     try:
         parts = urllib.parse.urlsplit(url)
         host = (parts.hostname or "").lower().rstrip(".")
-        parts.port  # noqa: B018 - raises ValueError on a malformed port
+        parts.port
     except ValueError as exc:
         raise HostRefused("malformed URL %r: %s" % (url, exc))
     if parts.scheme not in ("http", "https"):
@@ -56,16 +54,13 @@ def assert_local_url(url):
         raise HostRefused("refused host %r: only localhost, 127.0.0.1 and ::1 are allowed" % host)
     return url
 
-
 def check_server_url(server):
     """Validate the base server URL and return it without a trailing slash."""
     return assert_local_url(server).rstrip("/")
 
-
 def build_tile_url(server, template, style, z, x, y):
     url = template.format(server=server, style=style, z=z, x=x, y=y)
     return assert_local_url(url)
-
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """A local server must not bounce us to another host."""
@@ -73,11 +68,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise urllib.error.HTTPError(req.full_url, code, "redirect refused -> %s" % newurl, headers, fp)
 
-
 def make_opener():
-    # Empty ProxyHandler: ignore HTTP(S)_PROXY env vars so requests go straight to localhost.
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
-
 
 def is_valid_png_file(path):
     try:
@@ -87,7 +79,6 @@ def is_valid_png_file(path):
             return fh.read(8) == PNG_SIGNATURE
     except OSError:
         return False
-
 
 def fetch_tile(opener, url, timeout=30.0, retries=3):
     """GET url (already validated as local) and return PNG bytes. Retries on 5xx/network errors."""
@@ -103,13 +94,12 @@ def fetch_tile(opener, url, timeout=30.0, retries=3):
             return data
         except urllib.error.HTTPError as exc:
             last = exc
-            if exc.code < 500:  # 4xx / refused redirect: retrying will not help
+            if exc.code < 500:
                 break
         except (urllib.error.URLError, OSError, ValueError) as exc:
             last = exc
         time.sleep(0.5 * (2 ** attempt))
     raise RuntimeError("%s: %s" % (url, last))
-
 
 def _batched(iterable, n):
     it = iter(iterable)
@@ -118,7 +108,6 @@ def _batched(iterable, n):
         if not chunk:
             return
         yield chunk
-
 
 def render_region(bbox, min_zoom, max_zoom, server, template, style, out_dir,
                   workers=DEFAULT_WORKERS, delay=0.0, timeout=30.0, log=print):
@@ -153,7 +142,7 @@ def render_region(bbox, min_zoom, max_zoom, server, template, style, out_dir,
             os.replace(tmp, path)
             with lock:
                 counters["fetched"] += 1
-        except Exception as exc:  # noqa: BLE001 - report and continue
+        except Exception as exc:
             with lock:
                 failed.append((tile, str(exc)))
         if delay:
@@ -177,7 +166,6 @@ def render_region(bbox, min_zoom, max_zoom, server, template, style, out_dir,
             raise
     return counters["fetched"], counters["skipped"], failed
 
-
 def probe_server(server, template, style, bbox, min_zoom, opener=None):
     """Fetch one tile at the bbox centre to fail fast when the server/style is wrong."""
     lng = (bbox[0] + bbox[2]) / 2.0
@@ -185,7 +173,6 @@ def probe_server(server, template, style, bbox, min_zoom, opener=None):
     x, y = tile_math.lonlat_to_tile(lng, lat, min_zoom)
     url = build_tile_url(server, template, style, min_zoom, x, y)
     fetch_tile(opener or make_opener(), url, timeout=30.0, retries=0)
-
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
@@ -209,7 +196,6 @@ def parse_args(argv=None):
     p.add_argument("--dry-run", action="store_true", help="print the tile/size estimate and exit (no network)")
     return p.parse_args(argv)
 
-
 def main(argv=None):
     args = parse_args(argv)
     try:
@@ -218,7 +204,7 @@ def main(argv=None):
         min_zoom, max_zoom = int(region["min_zoom"]), int(region["max_zoom"])
         avg_kb = args.avg_kb if args.avg_kb is not None else float(region.get("avg_tile_kb", tile_math.DEFAULT_AVG_TILE_KB))
         server = check_server_url(args.server)
-        build_tile_url(server, args.url_template, args.style, 0, 0, 0)  # validate template early
+        build_tile_url(server, args.url_template, args.style, 0, 0, 0)
     except (KeyError, ValueError, OSError) as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
@@ -278,7 +264,6 @@ def main(argv=None):
     build_mbtiles.print_report(rep, output)
     print("set regions.tiles_size_mb = %.1f when uploading" % size_mb)
     return 0 if rep.ok else 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

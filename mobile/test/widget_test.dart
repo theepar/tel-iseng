@@ -5,8 +5,9 @@ import 'package:tel_iseng/l10n/app_strings.dart';
 import 'package:tel_iseng/main.dart';
 
 void main() {
-  testWidgets('Beranda renders OSM attribution, Merapi card, and bottom nav',
-      (WidgetTester tester) async {
+  testWidgets('Beranda renders OSM attribution, Merapi card, and bottom nav', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const TelIsengApp());
 
     expect(find.text(AppStrings.merapiName), findsOneWidget);
@@ -76,9 +77,7 @@ void main() {
     expect(find.text(AppStrings.familyBroadcastSafe), findsOneWidget);
     expect(find.text(AppStrings.familyMembersTitle), findsOneWidget);
 
-    await tester.tap(
-      find.bySemanticsLabel(AppStrings.familyInfoSemanticLabel),
-    );
+    await tester.tap(find.bySemanticsLabel(AppStrings.familyInfoSemanticLabel));
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.familyInfoTitle), findsOneWidget);
     await tester.tap(find.text(AppStrings.close));
@@ -95,10 +94,7 @@ void main() {
     await tester.pump();
     expect(find.text(AppStrings.volunteerTitle), findsOneWidget);
     expect(find.text('Gunung Api'), findsOneWidget);
-    expect(
-      find.text('Distribusi Masker N95 & Logistik Posko'),
-      findsOneWidget,
-    );
+    expect(find.text('Distribusi Masker N95 & Logistik Posko'), findsOneWidget);
     await tester.tap(find.text('Distribusi Masker N95 & Logistik Posko'));
     await tester.pumpAndSettle();
     expect(find.text('14/20 orang'), findsOneWidget);

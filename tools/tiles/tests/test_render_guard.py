@@ -7,11 +7,10 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import build_mbtiles  # noqa: E402
-import render_tiles  # noqa: E402
-import tile_math  # noqa: E402
-from support import make_png  # noqa: E402
-
+import build_mbtiles
+import render_tiles
+import tile_math
+from support import make_png
 
 class HostGuardTests(unittest.TestCase):
     def test_allows_local_hosts(self):
@@ -62,12 +61,11 @@ class HostGuardTests(unittest.TestCase):
                                        render_tiles.DEFAULT_TEMPLATE, "s", tempfile.gettempdir(),
                                        workers=render_tiles.MAX_WORKERS + 1)
 
-
 class _Handler(http.server.BaseHTTPRequestHandler):
     hits = []
     redirect = False
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         type(self).hits.append(self.path)
         if type(self).redirect:
             self.send_response(302)
@@ -88,7 +86,6 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
-
 
 class LocalServerTests(unittest.TestCase):
     def setUp(self):
@@ -116,14 +113,12 @@ class LocalServerTests(unittest.TestCase):
         self.assertEqual((fetched, skipped, failed), (expected, 0, []))
         hits_first = len(_Handler.hits)
 
-        # Resume: nothing re-fetched.
         fetched, skipped, failed = render_tiles.render_region(
             self.bbox, 10, 12, self.server, render_tiles.DEFAULT_TEMPLATE, "osm-bright", out_dir,
             workers=2, log=lambda *_: None)
         self.assertEqual((fetched, skipped, failed), (0, expected, []))
         self.assertEqual(len(_Handler.hits), hits_first)
 
-        # A truncated file is re-fetched.
         z, x, y = next(tile_math.iter_tiles(self.bbox, 10, 10))
         p = os.path.join(out_dir, str(z), str(x), "%d.png" % y)
         with open(p, "wb") as fh:
@@ -158,7 +153,6 @@ class LocalServerTests(unittest.TestCase):
             workers=1, log=lambda *_: None)
         self.assertEqual(fetched, 0)
         self.assertEqual(len(failed), tile_math.count_tiles(self.bbox, 10))
-
 
 if __name__ == "__main__":
     unittest.main()

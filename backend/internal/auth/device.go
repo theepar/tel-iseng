@@ -223,8 +223,6 @@ var (
 	errBadBody  = errors.New("bad_body")
 )
 
-// Identify checks the device signature headers and returns the device ID.
-// The error text is the client-facing error code.
 func (a *Auth) Identify(r *http.Request) (string, error) {
 	id := r.Header.Get(HeaderDeviceID)
 	if id == "" {

@@ -30,7 +30,6 @@ type closureVote struct {
 	Blocked *bool `json:"blocked"`
 }
 
-// Index returns closure changes after ?since=<cursor>, or 204 when none.
 func (c Closures) Index(w http.ResponseWriter, r *http.Request) {
 	cursor, ok := parseCursor(r.URL.Query().Get("since"))
 	if !ok {
