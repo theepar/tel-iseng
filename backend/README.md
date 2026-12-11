@@ -121,6 +121,8 @@ docker compose logs -f api
 
 Container berjalan read-only sebagai user nonroot, dengan batas memori 128 MB. SQLite tersimpan di volume `db`. MBTiles dibaca dari `data/tiles/` secara read-only. Pemeriksaan kesehatan memakai `server healthcheck`, karena image distroless tidak punya shell atau curl.
 
+Jika Docker terpasang di WSL, jalankan perintah `docker compose` dari shell WSL, misalnya `cd /mnt/c/Users/<user>/Downloads/tel-iseng/backend`. API tetap bisa dibuka dari Windows di `http://localhost:8090`.
+
 Tanpa Docker, jalankan perintah yang sama dengan Go 1.27, misalnya `go run ./cmd/server keygen` lalu `go run ./cmd/server serve`.
 
 Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](http://localhost:8090/healthz). Swagger memuat aset versi tetap dari jsDelivr. [Spesifikasi JSON](internal/controllers/swagger/openapi.json) tersedia di repo dan ikut tertanam di binary.
