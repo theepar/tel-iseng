@@ -1,5 +1,9 @@
 .env
+.env.*
+.git
 var/
 data/tiles/*.mbtiles
 *.exe
 dist/
+README.md
+scripts/
