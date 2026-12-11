@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/app_data.dart';
 import '../l10n/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
@@ -7,7 +8,7 @@ import '../theme/app_theme.dart';
 enum HazardLayerFilter { all, earthquake, volcano, landslide }
 
 List<HazardSummary> filterHazardsByLayer(HazardLayerFilter filter) {
-  return HazardSummary.sampleHazards.where((hazard) {
+  return AppData.instance.hazards.where((hazard) {
     return switch (filter) {
       HazardLayerFilter.all => true,
       HazardLayerFilter.volcano => hazard.kind == HazardKind.volcano,

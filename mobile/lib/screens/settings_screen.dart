@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_data.dart';
+import '../data/models/models.dart';
+import '../data/services/family_service.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 
@@ -39,7 +42,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _preciseLocationEnabled = true;
   String _simulationSchedule = 'Belum dijadwalkan';
 
-  static const List<_EmergencyContact> _emergencyContacts = [
+  static const _medical = _EmergencyContact(
+    name: 'Layanan Medis / IGD',
+    category: 'Kesehatan',
+    phone: '119',
+    supportsSmsSos: false,
+    icon: Icons.local_hospital_outlined,
+    iconColor: Color(0xFF16A34A),
+    iconBg: Color(0xFFDCFCE7),
+  );
+
+  static _EmergencyContact _fromInfo(EmergencyContactInfo c) => switch (c.type) {
+        'bpbd' => _EmergencyContact(
+            name: c.name,
+            category: 'BPBD',
+            phone: c.phone,
+            supportsSmsSos: c.smsSos,
+            icon: Icons.support_agent,
+            iconColor: AppColors.primaryBlue,
+            iconBg: const Color(0xFFE0F0FF),
+          ),
+        'sar' => _EmergencyContact(
+            name: c.name,
+            category: 'SAR',
+            phone: c.phone,
+            supportsSmsSos: c.smsSos,
+            icon: Icons.health_and_safety,
+            iconColor: AppColors.iconRed,
+            iconBg: const Color(0xFFFFF1F2),
+          ),
+        _ => _EmergencyContact(
+            name: c.name,
+            category: c.type == 'police' ? 'Kepolisian' : c.type.toUpperCase(),
+            phone: c.phone,
+            supportsSmsSos: c.smsSos,
+            icon: Icons.local_police_outlined,
+            iconColor: const Color(0xFF1E293B),
+            iconBg: const Color(0xFFF1F5F9),
+          ),
+      };
+
+  List<_EmergencyContact> get _emergencyContacts {
+    final data = AppData.instance;
+    if (!data.isLive) return _demoContacts;
+    return [...data.contacts.map(_fromInfo), _medical];
+  }
+
+  bool get _live => AppData.instance.isLive;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_live) return;
+    final store = AppData.instance.store;
+    _bypassDnd = store.getBool('settings.bypass_dnd', true);
+    _flashAndVibrate = store.getBool('settings.flash_vibrate', true);
+    _preciseLocationEnabled = AppData.instance.useGps;
+    _simulationSchedule =
+        store.getString('settings.simulation_schedule') ?? _simulationSchedule;
+    final saved = store.getMapList('settings.checklist');
+    if (saved.isNotEmpty) {
+      _checklist
+        ..clear()
+        ..addAll([
+          for (final item in saved)
+            (label: '${item['label'] ?? ''}', checked: item['checked'] == true),
+        ]);
+    }
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    final wasPrecise = _preciseLocationEnabled;
+    super.setState(fn);
+    if (!_live) return;
+    final store = AppData.instance.store;
+    store.setBool('settings.bypass_dnd', _bypassDnd);
+    store.setBool('settings.flash_vibrate', _flashAndVibrate);
+    store.setString('settings.simulation_schedule', _simulationSchedule);
+    store.setJson('settings.checklist', [
+      for (final item in _checklist)
+        {'label': item.label, 'checked': item.checked},
+    ]);
+    if (wasPrecise != _preciseLocationEnabled) {
+      AppData.instance.setUseGps(_preciseLocationEnabled);
+    }
+  }
+
+  static const List<_EmergencyContact> _demoContacts = [
     _EmergencyContact(
       name: 'BPBD Kabupaten',
       category: 'BPBD',
@@ -177,6 +267,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'Status aman beserta posisi terakhir Anda akan dikirim ke seluruh anggota Lingkar Keluarga.',
     );
     if (!mounted || !ok) return;
+    if (_live) await AppData.instance.family.setMyStatus(MemberStatus.safe);
+    if (!mounted) return;
     _showSnack(AppStrings.familyBroadcastSent);
   }
 
@@ -187,6 +279,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'Perangkat akan membunyikan sirine dan getaran pola SOS untuk menguji kesiapan alarm.',
     );
     if (!mounted || !ok) return;
+    if (_live) {
+      final notifications = AppData.instance.notifications;
+      await notifications.requestPermission();
+      await notifications.show(
+        id: 1,
+        title: 'Uji Alarm ${AppStrings.appName}',
+        body: 'Ini simulasi. Notifikasi peringatan berfungsi.',
+      );
+    }
+    if (!mounted) return;
     _showSnack(AppStrings.settingsTestAlarmMsg);
   }
 
@@ -199,6 +301,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       isDestructive: true,
     );
     if (!mounted || !ok) return;
+    await AppData.instance.purgeMagmaCache();
+    if (!mounted) return;
     _showSnack(AppStrings.settingsPurgeMagmaDone);
   }
 

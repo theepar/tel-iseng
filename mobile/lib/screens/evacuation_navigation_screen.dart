@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../data/app_data.dart';
+import '../data/format.dart';
+import '../data/services/family_service.dart';
 import '../l10n/app_strings.dart';
+import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
 
 class _NavStep {
@@ -26,7 +30,9 @@ class _NavStep {
 }
 
 class EvacuationNavigationScreen extends StatefulWidget {
-  const EvacuationNavigationScreen({super.key});
+  const EvacuationNavigationScreen({super.key, this.hazard});
+
+  final HazardSummary? hazard;
 
   @override
   State<EvacuationNavigationScreen> createState() =>
@@ -41,7 +47,78 @@ class _EvacuationNavigationScreenState
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
 
-  static const List<_NavStep> _steps = [
+  late final List<_NavStep> _steps = _buildSteps();
+
+  List<_NavStep> _buildSteps() {
+    final data = AppData.instance;
+    if (!data.isLive) return _demoSteps;
+    final hazard = widget.hazard;
+    final user = data.userPosition;
+    final route = hazard?.officialRoute ?? const <LatLng>[];
+    final shelter = hazard?.shelterPoint ?? (route.isEmpty ? null : route.last);
+    if (shelter == null) {
+      return [
+        _NavStep(
+          instruction: 'Belum ada titik aman di data wilayah',
+          street: hazard?.routeNote ?? 'Ikuti arahan petugas setempat',
+          distanceLabel: '-',
+          durationLabel: '-',
+          remainingTime: '-',
+          remainingDistance: '-',
+          point: user,
+        ),
+      ];
+    }
+    final path = [
+      user,
+      ...(route.length >= 2 ? route : [shelter]),
+    ];
+    const distance = Distance();
+    final cumulative = <double>[0];
+    for (var i = 1; i < path.length; i++) {
+      cumulative.add(
+        cumulative.last + distance.as(LengthUnit.Meter, path[i - 1], path[i]),
+      );
+    }
+    final total = cumulative.last;
+    final picks = <int>{
+      1,
+      if (path.length > 3) (path.length - 1) ~/ 3,
+      if (path.length > 4) 2 * (path.length - 1) ~/ 3,
+      path.length - 1,
+    }.toList()..sort();
+    String minutes(double m) =>
+        '${(m / 1000 / 4.5 * 60).ceil().clamp(1, 1 << 20)} mnt';
+    final steps = <_NavStep>[];
+    var previous = 0.0;
+    for (var k = 0; k < picks.length; k++) {
+      final i = picks[k];
+      final segment = cumulative[i] - previous;
+      final remaining = total - previous;
+      previous = cumulative[i];
+      final last = k == picks.length - 1;
+      steps.add(
+        _NavStep(
+          instruction: last
+              ? 'Tiba di titik aman'
+              : k == 0
+              ? 'Menuju jalur evakuasi resmi'
+              : 'Ikuti jalur evakuasi resmi',
+          street: last
+              ? (hazard?.shelterAddress ?? 'Titik aman')
+              : (hazard?.routeNote ?? 'Jalur evakuasi'),
+          distanceLabel: formatKm(segment / 1000),
+          durationLabel: minutes(segment),
+          remainingTime: minutes(remaining),
+          remainingDistance: formatKm(remaining / 1000),
+          point: path[i],
+        ),
+      );
+    }
+    return steps;
+  }
+
+  static const List<_NavStep> _demoSteps = [
     _NavStep(
       instruction: 'Menuju jalan arteri menghindari gang sempit',
       street: 'Jl. Raya Tajem',
@@ -93,6 +170,8 @@ class _EvacuationNavigationScreenState
   }
 
   void _markSafeAtShelter() {
+    final data = AppData.instance;
+    if (data.isLive) data.family.setMyStatus(MemberStatus.safe);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(AppStrings.activeNavMarkedSafeMsg),

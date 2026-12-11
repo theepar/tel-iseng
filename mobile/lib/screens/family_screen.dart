@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_data.dart';
+import '../data/format.dart';
+import '../data/services/family_service.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 
@@ -8,6 +11,7 @@ enum FamilyMemberStatus { safe, evacuating, checkIn }
 
 class _FamilyMember {
   const _FamilyMember({
+    this.deviceId,
     required this.initial,
     required this.name,
     required this.lastUpdated,
@@ -16,6 +20,7 @@ class _FamilyMember {
     required this.status,
   });
 
+  final String? deviceId;
   final String initial;
   final String name;
   final String lastUpdated;
@@ -28,6 +33,7 @@ class _FamilyMember {
     String? lastUpdated,
   }) {
     return _FamilyMember(
+      deviceId: deviceId,
       initial: initial,
       name: name,
       lastUpdated: lastUpdated ?? this.lastUpdated,
@@ -46,7 +52,55 @@ class FamilyScreen extends StatefulWidget {
 }
 
 class _FamilyScreenState extends State<FamilyScreen> {
-  final List<_FamilyMember> _members = [
+  @override
+  void initState() {
+    super.initState();
+    AppData.instance.addListener(_onDataChanged);
+  }
+
+  @override
+  void dispose() {
+    AppData.instance.removeListener(_onDataChanged);
+    super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _live => AppData.instance.isLive;
+
+  FamilyService get _family => AppData.instance.family;
+
+  static FamilyMemberStatus _fromService(MemberStatus s) =>
+      FamilyMemberStatus.values.byName(s.name);
+
+  static MemberStatus _toService(FamilyMemberStatus s) =>
+      MemberStatus.values.byName(s.name);
+
+  List<_FamilyMember> get _members {
+    if (!_live) return _demoMembers;
+    return [
+      for (final m in _family.otherMembers)
+        () {
+          final state = _family.stateOf(m.deviceId);
+          final name = m.displayName.isEmpty ? 'Anggota' : m.displayName;
+          return _FamilyMember(
+            deviceId: m.deviceId,
+            initial: name.characters.first.toUpperCase(),
+            name: name,
+            lastUpdated: state != null
+                ? formatAgo(state.updatedAt)
+                : 'Bergabung ${formatAgo(DateTime.fromMillisecondsSinceEpoch(m.joinedAt * 1000))}',
+            location: 'Lokasi tidak dibagikan',
+            distance: '-',
+            status: _fromService(state?.status ?? MemberStatus.checkIn),
+          );
+        }(),
+    ];
+  }
+
+  final List<_FamilyMember> _demoMembers = [
     const _FamilyMember(
       initial: 'S',
       name: 'Sari Wulandari',
@@ -74,8 +128,46 @@ class _FamilyScreenState extends State<FamilyScreen> {
   ];
 
   // Includes user as the 4th member in the summary card (1 check-in by default)
-  FamilyMemberStatus _myStatus = FamilyMemberStatus.checkIn;
-  String _inviteCode = 'K7M2P9';
+  FamilyMemberStatus _demoMyStatus = FamilyMemberStatus.checkIn;
+  String _demoInviteCode = 'K7M2P9';
+
+  FamilyMemberStatus get _myStatus =>
+      _live ? _fromService(_family.myStatus) : _demoMyStatus;
+
+  set _myStatus(FamilyMemberStatus value) {
+    if (_live) {
+      _family.setMyStatus(_toService(value));
+    } else {
+      _demoMyStatus = value;
+    }
+  }
+
+  String get _inviteCode =>
+      _live ? (_family.shareToken ?? '------') : _demoInviteCode;
+
+  set _inviteCode(String value) {
+    if (!_live) _demoInviteCode = value;
+  }
+
+  Future<String?> _loadInviteCode() async {
+    if (!_live) return null;
+    if (!_family.hasGroup) {
+      final name = _family.myDisplayName.isEmpty
+          ? 'Saya'
+          : _family.myDisplayName;
+      await _family.create(familyName: 'Keluarga', displayName: name);
+    } else if (_family.shareToken == null) {
+      await _family.refresh();
+    }
+    return _family.shareToken;
+  }
+
+  String _familyErrorText(String? code) => switch (code) {
+        'bad_token' => 'Kode tidak valid. Gunakan kode lengkap, misalnya ABCDE23456-K7M2P9.',
+        'network' || 'timeout' => 'Tidak ada koneksi. Coba lagi saat ada sinyal.',
+        'rate_limited' => 'Terlalu banyak percobaan. Tunggu beberapa menit.',
+        _ => 'Gagal bergabung. Kode salah, kedaluwarsa, atau undangan ditutup.',
+      };
 
   int get _safeCount =>
       _members.where((m) => m.status == FamilyMemberStatus.safe).length +
@@ -100,6 +192,11 @@ class _FamilyScreenState extends State<FamilyScreen> {
   }
 
   void _markMemberSafe(int index) {
+    final deviceId = _members[index].deviceId;
+    if (_live && deviceId != null) {
+      _family.setStatus(deviceId, MemberStatus.safe);
+      return;
+    }
     setState(() {
       _members[index] = _members[index].copyWith(
         status: FamilyMemberStatus.safe,
@@ -211,7 +308,26 @@ class _FamilyScreenState extends State<FamilyScreen> {
       ),
       builder: (_) => _FamilyCodeSetupSheet(
         inviteCode: _inviteCode,
-        onJoinedWithCode: (code, displayName) {
+        loadInviteCode: _live ? _loadInviteCode : null,
+        onJoinedWithCode: (code, displayName) async {
+          if (_live) {
+            final messenger = ScaffoldMessenger.of(context);
+            final ok = await _family.join(
+              token: code,
+              displayName: displayName.isEmpty ? 'Anggota Keluarga' : displayName,
+            );
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  ok
+                      ? AppStrings.familyJoinedSuccess
+                      : _familyErrorText(_family.lastError),
+                ),
+                duration: const Duration(seconds: 3),
+              ),
+            );
+            return;
+          }
           setState(() {
             _inviteCode = code;
             if (displayName.isNotEmpty) {
@@ -735,9 +851,11 @@ class _FamilyCodeSetupSheet extends StatefulWidget {
   const _FamilyCodeSetupSheet({
     required this.inviteCode,
     required this.onJoinedWithCode,
+    this.loadInviteCode,
   });
 
   final String inviteCode;
+  final Future<String?> Function()? loadInviteCode;
   final void Function(String code, String displayName) onJoinedWithCode;
 
   @override
@@ -748,6 +866,15 @@ class _FamilyCodeSetupSheetState extends State<_FamilyCodeSetupSheet> {
   final TextEditingController _codeController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
   bool _joinTab = true;
+  late String _inviteCode = widget.inviteCode;
+
+  Future<void> _openShareTab() async {
+    setState(() => _joinTab = false);
+    final loader = widget.loadInviteCode;
+    if (loader == null) return;
+    final code = await loader();
+    if (mounted && code != null) setState(() => _inviteCode = code);
+  }
 
   @override
   void dispose() {
@@ -818,7 +945,7 @@ class _FamilyCodeSetupSheetState extends State<_FamilyCodeSetupSheet> {
                   child: _SheetModeTab(
                     label: AppStrings.familyCodeTabShare,
                     selected: !_joinTab,
-                    onTap: () => setState(() => _joinTab = false),
+                    onTap: _openShareTab,
                   ),
                 ),
               ],
@@ -882,7 +1009,7 @@ class _FamilyCodeSetupSheetState extends State<_FamilyCodeSetupSheet> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
-                  widget.inviteCode,
+                  _inviteCode,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 24,
@@ -912,7 +1039,7 @@ class _FamilyCodeSetupSheetState extends State<_FamilyCodeSetupSheet> {
                     ),
                   ),
                   onPressed: () {
-                    Clipboard.setData(ClipboardData(text: widget.inviteCode));
+                    Clipboard.setData(ClipboardData(text: _inviteCode));
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(

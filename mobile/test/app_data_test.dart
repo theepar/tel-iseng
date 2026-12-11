@@ -1,0 +1,143 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tel_iseng/data/app_data.dart';
+import 'package:tel_iseng/data/store/local_store.dart';
+import 'package:tel_iseng/models/hazard_summary.dart';
+
+Map<String, dynamic> _pack() => {
+  'data_version': 'v1',
+  'region': {
+    'slug': 'magelang-sleman',
+    'name': 'Magelang + Sleman',
+    'center': [110.4, -7.6],
+    'volcano_codes': ['MER'],
+  },
+  'shelters': [
+    {
+      'id': 'barak',
+      'name': 'Barak A',
+      'type': 'shelter',
+      'lat': -7.70,
+      'lng': 110.42,
+      'capacity': 800,
+      'address': 'Desa A',
+      'active': true,
+    },
+    {
+      'id': 'posko',
+      'name': 'Posko 1',
+      'type': 'posko',
+      'lat': -7.64,
+      'lng': 110.39,
+      'capacity': 50,
+      'address': 'Kec C',
+      'needs': 'Air, Masker',
+      'active': true,
+    },
+  ],
+  'routes': [
+    {
+      'id': 'r1',
+      'name': 'Jalur A',
+      'to_shelter': 'barak',
+      'notes': 'Lewat jalan desa',
+      'hazard_types': ['volcano'],
+      'active': true,
+      'geometry': {
+        'type': 'LineString',
+        'coordinates': [
+          [110.43, -7.62],
+          [110.42, -7.70],
+        ],
+      },
+      'distance_m': 6900,
+      'est_walk_min': 93,
+    },
+  ],
+  'contacts': [
+    {
+      'id': 'c1',
+      'name': 'BPBD',
+      'type': 'bpbd',
+      'phone': '0800',
+      'sms_sos': true,
+    },
+  ],
+  'hazard_zones': [],
+};
+
+void main() {
+  test('live data builds hazard cards, evacuation plan and history', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    await store.setJson('sync.magelang-sleman.pack', _pack());
+    await store.setJson('sync.magelang-sleman.magma', {
+      'fetched_at': '2026-12-11T10:00:00Z',
+      'volcano_levels': [
+        {
+          'code': 'MER',
+          'name': 'Merapi',
+          'level': 3,
+          'status': 'Siaga',
+          'since': '2026-12-01 08:00:00',
+          'lat': -7.5407,
+          'lng': 110.4457,
+          'danger_radius_km': 7,
+          'rekomendasi': 'Jauhi 7 km',
+        },
+        {
+          'code': 'KLD',
+          'name': 'Kelud',
+          'level': 2,
+          'lat': -7.93,
+          'lng': 112.31,
+        },
+      ],
+      'latest_earthquake': {
+        'id': 'eq1',
+        'datetime': '2026-12-11 09:00:00',
+        'magnitude': 4.2,
+        'kedalaman': '10 km',
+        'lat': -8.1,
+        'lng': 110.3,
+        'berpotensi_tsunami': false,
+      },
+      'latest_eruption': null,
+      'latest_ground_movement': null,
+    });
+
+    final data = AppData.offline(store);
+    final hazards = data.hazards;
+    expect(
+      hazards.map((h) => h.name),
+      containsAll(['Gunung Merapi', 'Gempa M 4.2']),
+    );
+    expect(hazards.any((h) => h.name.contains('Kelud')), isFalse);
+
+    final merapi = hazards.firstWhere((h) => h.kind == HazardKind.volcano);
+    expect(merapi.requiresEvacuation, isTrue);
+    expect(merapi.safeRadiusKm, 7);
+    expect(merapi.scaleValue, 'Level III');
+    expect(merapi.officialRoute, hasLength(2));
+    expect(merapi.evacTime, '93 mnt');
+    expect(merapi.evacCapacity, '800 slot');
+    expect(merapi.shelterAddress, contains('Barak A'));
+
+    expect(data.evacuationTarget.name, 'Gunung Merapi');
+    expect(data.history, hasLength(2));
+    expect(data.contacts.single.smsSos, isTrue);
+    expect(data.shelters, hasLength(2));
+  });
+
+  test('no magma data gives an honest fallback target', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    await store.setJson('sync.magelang-sleman.pack', _pack());
+    final data = AppData.offline(store);
+    expect(data.hazards, isEmpty);
+    expect(data.latestHazard, isNull);
+    final target = data.evacuationTarget;
+    expect(target.requiresEvacuation, isFalse);
+    expect(target.name, 'Magelang + Sleman');
+  });
+}

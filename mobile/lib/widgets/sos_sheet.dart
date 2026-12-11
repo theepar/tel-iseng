@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/app_data.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 
@@ -84,6 +85,7 @@ class _SosSheetState extends State<SosSheet> {
         setState(() {
           _phase = _SosPhase.sent;
         });
+        unawaited(AppData.instance.reportSos());
       } else {
         setState(() {
           _countdownSeconds -= 1;

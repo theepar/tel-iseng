@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+import '../data/app_data.dart';
 import '../l10n/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
@@ -19,11 +20,39 @@ class _HomeScreenState extends State<HomeScreen> {
   final MapController _mapController = MapController();
 
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
-  HazardSummary? _selectedHazard = HazardSummary.latestHazard;
+  HazardSummary? _selectedHazard = AppData.instance.latestHazard;
+  bool _userDismissed = false;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
   static const double _initialZoom = 9.8;
+
+  @override
+  void initState() {
+    super.initState();
+    AppData.instance.addListener(_onDataChanged);
+  }
+
+  @override
+  void dispose() {
+    AppData.instance.removeListener(_onDataChanged);
+    super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (!mounted) return;
+    setState(() {
+      final current = _selectedHazard;
+      if (current != null) {
+        _selectedHazard = AppData.instance.hazards
+            .where((h) => h.name == current.name)
+            .firstOrNull;
+      }
+      if (_selectedHazard == null && !_userDismissed) {
+        _selectedHazard = AppData.instance.latestHazard;
+      }
+    });
+  }
 
   void _selectHazard(HazardSummary hazard) {
     setState(() => _selectedHazard = hazard);
@@ -55,13 +84,16 @@ class _HomeScreenState extends State<HomeScreen> {
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: HazardSummary.merapiSample.center,
+            initialCenter: AppData.instance.mapCenter,
             initialZoom: _initialZoom,
             minZoom: _minZoom,
             maxZoom: _maxZoom,
             onTap: (_, _) {
               if (_selectedHazard != null) {
-                setState(() => _selectedHazard = null);
+                setState(() {
+                  _selectedHazard = null;
+                  _userDismissed = true;
+                });
               }
             },
           ),
@@ -128,7 +160,10 @@ class _HomeScreenState extends State<HomeScreen> {
             child: HazardInfoCard(
               key: ValueKey(selectedHazard.name),
               summary: selectedHazard,
-              onSwipeDown: () => setState(() => _selectedHazard = null),
+              onSwipeDown: () => setState(() {
+                _selectedHazard = null;
+                _userDismissed = true;
+              }),
             ),
           ),
       ],

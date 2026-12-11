@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/app_data.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 
@@ -39,7 +40,58 @@ class VolunteerScreen extends StatefulWidget {
 class _VolunteerScreenState extends State<VolunteerScreen> {
   int? _expandedIndex;
 
-  static const List<_VolunteerTask> _tasks = [
+  @override
+  void initState() {
+    super.initState();
+    AppData.instance.addListener(_onDataChanged);
+  }
+
+  @override
+  void dispose() {
+    AppData.instance.removeListener(_onDataChanged);
+    super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (mounted) setState(() {});
+  }
+
+  static List<String> _splitNeeds(String needs) => needs
+      .split(RegExp(r'[,;\n]'))
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
+
+  List<_VolunteerTask> get _tasks {
+    final data = AppData.instance;
+    if (!data.isLive) return _demoTasks;
+    final forums = data.poskoForums;
+    if (forums.isNotEmpty) {
+      return [
+        for (final f in forums)
+          _VolunteerTask(
+            title: f.name,
+            location: f.address.isEmpty ? f.description : f.address,
+            filledCount: 0,
+            totalCount: (data.shelterById(f.poskoId)?.capacity ?? 0).clamp(1, 1 << 20),
+            logistics: _splitNeeds(f.needs),
+            priorityTag: f.open ? 'Buka' : 'Ditutup',
+          ),
+      ];
+    }
+    return [
+      for (final s in data.shelters.where((s) => s.type == 'posko'))
+        _VolunteerTask(
+          title: s.name,
+          location: s.address,
+          filledCount: 0,
+          totalCount: s.capacity.clamp(1, 1 << 20),
+          logistics: _splitNeeds(s.needs),
+        ),
+    ];
+  }
+
+  static const List<_VolunteerTask> _demoTasks = [
     _VolunteerTask(
       hazardTag: 'Gunung Api',
       hazardIcon: Icons.volcano,

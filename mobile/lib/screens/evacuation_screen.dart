@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../data/app_data.dart';
 import '../l10n/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
@@ -23,14 +24,46 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
 
   EvacuationFilter _selectedFilter = EvacuationFilter.shelter;
   HazardLayerFilter _selectedHazardLayer = HazardLayerFilter.all;
-  HazardSummary? _selectedHazard = HazardSummary.sampleHazards.first;
+  HazardSummary? _selectedHazard = AppData.instance.evacuationTarget;
+  bool _userDismissed = false;
   double _dragOffsetY = 0;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
   static const double _initialZoom = 10.5;
 
-  static const LatLng _userPosition = LatLng(-7.6267, 110.4567);
+  LatLng get _userPosition => AppData.instance.userPosition;
+
+  @override
+  void initState() {
+    super.initState();
+    AppData.instance.addListener(_onDataChanged);
+  }
+
+  @override
+  void dispose() {
+    AppData.instance.removeListener(_onDataChanged);
+    super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (!mounted) return;
+    setState(() {
+      final current = _selectedHazard;
+      if (current != null) {
+        final data = AppData.instance;
+        _selectedHazard = data.hazards
+                .where((h) => h.name == current.name)
+                .firstOrNull ??
+            (data.evacuationTarget.name == current.name
+                ? data.evacuationTarget
+                : null);
+      }
+      if (_selectedHazard == null && !_userDismissed) {
+        _selectedHazard = AppData.instance.evacuationTarget;
+      }
+    });
+  }
 
   double _distanceToSelectedKm(HazardSummary hazard) {
     const distance = Distance();
@@ -54,7 +87,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
   void _startNavigation() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const EvacuationNavigationScreen(),
+        builder: (_) => EvacuationNavigationScreen(hazard: _selectedHazard),
       ),
     );
   }
@@ -71,7 +104,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: HazardSummary.merapiSample.center,
+            initialCenter: AppData.instance.mapCenter,
             initialZoom: _initialZoom,
             minZoom: _minZoom,
             maxZoom: _maxZoom,
@@ -79,6 +112,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
               if (_selectedHazard != null) {
                 setState(() {
                   _selectedHazard = null;
+                  _userDismissed = true;
                   _dragOffsetY = 0;
                 });
               }
@@ -266,6 +300,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
                 if (_dragOffsetY > 48 || velocity > 150) {
                   setState(() {
                     _selectedHazard = null;
+                    _userDismissed = true;
                     _dragOffsetY = 0;
                   });
                 } else {

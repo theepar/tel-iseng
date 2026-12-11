@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/app_data.dart';
 import 'l10n/app_strings.dart';
 import 'screens/disaster_history_screen.dart';
 import 'screens/evacuation_screen.dart';
@@ -10,7 +11,7 @@ import 'screens/volunteer_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/tel_iseng_bottom_nav.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -18,6 +19,7 @@ void main() {
       statusBarIconBrightness: Brightness.dark,
     ),
   );
+  await AppData.init();
   runApp(const TelIsengApp());
 }
 

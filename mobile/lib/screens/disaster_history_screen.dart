@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../data/app_data.dart';
 import '../l10n/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
@@ -48,6 +49,35 @@ class _DisasterEvent {
   final double distanceKm;
   final int occurredMinutesAgo;
 
+  factory _DisasterEvent.fromLive(HazardEvent e) {
+    final s = e.summary;
+    final (category, label, icon) = switch (s.kind) {
+      HazardKind.volcano => (_HistoryFilter.volcano, 'Gunung Api', Icons.volcano),
+      HazardKind.earthquake => (_HistoryFilter.earthquake, 'Gempa', Icons.waves),
+      HazardKind.landslide => (_HistoryFilter.landslide, 'Longsor', Icons.terrain),
+    };
+    return _DisasterEvent(
+      category: category,
+      hazardLabel: label,
+      hazardIcon: icon,
+      statusLabel: e.statusLabel,
+      isAlertRed: e.isAlertRed,
+      timestampLabel: e.timestampLabel,
+      title: s.name,
+      locationAndDistance: s.regionLabel.isEmpty
+          ? s.distanceValue
+          : '${s.regionLabel} · ${s.distanceValue}',
+      description: s.advisoryText,
+      isRecent24h: DateTime.now().difference(e.occurredAt).inHours < 24,
+      center: s.center,
+      timeValue: s.timeValue,
+      scaleValue: s.scaleValue,
+      distanceValue: s.distanceValue,
+      distanceKm: e.distanceKm,
+      occurredMinutesAgo: s.occurredMinutesAgo,
+    );
+  }
+
   HazardSummary toHazardSummary() {
     final lat = center.latitude.abs().toStringAsFixed(4);
     final lng = center.longitude.abs().toStringAsFixed(4);
@@ -63,6 +93,12 @@ class _DisasterEvent {
       timeValue: timeValue,
       scaleValue: scaleValue,
       distanceValue: distanceValue,
+      kind: switch (category) {
+        _HistoryFilter.earthquake => HazardKind.earthquake,
+        _HistoryFilter.landslide => HazardKind.landslide,
+        _ => HazardKind.volcano,
+      },
+      occurredMinutesAgo: occurredMinutesAgo,
     );
   }
 }
@@ -77,7 +113,29 @@ class DisasterHistoryScreen extends StatefulWidget {
 class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
   _HistoryFilter _selectedFilter = _HistoryFilter.all;
 
-  static const List<_DisasterEvent> _events = [
+  @override
+  void initState() {
+    super.initState();
+    AppData.instance.addListener(_onDataChanged);
+  }
+
+  @override
+  void dispose() {
+    AppData.instance.removeListener(_onDataChanged);
+    super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (mounted) setState(() {});
+  }
+
+  List<_DisasterEvent> get _events {
+    final data = AppData.instance;
+    if (!data.isLive) return _demoEvents;
+    return data.history.map(_DisasterEvent.fromLive).toList();
+  }
+
+  static const List<_DisasterEvent> _demoEvents = [
     _DisasterEvent(
       category: _HistoryFilter.volcano,
       hazardLabel: 'Gunung Api',
