@@ -54,10 +54,27 @@ abstract final class AppStrings {
       'Perangkat di sekitar akan meneruskan sinyal Anda secara otomatis.';
   static const String close = 'Tutup';
 
-  // Placeholder tab screens
+  // Evacuation screen
   static const String evacuationTitle = 'Rute Evakuasi';
-  static const String evacuationSubtitle =
-      'Rute resmi — perhatikan kondisi jalan. Peta dan posko tersedia secara offline.';
+  static const String evacuationPillRoute = 'Rute Evakuasi';
+  static const String evacuationPillSafeDistance = 'Jarak Aman';
+  static const String evacuationPillShelter = 'Posko';
+  static const String evacuationMetricTimeValue = '8 mnt';
+  static const String evacuationMetricTimeLabel = 'Estimasi';
+  static const String evacuationMetricDistanceValue = '2.4 km';
+  static const String evacuationMetricDistanceLabel = 'Jarak Rute';
+  static const String evacuationMetricCapacityValue = '285 slot';
+  static const String evacuationMetricCapacityLabel = 'Kapasitas';
+  static const String evacuationCardTitle = 'Rute Menuju Posko';
+  static const String evacuationShelterAddress =
+      'Barak Pengungsian Glagaharjo — Jl. Cangkringan KM 4, Sleman';
+  static const String evacuationRouteNote =
+      'Jalur aspal lebar, bebas guguran & tidak melintasi sungai lahar.';
+  static const String evacuationOfficialDisclaimer =
+      'Rute resmi — perhatikan kondisi jalan';
+  static const String evacuationStartButton = 'Mulai Navigasi Evakuasi';
+  static const String evacuationNavStarted =
+      'Menampilkan rute resmi ke Barak Pengungsian Glagaharjo.';
   static const String familyTitle = 'Kelompok Keluarga';
   static const String familySubtitle =
       'Bagikan status, lokasi terakhir, dan obrolan terenkripsi dengan keluarga.';

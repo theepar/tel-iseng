@@ -32,6 +32,12 @@ void main() {
 
     await tester.tap(find.text(AppStrings.navEvacuation));
     await tester.pump();
-    expect(find.text(AppStrings.evacuationTitle), findsOneWidget);
+    expect(find.text(AppStrings.evacuationCardTitle), findsOneWidget);
+    expect(find.text(AppStrings.evacuationStartButton), findsOneWidget);
+    expect(find.text(AppStrings.evacuationMetricTimeValue), findsOneWidget);
+    expect(find.text(AppStrings.evacuationMetricDistanceValue), findsOneWidget);
+    expect(find.text(AppStrings.evacuationMetricCapacityValue), findsOneWidget);
+    expect(find.text(AppStrings.evacuationPillSafeDistance), findsOneWidget);
+    expect(find.text(AppStrings.evacuationPillShelter), findsOneWidget);
   });
 }
