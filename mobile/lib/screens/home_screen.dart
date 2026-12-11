@@ -5,9 +5,8 @@ import '../l10n/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hazard_info_card.dart';
+import '../widgets/hazard_layer_sheet.dart';
 import '../widgets/map_controls.dart';
-
-enum HazardLayerFilter { all, earthquake, volcano, landslide }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -20,10 +19,16 @@ class _HomeScreenState extends State<HomeScreen> {
   final MapController _mapController = MapController();
 
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
+  HazardSummary? _selectedHazard = HazardSummary.sampleHazards.first;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
-  static const double _initialZoom = 10.5;
+  static const double _initialZoom = 9.8;
+
+  void _selectHazard(HazardSummary hazard) {
+    setState(() => _selectedHazard = hazard);
+    _mapController.move(hazard.center, 11.5);
+  }
 
   void _zoomBy(double delta) {
     final camera = _mapController.camera;
@@ -32,137 +37,60 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openLayersSheet() {
-    final sheetMinHeight = MediaQuery.sizeOf(context).height * 0.31;
-    showModalBottomSheet<void>(
+    showHazardLayerSheet(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: AppColors.surfaceWhite,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            void selectLayer(HazardLayerFilter filter) {
-              setModalState(() => _selectedLayer = filter);
-              setState(() => _selectedLayer = filter);
-            }
-
-            return ConstrainedBox(
-              constraints: BoxConstraints(minHeight: sheetMinHeight),
-              child: SizedBox(
-                width: double.infinity,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          AppStrings.mapLayerTitle,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryBlue,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          AppStrings.mapLayerSubtitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            _LayerFilterChip(
-                              icon: Icons.layers,
-                              label: AppStrings.layerAll,
-                              selected: _selectedLayer == HazardLayerFilter.all,
-                              onTap: () => selectLayer(HazardLayerFilter.all),
-                            ),
-                            _LayerFilterChip(
-                              icon: Icons.domain,
-                              label: AppStrings.layerEarthquake,
-                              selected:
-                                  _selectedLayer ==
-                                  HazardLayerFilter.earthquake,
-                              onTap: () =>
-                                  selectLayer(HazardLayerFilter.earthquake),
-                            ),
-                            _LayerFilterChip(
-                              icon: Icons.volcano,
-                              label: AppStrings.layerVolcano,
-                              selected:
-                                  _selectedLayer == HazardLayerFilter.volcano,
-                              onTap: () =>
-                                  selectLayer(HazardLayerFilter.volcano),
-                            ),
-                            _LayerFilterChip(
-                              icon: Icons.landslide,
-                              label: AppStrings.layerLandslide,
-                              selected:
-                                  _selectedLayer == HazardLayerFilter.landslide,
-                              onTap: () =>
-                                  selectLayer(HazardLayerFilter.landslide),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      selectedLayer: _selectedLayer,
+      onLayerSelected: (filter) => setState(() => _selectedLayer = filter),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
-    const summary = HazardSummary.merapiSample;
+    final visibleHazards = filterHazardsByLayer(_selectedLayer);
+    final selectedHazard = _selectedHazard;
 
     return Stack(
       children: [
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: summary.center,
+            initialCenter: HazardSummary.merapiSample.center,
             initialZoom: _initialZoom,
             minZoom: _minZoom,
             maxZoom: _maxZoom,
+            onTap: (_, _) {
+              if (_selectedHazard != null) {
+                setState(() => _selectedHazard = null);
+              }
+            },
           ),
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'id.teliseng.tel_iseng',
             ),
-            if (_selectedLayer == HazardLayerFilter.all ||
-                _selectedLayer == HazardLayerFilter.volcano)
-              MarkerLayer(
-                markers: [
+            MarkerLayer(
+              markers: [
+                for (final hazard in visibleHazards)
                   Marker(
-                    point: summary.center,
-                    width: 36,
-                    height: 36,
-                    child: const Icon(
-                      Icons.warning_amber_rounded,
-                      color: AppColors.iconRed,
-                      size: 32,
+                    point: hazard.center,
+                    width: 44,
+                    height: 44,
+                    child: Semantics(
+                      button: true,
+                      label: 'Pinpoint ${hazard.name}',
+                      child: GestureDetector(
+                        onTap: () => _selectHazard(hazard),
+                        child: _HazardPinMarker(
+                          hazard: hazard,
+                          selected: selectedHazard?.name == hazard.name,
+                        ),
+                      ),
                     ),
                   ),
-                ],
-              ),
+              ],
+            ),
           ],
         ),
         Positioned(
@@ -176,7 +104,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: const Text(
               AppStrings.osmAttribution,
-              style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
         ),
@@ -189,60 +120,62 @@ class _HomeScreenState extends State<HomeScreen> {
             onLayersPressed: _openLayersSheet,
           ),
         ),
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 18,
-          child: const HazardInfoCard(summary: summary),
-        ),
+        if (selectedHazard != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 18,
+            child: HazardInfoCard(
+              key: ValueKey(selectedHazard.name),
+              summary: selectedHazard,
+              onSwipeDown: () => setState(() => _selectedHazard = null),
+            ),
+          ),
       ],
     );
   }
 }
 
-class _LayerFilterChip extends StatelessWidget {
-  const _LayerFilterChip({
-    required this.icon,
-    required this.label,
+class _HazardPinMarker extends StatelessWidget {
+  const _HazardPinMarker({
+    required this.hazard,
     required this.selected,
-    required this.onTap,
   });
 
-  final IconData icon;
-  final String label;
+  final HazardSummary hazard;
   final bool selected;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor = selected
-        ? AppColors.primaryBlue
-        : const Color(0xFFF3F4F6);
-    final foregroundColor = selected ? Colors.white : const Color(0xFF374151);
+    final (icon, color) = switch (hazard.kind) {
+      HazardKind.volcano => (Icons.volcano, AppColors.iconRed),
+      HazardKind.earthquake => (Icons.waves, AppColors.primaryBlue),
+      HazardKind.landslide => (Icons.landslide, const Color(0xFFD97706)),
+    };
 
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: foregroundColor),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: foregroundColor,
-                ),
-              ),
-            ],
+    return AnimatedScale(
+      scale: selected ? 1.18 : 1.0,
+      duration: const Duration(milliseconds: 160),
+      child: Container(
+        decoration: BoxDecoration(
+          color: selected ? color : AppColors.surfaceWhite,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected ? Colors.white : color,
+            width: 2.5,
           ),
+          boxShadow: const [
+            BoxShadow(
+              color: AppColors.shadow,
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Icon(
+          icon,
+          size: 20,
+          color: selected ? Colors.white : color,
         ),
       ),
     );

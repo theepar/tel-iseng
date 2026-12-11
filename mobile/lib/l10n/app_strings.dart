@@ -5,7 +5,7 @@ abstract final class AppStrings {
   static const String navEvacuation = 'Evakuasi';
   static const String navFamily = 'Keluarga';
   static const String navVolunteer = 'Relawan';
-  static const String sosSemanticLabel = 'Kirim SOS Darurat';
+  static const String centerHistorySemanticLabel = 'Riwayat Bencana';
 
   static const String zoomInLabel = 'Perbesar peta';
   static const String zoomOutLabel = 'Perkecil peta';
@@ -100,11 +100,6 @@ abstract final class AppStrings {
   static const String familyBroadcastSafe = 'Broadcast "Saya Aman" ke Keluarga';
   static const String familyBroadcastSent =
       'Status "Saya Aman" dikirim ke seluruh anggota keluarga.';
-  static const String familyGatherLabel = 'TITIK KUMPUL KELUARGA';
-  static const String familyGatherTitle = 'GOR Pakem – Posko Medis Utama';
-  static const String familyGatherSubtitle =
-      'Zona stabil multi-bencana · 2.9 km dari Anda';
-  static const String familyRouteButton = 'Rute';
   static const String familyMembersTitle = 'Anggota Keluarga';
   static const String familyRequestCheck = 'Minta Cek';
   static const String familyRequestCheckSent = 'Permintaan cek status dikirim.';
@@ -130,4 +125,43 @@ abstract final class AppStrings {
       'Kebutuhan Logistik & Peralatan';
   static const String volunteerSubtitle =
       'Pantau laporan SOS dari perangkat sekitar dan validasi tanda tangan paket.';
+
+  // Disaster history screen (Riwayat Bencana)
+  static const String historyTitle = 'Riwayat Bencana';
+  static const String historySettingsButton = 'Pengaturan';
+  static const String historyFilterRecent = 'Terkini (24 Jam)';
+  static const String historyFilterAll = 'Semua';
+  static const String historyFilterVolcano = 'Gunung Api';
+  static const String historyFilterEarthquake = 'Gempa';
+  static const String historyFilterLandslide = 'Longsor';
+  static const String settingsTitle = 'Pengaturan';
+  static const String settingsPageTitle = 'Pengaturan & Siaga';
+  static const String settingsTabAlarm = 'Alarm & Modal';
+  static const String settingsTabChecklist = 'Checklist';
+  static const String settingsAlarmTitle = 'Alarm Notifikasi Darurat';
+  static const String settingsAlarmDesc =
+      'Peringatan dini Gunung Api, Gempa & Gerakan Tanah';
+  static const String settingsBypassDnd = 'Bypass Mode Senyap / DND';
+  static const String settingsBypassDndDesc =
+      'Sirine tetap berbunyi untuk status Awas & Gempa M ≥ 5.5';
+  static const String settingsFlashSos = 'Getaran Pola Darurat & Flash';
+  static const String settingsFlashSosDesc =
+      'Pola getaran SOS berulang saat peringatan aktif';
+  static const String settingsTestAlarm = 'Uji Simulasi Alarm Darurat';
+  static const String settingsTestAlarmMsg =
+      'Simulasi alarm darurat diuji (sirine & getaran SOS).';
+  static const String settingsQuickSection = 'Pengaturan & Dialog Cepat';
+  static const String settingsChecklistTitle = 'Checklist Tas Siaga Bencana';
+  static const String settingsChecklistHint = 'Tambah perlengkapan siaga...';
+  static const String settingsChecklistAddLabel = 'Tambah item checklist';
+  static const String settingsPurgeMagma = 'Hapus data MAGMA';
+  static const String settingsPurgeMagmaDesc =
+      'Hapus cache status gunung api, VAR, dan peringatan lokal.';
+  static const String settingsPurgeMagmaDone = 'Data MAGMA lokal dihapus.';
+  static const String settingsEmergencyContactsTitle = 'Call Center Darurat';
+  static const String settingsEmergencyContactsSubtitle =
+      'Siaga 24 jam · Ketuk nomor untuk menyalin';
+  static const String settingsConfirmCancel = 'Batal';
+  static const String settingsConfirmContinue = 'Ya, Lanjutkan';
+  static const String settingsConfirmDelete = 'Ya, Hapus';
 }

@@ -6,14 +6,52 @@ import '../l10n/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
 
-class HazardInfoCard extends StatelessWidget {
-  const HazardInfoCard({super.key, required this.summary});
+class HazardInfoCard extends StatefulWidget {
+  const HazardInfoCard({
+    super.key,
+    required this.summary,
+    this.onSwipeDown,
+  });
 
   final HazardSummary summary;
+  final VoidCallback? onSwipeDown;
+
+  @override
+  State<HazardInfoCard> createState() => _HazardInfoCardState();
+}
+
+class _HazardInfoCardState extends State<HazardInfoCard> {
+  double _dragOffsetY = 0;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final summary = widget.summary;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: widget.onSwipeDown == null
+          ? null
+          : (details) {
+              setState(() {
+                _dragOffsetY =
+                    (_dragOffsetY + details.delta.dy).clamp(0.0, 220.0);
+              });
+            },
+      onVerticalDragEnd: widget.onSwipeDown == null
+          ? null
+          : (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              if (_dragOffsetY > 48 || velocity > 150) {
+                setState(() => _dragOffsetY = 0);
+                widget.onSwipeDown!();
+              } else {
+                setState(() => _dragOffsetY = 0);
+              }
+            },
+      onVerticalDragCancel: () => setState(() => _dragOffsetY = 0),
+      child: Transform.translate(
+        offset: Offset(0, _dragOffsetY),
+        child: Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
         borderRadius: BorderRadius.circular(24),
@@ -63,7 +101,9 @@ class HazardInfoCard extends StatelessWidget {
                       width: 24,
                       height: 24,
                       child: CustomPaint(
-                        painter: _SeismicPulsePainter(color: AppColors.iconRed),
+                        painter: _SeismicPulsePainter(
+                          color: AppColors.iconRed,
+                        ),
                       ),
                     ),
                     value: summary.scaleValue,
@@ -89,7 +129,11 @@ class HazardInfoCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColors.divider,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -126,6 +170,8 @@ class HazardInfoCard extends StatelessWidget {
             ),
           ),
         ],
+        ),
+      ),
       ),
     );
   }
@@ -194,7 +240,11 @@ class _DetailRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1.5),
-          child: Icon(icon, size: 16, color: iconColor),
+          child: Icon(
+            icon,
+            size: 16,
+            color: iconColor,
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(

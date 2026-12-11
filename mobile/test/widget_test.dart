@@ -10,12 +10,31 @@ void main() {
   ) async {
     await tester.pumpWidget(const TelIsengApp());
 
-    expect(find.text(AppStrings.merapiName), findsOneWidget);
-    expect(find.text(AppStrings.merapiLocation), findsOneWidget);
     expect(find.text(AppStrings.osmAttribution), findsOneWidget);
+
+    // Initially shows the latest hazard card (Gunung Merapi)
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
     expect(find.text(AppStrings.metricScaleLabel), findsOneWidget);
     expect(find.text(AppStrings.metricDistanceLabel), findsOneWidget);
+    expect(find.text(AppStrings.merapiName), findsOneWidget);
+    expect(find.text(AppStrings.merapiLocation), findsOneWidget);
+
+    // Swipe down on the card to dismiss it back to the full map view
+    await tester.fling(
+      find.text(AppStrings.merapiName),
+      const Offset(0, 200),
+      800,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.merapiName), findsNothing);
+    expect(find.text(AppStrings.metricTimeLabel), findsNothing);
+
+    // Tap Merapi pinpoint to reveal the HazardInfoCard again
+    await tester.tap(
+      find.bySemanticsLabel('Pinpoint ${AppStrings.merapiName}'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.merapiName), findsOneWidget);
 
     expect(find.text(AppStrings.navHome), findsOneWidget);
     expect(find.text(AppStrings.navEvacuation), findsOneWidget);
@@ -44,7 +63,10 @@ void main() {
 
     await tester.tap(find.text(AppStrings.evacuationPillSafeDistance));
     await tester.pump();
-    expect(find.text(AppStrings.safeDistanceTitle), findsOneWidget);
+    expect(
+      find.textContaining(AppStrings.safeDistanceTitle),
+      findsOneWidget,
+    );
     expect(find.text(AppStrings.safeDistanceAutoGps), findsOneWidget);
 
     await tester.tap(find.text(AppStrings.evacuationPillRoute));
@@ -99,5 +121,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('14/20 orang'), findsOneWidget);
     expect(find.text('Masker N95'), findsOneWidget);
+
+    await tester.tap(
+      find.bySemanticsLabel(AppStrings.centerHistorySemanticLabel),
+    );
+    await tester.pump();
+    expect(find.text(AppStrings.historyTitle), findsOneWidget);
+    expect(find.text(AppStrings.historySettingsButton), findsOneWidget);
+    expect(find.text('Peringatan Banjir Lahar Hujan'), findsOneWidget);
+
+    await tester.tap(find.text('Peringatan Banjir Lahar Hujan'));
+    await tester.pumpAndSettle();
+    expect(find.text('4.8 km'), findsOneWidget);
+    expect(find.text('Waspada'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.historySettingsButton));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.settingsPageTitle), findsWidgets);
+    expect(find.text(AppStrings.settingsTabAlarm), findsOneWidget);
+    expect(find.text(AppStrings.settingsTabChecklist), findsOneWidget);
+    expect(find.text(AppStrings.settingsTestAlarm), findsOneWidget);
+    expect(find.text('Peta Offline'), findsNothing);
+    expect(
+      find.text(AppStrings.settingsEmergencyContactsTitle),
+      findsOneWidget,
+    );
+    expect(find.text('BPBD Kabupaten'), findsOneWidget);
+
+    await tester.tap(find.text(AppStrings.settingsTestAlarm));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.settingsConfirmCancel), findsOneWidget);
+    await tester.tap(find.text(AppStrings.settingsConfirmCancel));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.settingsTabChecklist));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Selimut darurat');
+    await tester.tap(
+      find.bySemanticsLabel(AppStrings.settingsChecklistAddLabel),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Selimut darurat'), findsOneWidget);
+    expect(find.text('2/7 siap'), findsOneWidget);
   });
 }

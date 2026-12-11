@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'l10n/app_strings.dart';
+import 'screens/disaster_history_screen.dart';
 import 'screens/evacuation_screen.dart';
 import 'screens/family_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/volunteer_screen.dart';
 import 'theme/app_theme.dart';
-import 'widgets/sos_sheet.dart';
 import 'widgets/tel_iseng_bottom_nav.dart';
 
 void main() {
@@ -45,17 +45,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
 
-  void _openSosSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surfaceWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => const SosSheet(),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -67,12 +56,13 @@ class _AppShellState extends State<AppShell> {
           EvacuationScreen(),
           FamilyScreen(),
           VolunteerScreen(),
+          DisasterHistoryScreen(),
         ],
       ),
       bottomNavigationBar: TelIsengBottomNav(
         currentIndex: _currentIndex,
         onTabSelected: (index) => setState(() => _currentIndex = index),
-        onSosPressed: _openSosSheet,
+        onCenterPressed: () => setState(() => _currentIndex = 4),
       ),
     );
   }

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
-import 'evacuation_navigation_screen.dart';
 
 enum FamilyMemberStatus { safe, evacuating, checkIn }
 
@@ -24,7 +23,10 @@ class _FamilyMember {
   final String distance;
   final FamilyMemberStatus status;
 
-  _FamilyMember copyWith({FamilyMemberStatus? status, String? lastUpdated}) {
+  _FamilyMember copyWith({
+    FamilyMemberStatus? status,
+    String? lastUpdated,
+  }) {
     return _FamilyMember(
       initial: initial,
       name: name,
@@ -71,6 +73,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     ),
   ];
 
+  // Includes user as the 4th member in the summary card (1 check-in by default)
   FamilyMemberStatus _myStatus = FamilyMemberStatus.checkIn;
   String _inviteCode = 'K7M2P9QX';
 
@@ -110,14 +113,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
       const SnackBar(
         content: Text(AppStrings.familyRequestCheckSent),
         duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
-  void _openGatheringRoute() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const EvacuationNavigationScreen(),
       ),
     );
   }
@@ -330,8 +325,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 checkInCount: _checkInCount,
                 onBroadcastSafe: _broadcastSafe,
               ),
-              const SizedBox(height: 14),
-              _GatheringPointBanner(onRoutePressed: _openGatheringRoute),
               const SizedBox(height: 20),
               const Text(
                 AppStrings.familyMembersTitle,
@@ -402,10 +395,8 @@ class _FamilyStatusCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(14),
@@ -520,7 +511,10 @@ class _StatusMetric extends StatelessWidget {
         Container(
           width: 34,
           height: 34,
-          decoration: BoxDecoration(color: circleColor, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: circleColor,
+            shape: BoxShape.circle,
+          ),
           child: Icon(icon, size: 18, color: iconColor),
         ),
         const SizedBox(height: 8),
@@ -535,90 +529,12 @@ class _StatusMetric extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: AppColors.textMuted,
+          ),
         ),
       ],
-    );
-  }
-}
-
-class _GatheringPointBanner extends StatelessWidget {
-  const _GatheringPointBanner({required this.onRoutePressed});
-
-  final VoidCallback onRoutePressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0A1628),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.primaryBlue,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.flag, color: Colors.white, size: 22),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppStrings.familyGatherLabel,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.4,
-                    color: AppColors.primaryBlue,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  AppStrings.familyGatherTitle,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  AppStrings.familyGatherSubtitle,
-                  style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              minimumSize: Size.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-            ),
-            onPressed: onRoutePressed,
-            child: const Text(
-              AppStrings.familyRouteButton,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -637,13 +553,15 @@ class _FamilyMemberCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSafe = member.status == FamilyMemberStatus.safe;
-    final avatarBg = isSafe ? const Color(0xFFDCFCE7) : const Color(0xFFE0F2FE);
-    final avatarFg = isSafe ? const Color(0xFF16A34A) : const Color(0xFF0284C7);
+    final avatarBg =
+        isSafe ? const Color(0xFFDCFCE7) : const Color(0xFFE0F2FE);
+    final avatarFg =
+        isSafe ? const Color(0xFF16A34A) : const Color(0xFF0284C7);
     final badgeText = isSafe
         ? AppStrings.familyStatusSafe
         : member.status == FamilyMemberStatus.evacuating
-        ? AppStrings.familyStatusHeadingPosko
-        : AppStrings.familyStatusCheckIn;
+            ? AppStrings.familyStatusHeadingPosko
+            : AppStrings.familyStatusCheckIn;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -699,10 +617,8 @@ class _FamilyMemberCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: avatarBg,
                   borderRadius: BorderRadius.circular(12),
@@ -882,7 +798,10 @@ class _FamilyCodeSetupSheetState extends State<_FamilyCodeSetupSheet> {
             const SizedBox(height: 4),
             const Text(
               AppStrings.familyCodeSheetSubtitle,
-              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 16),
             Row(
@@ -976,7 +895,10 @@ class _FamilyCodeSetupSheetState extends State<_FamilyCodeSetupSheet> {
               const SizedBox(height: 10),
               const Text(
                 AppStrings.familyShareNote,
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 14),
               SizedBox(

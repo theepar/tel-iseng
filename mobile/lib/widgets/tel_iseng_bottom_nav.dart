@@ -8,12 +8,12 @@ class TelIsengBottomNav extends StatelessWidget {
     super.key,
     required this.currentIndex,
     required this.onTabSelected,
-    required this.onSosPressed,
+    required this.onCenterPressed,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTabSelected;
-  final VoidCallback onSosPressed;
+  final VoidCallback onCenterPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -81,19 +81,36 @@ class TelIsengBottomNav extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: -14,
+          top: -18,
           child: Semantics(
             button: true,
-            label: AppStrings.sosSemanticLabel,
-            child: Material(
-              color: AppColors.primaryBlue,
-              shape: const CircleBorder(),
-              elevation: 4,
-              shadowColor: const Color(0x400084FF),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onSosPressed,
-                child: const SizedBox(width: 66, height: 66),
+            label: AppStrings.centerHistorySemanticLabel,
+            child: Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: currentIndex == 4
+                    ? AppColors.primaryBlue.withValues(alpha: 0.22)
+                    : Colors.transparent,
+              ),
+              child: Material(
+                color: AppColors.primaryBlue,
+                shape: const CircleBorder(),
+                elevation: 4,
+                shadowColor: const Color(0x400084FF),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onCenterPressed,
+                  child: const SizedBox(
+                    width: 60,
+                    height: 60,
+                    child: Icon(
+                      Icons.shield,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -126,7 +143,11 @@ class _NavItem extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(selected ? activeIcon : icon, size: 22, color: color),
+          Icon(
+            selected ? activeIcon : icon,
+            size: 22,
+            color: color,
+          ),
           const SizedBox(height: 3),
           Text(
             label,
