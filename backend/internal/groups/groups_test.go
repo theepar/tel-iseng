@@ -496,3 +496,28 @@ func TestRenameLogsEvent(t *testing.T) {
 		t.Fatalf("event = %+v", last)
 	}
 }
+
+func TestNamesRejectSpoofingCharacters(t *testing.T) {
+	e := newEnv(t)
+	a := e.device(t)
+	for name, in := range map[string]string{
+		"bidi override": "Budi\u202eisreveR",
+		"zero width":    "Bu\u200bdi",
+		"braille blank": "\u2800\u2800",
+		"hangul filler": "\u3164",
+	} {
+		if _, err := e.svc.Create(ctx, a, "G", in); !errors.Is(err, ErrInvalidName) {
+			t.Errorf("display name %s: %v", name, err)
+		}
+		if _, err := e.svc.Create(ctx, a, in, "A"); !errors.Is(err, ErrInvalidName) {
+			t.Errorf("group name %s: %v", name, err)
+		}
+	}
+	g, err := e.svc.Create(ctx, a, "Keluarga \U0001F468\u200d\U0001F469\u200d\U0001F467", "Pak   Budi")
+	if err != nil || g.Members[0].DisplayName != "Pak Budi" {
+		t.Fatalf("normal names must pass: %+v %v", g, err)
+	}
+	if err := e.svc.Rename(ctx, a, g.ID, "Bu\u202edi"); !errors.Is(err, ErrInvalidName) {
+		t.Fatalf("rename to a bidi name: %v", err)
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/closures"
+	"github.com/theepar/tel-iseng/backend/internal/forum"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 )
@@ -30,6 +31,7 @@ type syncBody struct {
 		Status  *magma.Status `json:"status"`
 	} `json:"magma"`
 	Closures *closures.Delta `json:"closures"`
+	Forums   *forum.Delta    `json:"forums"`
 	Pack     *region.Pack    `json:"pack"`
 	Tiles    *struct {
 		Version   string `json:"version"`
@@ -248,5 +250,102 @@ func TestClosuresOverHTTP(t *testing.T) {
 	}
 	if code := ts.call("POST", "/api/regions/magelang-sleman/closures/nope/votes", map[string]any{"blocked": true}, a, nil); code != http.StatusNotFound {
 		t.Fatalf("vote on missing closure: HTTP %d", code)
+	}
+}
+
+func TestSyncForumsPart(t *testing.T) {
+	ts, clock, _ := forumServer(t)
+	a, _ := ts.newDevice()
+	b, _ := ts.newDevice()
+
+	var first syncBody
+	if code := ts.call("GET", syncPath(nil), nil, nil, &first); code != http.StatusOK || first.Forums != nil {
+		t.Fatalf("no forum has ever existed: HTTP %d forums=%+v", code, first.Forums)
+	}
+	pack := url.Values{"pack": {first.Pack.DataVersion}}
+	if code := ts.call("GET", syncPath(pack), nil, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("nothing at all changed: HTTP %d, want 204", code)
+	}
+
+	one := ts.createForum(a, "Posko Satu")
+	var synced syncBody
+	if code := ts.call("GET", syncPath(pack), nil, nil, &synced); code != http.StatusOK {
+		t.Fatalf("new forum: HTTP %d", code)
+	}
+	if synced.Pack != nil || synced.Forums == nil || !synced.Forums.Reset || len(synced.Forums.Items) != 1 ||
+		synced.Forums.Items[0].ID != one.ID || synced.Forums.Items[0].Mine {
+		t.Fatalf("forums part on an empty cursor: %+v", synced.Forums)
+	}
+
+	have := url.Values{"pack": {first.Pack.DataVersion}, "forums": {strconv.FormatInt(synced.Forums.Cursor, 10)}}
+	if code := ts.call("GET", syncPath(have), nil, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("forums unchanged: HTTP %d, want 204", code)
+	}
+
+	// A new message alone does not change the forum list.
+	ts.postForumMessage(b, one.ID, "msg-000001", "halo")
+	if code := ts.call("GET", syncPath(have), nil, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("a message must not wake the sync: HTTP %d, want 204", code)
+	}
+
+	two := ts.createForum(b, "Posko Dua")
+	var changed syncBody
+	ts.call("GET", syncPath(have), nil, nil, &changed)
+	if changed.Pack != nil || changed.Closures != nil || changed.Forums == nil || changed.Forums.Reset ||
+		len(changed.Forums.Items) != 1 || changed.Forums.Items[0].ID != two.ID || len(changed.Forums.Removed) != 0 {
+		t.Fatalf("only the new forum: %+v", changed.Forums)
+	}
+	have.Set("forums", strconv.FormatInt(changed.Forums.Cursor, 10))
+
+	if code := ts.call("POST", "/api/forums/"+one.ID+"/close", nil, a, nil); code != http.StatusOK {
+		t.Fatalf("close: HTTP %d", code)
+	}
+	var removed syncBody
+	ts.call("GET", syncPath(have), nil, nil, &removed)
+	if removed.Forums == nil || len(removed.Forums.Items) != 0 || len(removed.Forums.Removed) != 1 || removed.Forums.Removed[0] != one.ID {
+		t.Fatalf("closed forum must arrive as removed: %+v", removed.Forums)
+	}
+	have.Set("forums", strconv.FormatInt(removed.Forums.Cursor, 10))
+	if code := ts.call("GET", syncPath(have), nil, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("after the removal: HTTP %d, want 204", code)
+	}
+
+	// A cursor older than the removal notice must reload the whole list.
+	stale := url.Values{"pack": {first.Pack.DataVersion}, "forums": {strconv.FormatInt(synced.Forums.Cursor, 10)}}
+	clock.advance(forum.RemovalRetain + time.Hour)
+	var reset syncBody
+	if code := ts.call("GET", syncPath(stale), nil, nil, &reset); code != http.StatusOK {
+		t.Fatalf("stale cursor: HTTP %d", code)
+	}
+	if reset.Forums == nil || !reset.Forums.Reset || len(reset.Forums.Items) != 1 || reset.Forums.Items[0].ID != two.ID ||
+		len(reset.Forums.Removed) != 0 {
+		t.Fatalf("stale cursor must reset: %+v", reset.Forums)
+	}
+	have.Set("forums", strconv.FormatInt(reset.Forums.Cursor, 10))
+	if code := ts.call("GET", syncPath(have), nil, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("after the reset: HTTP %d, want 204", code)
+	}
+
+	if code := ts.call("GET", syncPath(url.Values{"forums": {"-1"}}), nil, nil, nil); code != http.StatusBadRequest {
+		t.Fatalf("bad forums cursor: HTTP %d", code)
+	}
+	if code := ts.call("GET", syncPath(url.Values{"forums": {"x"}}), nil, nil, nil); code != http.StatusBadRequest {
+		t.Fatalf("bad forums cursor: HTTP %d", code)
+	}
+}
+
+func TestSyncForumsIdleClose(t *testing.T) {
+	ts, clock, _ := forumServer(t)
+	a, _ := ts.newDevice()
+	f := ts.createForum(a, "Sepi")
+	var synced syncBody
+	ts.call("GET", syncPath(nil), nil, nil, &synced)
+	have := url.Values{"pack": {synced.Pack.DataVersion}, "forums": {strconv.FormatInt(synced.Forums.Cursor, 10)}}
+
+	clock.advance(forum.IdleClose + time.Hour)
+	var removed syncBody
+	ts.call("GET", syncPath(have), nil, nil, &removed)
+	if removed.Forums == nil || len(removed.Forums.Removed) != 1 || removed.Forums.Removed[0] != f.ID {
+		t.Fatalf("an idle forum is closed and removed through sync: %+v", removed.Forums)
 	}
 }

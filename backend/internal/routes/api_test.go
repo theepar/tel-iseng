@@ -535,3 +535,31 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+func TestRegisterIsLimitedPerIP(t *testing.T) {
+	ts := newTestServer(t, false)
+	register := func() *http.Response {
+		k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		spki, _ := x509.MarshalPKIXPublicKey(&k.PublicKey)
+		raw, _ := json.Marshal(map[string]string{"public_key": base64.StdEncoding.EncodeToString(spki)})
+		req, _ := http.NewRequest("POST", ts.URL+"/api/devices/register", bytes.NewReader(raw))
+		if err := auth.SignRequest(req, raw, k, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	for i := 0; i < RegisterPerIPPerHour; i++ {
+		if resp := register(); resp.StatusCode != http.StatusOK {
+			t.Fatalf("registration %d: HTTP %d", i, resp.StatusCode)
+		}
+	}
+	resp := register()
+	if resp.StatusCode != http.StatusTooManyRequests || resp.Header.Get("Retry-After") == "" {
+		t.Fatalf("registration over the per-IP limit: HTTP %d, Retry-After %q", resp.StatusCode, resp.Header.Get("Retry-After"))
+	}
+}

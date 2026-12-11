@@ -28,3 +28,32 @@ func TestLimiter(t *testing.T) {
 		t.Fatal("new window must pass")
 	}
 }
+
+func TestBlockedAndHit(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	l := New(2, time.Minute)
+	l.Now = func() time.Time { return now }
+
+	for i := range 5 {
+		if blocked, _ := l.Blocked("a"); blocked {
+			t.Fatalf("peek %d must not block and must not consume", i)
+		}
+	}
+	l.Hit("a")
+	if blocked, _ := l.Blocked("a"); blocked {
+		t.Fatal("one hit of two must not block")
+	}
+	l.Hit("a")
+	blocked, retry := l.Blocked("a")
+	if !blocked || retry != time.Minute {
+		t.Fatalf("after two hits: blocked=%v retry=%v", blocked, retry)
+	}
+	l.Hit("a")
+	if blocked, _ := l.Blocked("b"); blocked {
+		t.Fatal("other key must not block")
+	}
+	now = now.Add(time.Minute)
+	if blocked, _ := l.Blocked("a"); blocked {
+		t.Fatal("new window must not block")
+	}
+}

@@ -7,15 +7,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"math"
-	"strings"
 	"sync/atomic"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/theepar/tel-iseng/backend/internal/geo"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/seal"
+	"github.com/theepar/tel-iseng/backend/internal/textsafe"
 )
 
 const (
@@ -26,6 +24,13 @@ const (
 
 	MaxOpenPerDevice = 3
 	MaxOpenPerRegion = 200
+
+	EvictIdle = 24 * time.Hour
+
+	MinActivityDeviceAge = time.Hour
+
+	MaxMessagesPerForum = 1000
+	MaxMessagesTotal    = 100_000
 
 	IdleClose = 7 * 24 * time.Hour
 
@@ -92,12 +97,18 @@ type Store struct {
 	seal    *seal.Sealer
 	Now     func() time.Time
 
+	MaxMessagesPerForum int
+	MaxMessagesTotal    int
+
 	lastSweep atomic.Int64
 	recent    recentTexts
 }
 
 func NewStore(db *sql.DB, regions *region.Store, sealer *seal.Sealer) *Store {
-	return &Store{db: db, regions: regions, seal: sealer, Now: time.Now}
+	return &Store{
+		db: db, regions: regions, seal: sealer, Now: time.Now,
+		MaxMessagesPerForum: MaxMessagesPerForum, MaxMessagesTotal: MaxMessagesTotal,
+	}
 }
 
 const seqExpr = `(SELECT MAX(COALESCE((SELECT MAX(seq) FROM forums), 0),
@@ -111,11 +122,11 @@ func (s *Store) Create(ctx context.Context, slug, deviceID string, in NewForum) 
 	if reg == nil {
 		return nil, ErrRegionNotFound
 	}
-	title, err := cleanLine(in.Title, MinTitle, MaxTitle)
+	title, err := cleanLine(in.Title, MinTitle, MaxTitle, textsafe.NeedAlnum)
 	if err != nil {
 		return nil, err
 	}
-	address, err := cleanLine(in.Address, 0, MaxAddress)
+	address, err := cleanLine(in.Address, 0, MaxAddress, textsafe.NeedVisible)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +181,9 @@ func (s *Store) Create(ctx context.Context, slug, deviceID string, in NewForum) 
 		return nil, err
 	}
 	if inRegion >= MaxOpenPerRegion {
-		return nil, ErrRegionFull
+		if err := evictLeastActive(ctx, tx, slug, now); err != nil {
+			return nil, err
+		}
 	}
 
 	id := newID()
@@ -191,6 +204,19 @@ func (s *Store) Create(ctx context.Context, slug, deviceID string, in NewForum) 
 		return nil, err
 	}
 	return f, tx.Commit()
+}
+
+func evictLeastActive(ctx context.Context, tx *sql.Tx, slug string, now int64) error {
+	var id string
+	err := tx.QueryRowContext(ctx, `SELECT id FROM forums WHERE region_slug = ? AND status = 'open' AND last_activity_at <= ?
+		ORDER BY last_activity_at, created_at, id LIMIT 1`, slug, now-int64(EvictIdle/time.Second)).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrRegionFull
+	}
+	if err != nil {
+		return err
+	}
+	return closeForum(ctx, tx, id, now)
 }
 
 func (s *Store) Close(ctx context.Context, id, deviceID string) (*Forum, error) {
@@ -353,7 +379,7 @@ func (s *Store) sweep(ctx context.Context, now int64, force bool) error {
 		return err
 	}
 	defer tx.Rollback()
-	if err := sweepTx(ctx, tx, now); err != nil {
+	if err := sweepTx(ctx, tx, now, s.MaxMessagesTotal); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -363,8 +389,7 @@ func (s *Store) sweep(ctx context.Context, now int64, force bool) error {
 	return nil
 }
 
-func sweepTx(ctx context.Context, tx *sql.Tx, now int64) error {
-
+func sweepTx(ctx context.Context, tx *sql.Tx, now int64, maxTotal int) error {
 	rows, err := tx.QueryContext(ctx, `SELECT id FROM forums WHERE status = 'open' AND last_activity_at <= ?`,
 		now-int64(IdleClose/time.Second))
 	if err != nil {
@@ -417,7 +442,30 @@ func sweepTx(ctx context.Context, tx *sql.Tx, now int64) error {
 		WHERE id IN (SELECT DISTINCT forum_id FROM forum_messages WHERE created_at <= ?)`, cutoff, cutoff); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `DELETE FROM forum_messages WHERE created_at <= ?`, cutoff)
+	if _, err = tx.ExecContext(ctx, `DELETE FROM forum_messages WHERE created_at <= ?`, cutoff); err != nil {
+		return err
+	}
+	return capTotalMessages(ctx, tx, maxTotal)
+}
+
+func capTotalMessages(ctx context.Context, tx *sql.Tx, maxTotal int) error {
+	if maxTotal <= 0 {
+		return nil
+	}
+	var edge int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM forum_messages ORDER BY id DESC LIMIT 1 OFFSET ?`, maxTotal).Scan(&edge)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE forums SET message_count =
+		(SELECT COUNT(*) FROM forum_messages m WHERE m.forum_id = forums.id AND m.id > ?)
+		WHERE id IN (SELECT DISTINCT forum_id FROM forum_messages WHERE id <= ?)`, edge, edge); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `DELETE FROM forum_messages WHERE id <= ?`, edge)
 	return err
 }
 
@@ -439,39 +487,20 @@ func validID(id string) bool {
 	return true
 }
 
-func unsafeRune(r rune, allowNewline bool) bool {
-	switch {
-	case r == '\n' && allowNewline:
-		return false
-	case r == utf8.RuneError, unicode.IsControl(r):
-		return true
-	}
-	return unicode.Is(unicode.Cf, r) && r != '\u200d'
-}
+func unsafeRune(r rune, allowNewline bool) bool { return textsafe.UnsafeRune(r, allowNewline) }
 
-func cleanLine(s string, min, max int) (string, error) {
-	s = strings.Join(strings.Fields(s), " ")
-	n := utf8.RuneCountInString(s)
-	if n < min || n > max {
+func cleanLine(s string, min, max int, need textsafe.Need) (string, error) {
+	out, err := textsafe.Line(s, min, max, need)
+	if err != nil {
 		return "", ErrInvalid
 	}
-	for _, r := range s {
-		if unsafeRune(r, false) {
-			return "", ErrInvalid
-		}
-	}
-	return s, nil
+	return out, nil
 }
 
 func cleanDescription(s string) (string, error) {
-	s = strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
-	if utf8.RuneCountInString(s) > MaxDescription {
+	out, err := textsafe.Block(s, MaxDescription, textsafe.NeedVisible)
+	if err != nil {
 		return "", ErrInvalid
 	}
-	for _, r := range s {
-		if unsafeRune(r, true) {
-			return "", ErrInvalid
-		}
-	}
-	return s, nil
+	return out, nil
 }

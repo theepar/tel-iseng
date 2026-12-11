@@ -22,6 +22,9 @@ type Groups struct {
 	JoinIPLim  *ratelimit.Limiter
 
 	JoinGroupLim *ratelimit.Limiter
+
+	ChangeDeviceLim *ratelimit.Limiter
+	ChangeGroupLim  *ratelimit.Limiter
 }
 
 func (h *Groups) fail(w http.ResponseWriter, err error) {
@@ -88,11 +91,18 @@ func (h *Groups) Join(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.GroupID = strings.ToLower(strings.TrimSpace(req.GroupID))
-	if !h.allowJoin(w, h.JoinGroupLim, req.GroupID) {
-		return
+	if h.JoinGroupLim != nil {
+		if blocked, retry := h.JoinGroupLim.Blocked(req.GroupID); blocked {
+			w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+			httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "")
+			return
+		}
 	}
 	g, err := h.Svc.Join(r.Context(), device, req)
 	if err != nil {
+		if h.JoinGroupLim != nil && (errors.Is(err, groups.ErrInvalidCode) || errors.Is(err, groups.ErrBadVoucher)) {
+			h.JoinGroupLim.Hit(req.GroupID)
+		}
 		h.fail(w, err)
 		return
 	}
@@ -109,6 +119,13 @@ func (h *Groups) allowJoin(w http.ResponseWriter, lim *ratelimit.Limiter, key st
 		return false
 	}
 	return true
+}
+
+func (h *Groups) allowChange(w http.ResponseWriter, r *http.Request, device string) bool {
+	if !h.allowJoin(w, h.ChangeDeviceLim, device) {
+		return false
+	}
+	return h.allowJoin(w, h.ChangeGroupLim, r.PathValue("id")+"|"+device)
 }
 
 func (h *Groups) Show(w http.ResponseWriter, r *http.Request) {
@@ -138,6 +155,9 @@ func (h *Groups) Invite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Groups) SetCode(w http.ResponseWriter, r *http.Request) {
+	if !h.allowChange(w, r, auth.DeviceFrom(r.Context())) {
+		return
+	}
 	var req struct {
 		Code *string `json:"code"`
 		Mode string  `json:"mode"`
@@ -171,6 +191,9 @@ func (h *Groups) SetCode(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Groups) SetInvites(w http.ResponseWriter, r *http.Request) {
+	if !h.allowChange(w, r, auth.DeviceFrom(r.Context())) {
+		return
+	}
 	var req struct {
 		Enabled *bool `json:"enabled"`
 	}
@@ -186,6 +209,9 @@ func (h *Groups) SetInvites(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Groups) Rename(w http.ResponseWriter, r *http.Request) {
+	if !h.allowChange(w, r, auth.DeviceFrom(r.Context())) {
+		return
+	}
 	var req struct {
 		DisplayName string `json:"display_name"`
 	}

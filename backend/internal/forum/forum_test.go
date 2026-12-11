@@ -760,3 +760,224 @@ func TestTag(t *testing.T) {
 		}
 	}
 }
+
+func regionDevices() []string {
+	var devices []string
+	for i := 0; i <= MaxOpenPerRegion/MaxOpenPerDevice+1; i++ {
+		devices = append(devices, fmt.Sprintf("dev-%04d", i))
+	}
+	return devices
+}
+
+func TestFullRegionEvictsTheLeastActiveIdleForum(t *testing.T) {
+	devices := regionDevices()
+	e := newEnv(t, devices...)
+	var ids []string
+	for i := 0; i < MaxOpenPerRegion; i++ {
+		e.advance(time.Second)
+		ids = append(ids, e.create(t, devices[i/MaxOpenPerDevice], fmt.Sprintf("Forum %d", i)).ID)
+	}
+	last := devices[len(devices)-1]
+	in := NewForum{Title: "Baru", Lat: -7.6, Lng: 110.4}
+	if _, err := e.s.Create(e.ctx, slug, last, in); !errors.Is(err, ErrRegionFull) {
+		t.Fatalf("nothing is idle yet: %v", err)
+	}
+
+	// Forum 0 gets a real reply from an older device and so stays fresh.
+	e.advance(EvictIdle)
+	e.post(t, devices[len(devices)-2], ids[0], "msg-000001", "masih ramai")
+
+	f, err := e.s.Create(e.ctx, slug, last, in)
+	if err != nil {
+		t.Fatalf("full region with idle forums: %v", err)
+	}
+	var status string
+	e.db.QueryRow(`SELECT status FROM forums WHERE id = ?`, ids[1]).Scan(&status)
+	if status != "closed" {
+		t.Fatalf("the least active forum must be closed, got %q", status)
+	}
+	e.db.QueryRow(`SELECT status FROM forums WHERE id = ?`, ids[0]).Scan(&status)
+	if status != "open" {
+		t.Fatalf("an active forum must stay open, got %q", status)
+	}
+	var open int
+	e.db.QueryRow(`SELECT COUNT(*) FROM forums WHERE region_slug = ? AND status = 'open'`, slug).Scan(&open)
+	if open != MaxOpenPerRegion {
+		t.Fatalf("open forums = %d, want %d", open, MaxOpenPerRegion)
+	}
+	d := e.delta(t, 0)
+	found := false
+	for _, it := range d.Items {
+		found = found || it.ID == f.ID
+		if it.ID == ids[1] {
+			t.Fatal("the evicted forum must leave the open list")
+		}
+	}
+	if !found {
+		t.Fatal("the new forum must be listed")
+	}
+}
+
+func TestPostRefreshesIdleTimerOnlyFromAgedOtherDevices(t *testing.T) {
+	e := newEnv(t)
+	f := e.create(t, "dev-aaaa", "Posko Dukuh")
+	activity := func() int64 {
+		var at int64
+		e.db.QueryRow(`SELECT last_activity_at FROM forums WHERE id = ?`, f.ID).Scan(&at)
+		return at
+	}
+	start := activity()
+
+	e.advance(time.Hour)
+	e.post(t, "dev-aaaa", f.ID, "msg-000001", "dari pembuat")
+	if activity() != start {
+		t.Fatal("the creator's own message must not refresh the idle timer")
+	}
+
+	e.db.Exec(`UPDATE devices SET created_at = ? WHERE device_id = 'dev-bbbb'`, e.now.Unix())
+	e.advance(MinActivityDeviceAge - time.Second)
+	e.post(t, "dev-bbbb", f.ID, "msg-000002", "dari perangkat baru")
+	if activity() != start {
+		t.Fatal("a brand-new device must not refresh the idle timer")
+	}
+
+	e.advance(time.Second)
+	e.post(t, "dev-bbbb", f.ID, "msg-000003", "sudah cukup umur")
+	if activity() != e.now.Unix() {
+		t.Fatal("an aged device that is not the creator must refresh the idle timer")
+	}
+
+	var count int
+	e.db.QueryRow(`SELECT message_count FROM forums WHERE id = ?`, f.ID).Scan(&count)
+	if count != 3 {
+		t.Fatalf("every message still counts: message_count = %d", count)
+	}
+}
+
+func TestSpamForumClosesWhenOnlyTheCreatorKeepsPosting(t *testing.T) {
+	e := newEnv(t)
+	f := e.create(t, "dev-aaaa", "Spam")
+	for i := 0; i < 6; i++ {
+		e.advance(24 * time.Hour)
+		e.post(t, "dev-aaaa", f.ID, fmt.Sprintf("msg-%06d", i), fmt.Sprintf("spam %d", i))
+	}
+	e.advance(24 * time.Hour)
+	if full := e.delta(t, 0); full != nil && len(full.Items) != 0 {
+		t.Fatalf("a forum kept alive only by its creator must close: %+v", full)
+	}
+}
+
+func TestPerForumMessageCap(t *testing.T) {
+	e := newEnv(t)
+	e.s.MaxMessagesPerForum = 5
+	f := e.create(t, "dev-aaaa", "Ramai")
+	other := e.create(t, "dev-aaaa", "Lain")
+	e.post(t, "dev-bbbb", other.ID, "msg-other-1", "di forum lain")
+	for i := 0; i < 8; i++ {
+		e.post(t, "dev-bbbb", f.ID, fmt.Sprintf("msg-%06d", i), fmt.Sprintf("pesan %d", i))
+	}
+	page, err := e.s.Messages(e.ctx, f.ID, 0, 100)
+	if err != nil || len(page.Items) != 5 || page.Items[0].Text != "pesan 3" || page.Items[4].Text != "pesan 7" {
+		t.Fatalf("only the newest 5 must stay: %+v %v", page, err)
+	}
+	var count int
+	e.db.QueryRow(`SELECT message_count FROM forums WHERE id = ?`, f.ID).Scan(&count)
+	if count != 5 {
+		t.Fatalf("message_count = %d, want 5", count)
+	}
+	if p, _ := e.s.Messages(e.ctx, other.ID, 0, 100); len(p.Items) != 1 {
+		t.Fatalf("another forum must not lose messages: %+v", p)
+	}
+	// A retry of a message that is still kept answers with the stored one.
+	if _, err := e.s.Post(e.ctx, "dev-bbbb", f.ID, NewMessage{ClientID: "msg-000007", Text: "pesan 7"}); err != nil {
+		t.Fatalf("retry of a kept message: %v", err)
+	}
+}
+
+func TestGlobalMessageCap(t *testing.T) {
+	e := newEnv(t)
+	e.s.MaxMessagesTotal = 10
+	a := e.create(t, "dev-aaaa", "Satu")
+	b := e.create(t, "dev-aaaa", "Dua")
+	for i := 0; i < 8; i++ {
+		e.post(t, "dev-bbbb", a.ID, fmt.Sprintf("msg-a-%04d", i), fmt.Sprintf("a %d", i))
+	}
+	for i := 0; i < 8; i++ {
+		e.post(t, "dev-bbbb", b.ID, fmt.Sprintf("msg-b-%04d", i), fmt.Sprintf("b %d", i))
+	}
+	e.s.lastSweep.Store(0)
+	if _, err := e.s.Changes(e.ctx, slug, 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	var total int
+	e.db.QueryRow(`SELECT COUNT(*) FROM forum_messages`).Scan(&total)
+	if total != 10 {
+		t.Fatalf("rows = %d, want 10", total)
+	}
+	pa, _ := e.s.Messages(e.ctx, a.ID, 0, 100)
+	pb, _ := e.s.Messages(e.ctx, b.ID, 0, 100)
+	if len(pa.Items) != 2 || pa.Items[0].Text != "a 6" || len(pb.Items) != 8 {
+		t.Fatalf("the oldest rows must go first: a=%+v b=%+v", pa.Items, pb.Items)
+	}
+	counts := map[string]int{}
+	rows, _ := e.db.Query(`SELECT id, message_count FROM forums`)
+	for rows.Next() {
+		var id string
+		var n int
+		rows.Scan(&id, &n)
+		counts[id] = n
+	}
+	rows.Close()
+	if counts[a.ID] != 2 || counts[b.ID] != 8 {
+		t.Fatalf("message_count must follow the cap: %v", counts)
+	}
+}
+
+func TestInvisibleTextIsRejected(t *testing.T) {
+	e := newEnv(t)
+	for name, title := range map[string]string{
+		"braille blanks":   "\u2800\u2800\u2800",
+		"hangul fillers":   "\u3164\u3164\u3164",
+		"only punctuation": "...",
+		"line separator":   "ab\u2028\u2800",
+	} {
+		_, err := e.s.Create(e.ctx, slug, "dev-aaaa", NewForum{Title: title, Lat: -7.6, Lng: 110.4})
+		if !errors.Is(err, ErrInvalid) {
+			t.Errorf("title %s: %v", name, err)
+		}
+	}
+	for name, in := range map[string]NewForum{
+		"invisible description": {Title: "Posko", Description: "\u2800\u2800", Lat: -7.6, Lng: 110.4},
+		"line sep description":  {Title: "Posko", Description: "a\u2028b", Lat: -7.6, Lng: 110.4},
+		"invisible address":     {Title: "Posko", Address: "\u3164", Lat: -7.6, Lng: 110.4},
+	} {
+		if _, err := e.s.Create(e.ctx, slug, "dev-aaaa", in); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+
+	f := e.create(t, "dev-aaaa", "Posko Dukuh")
+	for name, text := range map[string]string{
+		"braille blank":   "\u2800\u2800",
+		"hangul filler":   "\u3164",
+		"line separator":  "satu\u2028dua",
+		"para separator":  "satu\u2029dua",
+		"only marks":      "\u0301\u0301",
+		"fillers in text": "ha\u3164lo",
+	} {
+		if _, err := e.s.Post(e.ctx, "dev-bbbb", f.ID, NewMessage{ClientID: "msg-000001", Text: text}); !errors.Is(err, ErrBadMessage) {
+			t.Errorf("message %s: %v", name, err)
+		}
+	}
+	if _, err := e.s.Post(e.ctx, "dev-bbbb", f.ID, NewMessage{ClientID: "msg-000001", Text: "halo", DisplayName: "\u3164"}); !errors.Is(err, ErrBadMessage) {
+		t.Errorf("invisible display name: %v", err)
+	}
+	m, err := e.s.Post(e.ctx, "dev-bbbb", f.ID, NewMessage{ClientID: "msg-000002", Text: "\U0001F64F"})
+	if err != nil || m.Text != "\U0001F64F" {
+		t.Fatalf("an emoji-only message is visible text: %+v %v", m, err)
+	}
+	m, err = e.s.Post(e.ctx, "dev-cccc", f.ID, NewMessage{ClientID: "msg-000003", Text: "ada   air\u00a0bersih"})
+	if err != nil || m.Text != "ada air bersih" {
+		t.Fatalf("spaces are normalised like in titles: %+v %v", m, err)
+	}
+}

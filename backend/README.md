@@ -1,6 +1,6 @@
 # Backend Tel-Iseng
 
-Backend Go untuk aplikasi mitigasi bencana Tel-Iseng. API menyediakan paket wilayah, kelompok, posko komunitas, ringkasan SOS, dan data PVMBG / MAGMA Indonesia.
+Backend Go untuk aplikasi mitigasi bencana Tel-Iseng. API menyediakan paket wilayah, kelompok, forum kelompok dan forum publik, posko komunitas, ringkasan SOS, dan data PVMBG / MAGMA Indonesia.
 
 Server produksi: `https://tel-iseng.my.id` di belakang Cloudflare. Cek [status](https://tel-iseng.my.id/healthz) atau buka [Swagger](https://tel-iseng.my.id/swagger).
 
@@ -18,7 +18,7 @@ flowchart LR
 
     subgraph VPS["VPS Tel-Iseng"]
         Routes["Routes dan middleware"] --> Controllers["Controllers dan respons JSON"]
-        Controllers --> Features["Modul wilayah, kelompok, dan perangkat"]
+        Controllers --> Features["Modul wilayah, kelompok, forum publik, dan perangkat"]
         Controllers --> Community["Modul posko dan ringkasan SOS"]
         Controllers --> Magma["Proxy MAGMA dan peringatan"]
         Features --> SQLite[("SQLite")]
@@ -41,7 +41,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 | HTTP | Default port `8090`. Produksi melayani HTTPS di `https://tel-iseng.my.id` lewat Cloudflare. |
 | Autentikasi perangkat | Identitas anonim dari kunci P-256. Permintaan privat memakai tanda tangan dan proteksi replay. |
 | Peringatan | Payload JSON bertanda tangan Ed25519. |
-| Batas API | Body maksimal 64 KiB. Batas umum 240 permintaan/menit/IP. Unduhan tile dikecualikan dari batas umum. |
+| Batas API | Body maksimal 64 KiB (lebih dari itu `400 bad_body`). Batas umum 240 permintaan/menit/IP. Pendaftaran perangkat 60 per jam per IP. Unduhan tile dikecualikan dari batas umum. |
 | Paket rilis | Linux `amd64` atau `arm64`. Arsip memuat binary dan data wilayah. |
 | Dokumentasi | Swagger UI di `/swagger`. Spesifikasi OpenAPI 3.0.3 di `/swagger/openapi.json`. |
 
@@ -53,6 +53,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 | [internal/routes/](internal/routes) | Pendaftaran route, middleware, dan tes integrasi HTTP. |
 | [internal/controllers/](internal/controllers) | Validasi permintaan HTTP, pemanggilan modul, dan respons JSON. |
 | [internal/groups/](internal/groups), [internal/region/](internal/region), [internal/community/](internal/community) | Model dan aturan bisnis kelompok, paket wilayah, posko, serta SOS. |
+| [internal/forum/](internal/forum) | Forum publik: pembuatan, penutupan, pesan tersegel, cursor, dan pembersihan otomatis. |
 | [internal/auth/](internal/auth), [internal/alerts/](internal/alerts), [internal/magma/](internal/magma) | Identitas perangkat, peringatan bertanda tangan, serta integrasi MAGMA. |
 | [internal/store/migrations/](internal/store/migrations) | Skema dan migrasi SQLite. |
 
@@ -69,7 +70,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 `GET /api/regions/{slug}/sync` mengecek semua bagian dalam satu permintaan. Pakai endpoint ini setiap kali HP mendapat sinyal lagi. Klien mengirim versi yang tersimpan:
 
 ```
-GET https://tel-iseng.my.id/api/regions/magelang-sleman/sync?pack=<data_version>&tiles=<tiles.version>&magma=<magma.version>&alerts=<cursor>&closures=<cursor>
+GET https://tel-iseng.my.id/api/regions/magelang-sleman/sync?pack=<data_version>&tiles=<tiles.version>&magma=<magma.version>&alerts=<cursor>&closures=<cursor>&forums=<cursor>
 ```
 
 - Server hanya mengirim bagian yang berubah. Bila tidak ada yang berubah, server menjawab `204` tanpa body.
@@ -77,6 +78,7 @@ GET https://tel-iseng.my.id/api/regions/magelang-sleman/sync?pack=<data_version>
 - `magma` (status bahaya) dan `alerts` terbuka untuk semua perangkat. Versi `magma` dihitung dari isi status saja, jadi poll baru dengan isi sama tidak dikirim ulang.
 - `alerts` memakai cursor. Bila `more` bernilai `true`, sync lagi dengan cursor baru.
 - `closures` bersifat publik dan memakai cursor. Lihat [Zona bahaya dan penutupan jalan](#zona-bahaya-dan-penutupan-jalan).
+- `forums` (forum publik) juga publik dan memakai cursor yang sama dengan `GET /api/regions/{slug}/forums`: `items` (forum terbuka yang baru atau berubah), `removed` (forum yang ditutup atau kedaluwarsa), `reset`, dan `more`. Cursor adalah nomor perubahan berupa angka. Cursor kosong, lebih lama dari 3 hari, atau tidak dikenal server menghasilkan daftar lengkap dengan `reset: true`. Pesan baru tidak mengubah cursor, jadi sync tetap `204` dan murah. Pakai `GET /api/forums/{id}/messages` untuk isi pesan. Flag `mine` selalu `false` di sync karena sync tidak memakai tanda tangan. Lihat [Forum publik](#forum-publik).
 - Sync tidak memerlukan tanda tangan. HP yang belum terdaftar atau jamnya salah tetap mendapat semua bagian.
 
 Respons teks di atas 512 byte dikompresi gzip bila klien mengirim `Accept-Encoding: gzip`. Respons kecil dan `/tiles/` dikirim apa adanya.
@@ -100,7 +102,29 @@ Batasan: perangkat didaftarkan sendiri, jadi satu orang bisa membuat beberapa pe
 
 ### Kelompok dan posko komunitas
 
-Perangkat terdaftar dapat membuat kelompok. Semua anggota setara dan tidak ada admin. Untuk bergabung, perangkat baru wajib memakai kode kelompok atau voucher dari anggota. Kode undangan berganti setiap 30 menit, dan kode dari periode sebelumnya masih berlaku. Mengeluarkan anggota perlu satu suara dalam kelompok berisi dua orang dan dua suara dalam kelompok yang lebih besar. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online. Undangan **nyala secara bawaan**. Anggota mana pun bisa mematikannya lewat `PUT /api/groups/{id}/invites`. Saat mati, kode dan voucher ditolak sehingga tidak ada yang bisa bergabung sampai undangan dinyalakan lagi.
+Perangkat terdaftar dapat membuat kelompok, misalnya untuk keluarga. Tidak ada admin. Untuk bergabung, perangkat baru wajib memakai kode kelompok atau voucher dari anggota. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online.
+
+**Kode undangan** terdiri dari 6 karakter dari `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (32 simbol, tanpa `I`, `O`, `0`, `1`). Input tidak peka huruf besar-kecil, dan spasi serta tanda hubung diabaikan. Ada dua mode, yang terlihat di `code_mode` pada objek kelompok:
+
+- `rotating` (bawaan): kode berganti setiap 10 menit. Kode periode sekarang dan sebelumnya diterima, jadi satu kode berlaku 10 sampai 20 menit. `GET /api/groups/{id}/invite` mengembalikan `code` dan `valid_until`. HP juga bisa menghitung kode sendiri secara offline dari `secret` ([rumusnya](#tanda-tangan-perangkat)).
+- `fixed`: kelompok memakai kode pilihan sendiri, tanpa kedaluwarsa. Isi `code` saat `POST /api/groups`, atau ganti kapan saja lewat `PUT /api/groups/{id}/code` (`{"code":"ABC234"}`). Kode kosong atau `{"mode":"rotating"}` mengembalikan kode berputar. Semua anggota boleh mengubahnya. Kode tetap disimpan tersegel (AES-GCM dengan `DATA_KEY`), tidak pernah ada di objek kelompok atau riwayat, dan `invite` tidak memuat `valid_until`. Kelompok berkode tetap tidak menerima kode berputar.
+
+Format kode yang salah di `POST /api/groups` atau `PUT /api/groups/{id}/code` dijawab `400 invalid_code_format`, dan kelompok tidak dibuat. Perubahan kode tercatat di riwayat sebagai `code_change` (pelaku saja, tanpa isi kode). Permintaan yang tidak mengubah apa pun tidak dicatat.
+
+Undangan **nyala secara bawaan**. Anggota mana pun bisa mematikannya lewat `PUT /api/groups/{id}/invites`. Saat mati, kode dan voucher ditolak di kedua mode (`403 invites_disabled`) sampai undangan dinyalakan lagi. Anggota yang sudah bergabung tetap dijawab `200`. Kelompok yang tidak dikenal, atau undangan nyala dengan kode yang salah atau salah panjang, dijawab `403 invalid_code`. Kelompok yang dikenal dengan undangan mati dijawab `403 invites_disabled` apa pun kodenya, jadi jawaban ini juga menunjukkan bahwa kelompok itu ada.
+
+**Batas percobaan gabung** (`429 rate_limited` dengan `Retry-After`): 10 per 10 menit per perangkat, 30 per 10 menit per IP, dan 200 percobaan **gagal** (`invalid_code` atau `invalid_voucher`) per 10 menit per `group_id` untuk semua perangkat. Gabung yang berhasil tidak memakai jatah kelompok. Dengan dua kode berlaku dari 32^6 (sekitar 1,07 miliar) kemungkinan, penebak paling banyak punya peluang sekitar 3,7 per 10 juta per periode, dan sekitar 27 per sejuta per hari untuk kode tetap. Batasan: orang yang sudah tahu `group_id` masih bisa menghabiskan jatah 200 percobaan gagal itu dan menghalangi anggota baru untuk sementara, tetapi ia perlu banyak IP dan perangkat (tiap IP dibatasi 30 percobaan per 10 menit). `group_id` sulit ditebak, tetapi tidak rahasia.
+
+**Batas ubah setelan** (`PUT /api/groups/{id}/code`, `PUT /api/groups/{id}/invites`, `PATCH /api/groups/{id}/me`): 20 per 10 menit per perangkat dan 10 per 10 menit per perangkat dalam satu kelompok, dijawab `429 rate_limited`. Setiap percobaan dihitung. Batas ini menjaga riwayat kelompok dari banjir peristiwa `code_change`, `invites_on`, `invites_off`, dan `rename`.
+
+**Nama tampilan dan nama kelompok** memakai aturan teks yang sama dengan forum publik: karakter kontrol, penimpa arah bidi, spasi lebar nol, dan karakter pengisi tak terlihat ditolak (`400 invalid_name`), spasi berlebih dipadatkan, dan nama yang diisi wajib memuat karakter yang terlihat.
+
+**Mengeluarkan anggota** (`POST /api/groups/{id}/kick/{device}`) memakai suara dari anggota yang **lebih lama bergabung** daripada target. Urutan memakai `joined_at`, dan bila sama, urutan masuk ke kelompok. Suara yang dibutuhkan adalah `min(2, jumlah anggota yang lebih lama dari target)`, dihitung per target, dan `needed` di respons mengikuti target itu. Suara hanya dihitung dari anggota yang masih lebih lama daripada target, dan kedaluwarsa setelah 30 menit. Contoh: di kelompok dua orang, anggota yang lebih baru cukup butuh 1 suara dari anggota tertua. Di kelompok tiga orang, anggota kedua butuh 1 suara (dari yang pertama) dan anggota ketiga butuh 2 suara (dari yang pertama dan kedua).
+
+- Anggota yang lebih baru tidak bisa mengeluarkan anggota yang lebih lama (`403 voter_not_older`).
+- **Batasan: anggota paling lama tidak bisa dikeluarkan lewat suara** (`403 nobody_older`, dicek lebih dulu), karena tidak ada yang lebih lama untuk memilih. Ini harga dari kelompok tanpa admin. Bila anggota tertua bermasalah, anggota lain hanya bisa keluar dan membuat kelompok baru.
+- Mengeluarkan diri sendiri dijawab `400 cannot_kick_self`, dan target yang bukan anggota `404 target_not_member`.
+- Setelah anggota dikeluarkan, `secret` diganti dan `secret_version` naik. Kelompok berkode tetap kembali ke kode berputar, karena anggota yang dikeluarkan masih tahu kode tetapnya. Keluar sendiri lewat `leave` tidak mengubah mode kode.
 
 Anggota aktif dapat mengajukan posko atau titik kumpul dengan **judul, tipe, dan koordinat**. Alamat, kapasitas, deskripsi, dan daftar kebutuhan bersifat opsional. Koordinat harus berada di wilayah yang dipilih. Simpan `request_id` yang sama saat mengulang pengiriman usulan.
 
@@ -117,14 +141,73 @@ Paket publik menampilkan titik yang terbit dengan `source: "community"`. Anggota
 
 ### Forum kelompok terenkripsi
 
-Setiap kelompok punya forum obrolan dengan enkripsi end-to-end. Server hanya menyimpan ciphertext dan salinan kunci yang terbungkus untuk tiap anggota. Server tidak pernah memegang kunci obrolan, jadi isi pesan tetap rahasia walau database bocor atau pesan diteruskan lewat HP lain.
+Ini forum keluarga: setiap kelompok punya forum obrolan tertutup dengan enkripsi end-to-end, terpisah dari [Forum publik](#forum-publik). Server hanya menyimpan ciphertext dan salinan kunci yang terbungkus untuk tiap anggota. Server tidak pernah memegang kunci obrolan, jadi isi pesan tetap rahasia walau database bocor atau pesan diteruskan lewat HP lain.
 
 1. Setiap HP membuat kunci X25519 dan mendaftarkannya ke `PUT /api/devices/me/enc-key` dengan tanda tangan kunci identitas.
 2. Kunci grup berlaku per **epoch**. Epoch sama dengan `secret_version` dan naik setiap ada anggota yang keluar atau dikeluarkan, sehingga anggota lama tidak bisa membaca pesan baru.
 3. Anggota pertama yang online di epoch baru membuat kunci grup acak lalu mengunggah salinan terbungkus ke `POST /api/groups/{id}/keys`. Setelah itu hanya pemegang kunci yang boleh membungkus untuk anggota lain. `GET /api/groups/{id}/keys` menampilkan anggota yang belum punya salinan.
 4. Pesan dikirim ke `POST /api/groups/{id}/messages` sebagai ciphertext. `client_id` mencegah pesan ganda saat dikirim ulang. Pesan disimpan 30 hari.
 
-Forum posko untuk relawan terbuka bagi semua orang dan masih direncanakan.
+### Forum publik
+
+Forum terbuka per wilayah untuk koordinasi warga, misalnya di sekitar posko atau titik kumpul. Tidak ada peran relawan atau admin. Siapa pun boleh membaca tanpa tanda tangan. Perangkat terdaftar boleh membuat forum dan menulis. Forum langsung tampil, tanpa peninjauan.
+
+**Keamanan: tidak terenkripsi end-to-end.** Isi pesan disegel di database (AES-GCM dengan `DATA_KEY`, terikat ke ID forum, perangkat pengirim, dan `client_id`), jadi salinan database tidak menampakkan teks. Tetapi server dan setiap pembaca API bisa membacanya. Judul, deskripsi, dan alamat forum tersimpan sebagai teks biasa. Jangan menulis data sensitif di forum ini.
+
+| Endpoint | Akses | Fungsi |
+| --- | --- | --- |
+| `GET /api/regions/{slug}/forums?since=<cursor>` | Publik. Tanda tangan opsional hanya untuk `mine`. | Daftar forum terbuka. |
+| `POST /api/regions/{slug}/forums` | Tanda tangan | Buat forum: `title`, `lat`, `lng`, opsional `description`, `address`, `request_id`. Balasan `201`. |
+| `POST /api/forums/{id}/close` | Tanda tangan, hanya pembuat | Tutup forum. Tanpa body. |
+| `GET /api/forums/{id}/messages?after=<id>&limit=<n>` | Publik | Baca pesan dari yang terlama. |
+| `POST /api/forums/{id}/messages` | Tanda tangan | Kirim pesan: `client_id`, `text`, opsional `display_name`. Balasan `201`. |
+
+**Objek forum:** `id`, `region`, `title`, `description`, `address`, `lat`, `lng`, `status` (`open` atau `closed`), `created_at`, `updated_at` (berubah saat dibuat atau ditutup, tidak karena pesan), `message_count`, dan `mine`. ID perangkat pembuat tidak pernah dikirim. `mine` bernilai `true` hanya bila peminta bertanda tangan adalah pembuatnya (di respons buat dan tutup, serta di daftar bila ada header tanda tangan yang valid). Tanda tangan yang salah di GET publik diabaikan, bukan ditolak. `mine` selalu `false` tanpa tanda tangan dan di sync.
+
+**Aturan isi:**
+
+- Judul 3-80 karakter dan wajib memuat minimal satu huruf atau angka. Deskripsi paling banyak 500 karakter (baris baru boleh), alamat paling banyak 160 karakter, keduanya wajib memuat karakter yang terlihat bila diisi. Panjang dihitung per karakter, bukan byte. Spasi berlebih dipadatkan.
+- Pesan 1-500 karakter dan wajib memuat minimal satu karakter yang terlihat (emoji saja boleh). Semua karakter kontrol ditolak, termasuk baris baru dan tab, begitu juga pemisah baris U+2028 dan U+2029, jadi pesan hanya satu baris. Spasi berlebih dipadatkan seperti di judul. `display_name` opsional, paling banyak 24 karakter, bawaannya `Warga-XXXX` dari 4 karakter pertama ID perangkat.
+- Karakter format tak terlihat (penimpa arah bidi, spasi lebar nol), pemisah baris, dan karakter pengisi tak terlihat (U+2800 braille kosong, U+3164, U+115F, U+1160, U+FFA0) ditolak di semua kolom. ZWJ untuk emoji boleh.
+- `lat` dan `lng` wajib berada di dalam bbox wilayah (`400 out_of_region`). Koordinat yang kosong dianggap 0,0 sehingga ditolak.
+- `request_id` (forum) dan `client_id` (pesan) berisi 8-64 karakter `A-Za-z0-9_-`. Dengan nilai yang sama dari perangkat yang sama, server mengembalikan hasil pertama dengan `201` tanpa menambah apa pun, walau isinya berbeda atau forum sudah tertutup. Pakai ini untuk mengulang kiriman saat sinyal putus.
+- Setiap pesan menampilkan `name` dan `tag`, yaitu 4 karakter pertama ID perangkat pengirim dalam huruf besar.
+
+**Daftar dan cursor.** Pola yang sama dengan penutupan jalan: `{"cursor","reset","items","removed","more"}` atau `204` bila tidak ada perubahan (juga `204` bila server belum pernah punya forum). `since` yang tidak valid dijawab `400 bad_cursor` dan wilayah yang tidak dikenal `404 region_not_found`. Cursor kosong, lebih lama dari 3 hari, atau lebih besar dari cursor tertinggi server menghasilkan daftar lengkap (paling banyak 500 forum) dengan `reset: true`. Halaman perubahan berisi 200 baris, dan `more: true` berarti panggil lagi dengan cursor baru. Forum yang ditutup dilaporkan di `removed` selama 3 hari. Pesan baru tidak mengubah cursor, jadi `message_count` hanya akurat saat item dikirim. Bagian yang sama ikut di [sync](#sinkronisasi-ringan) lewat `forums=<cursor>`.
+
+**Membaca pesan.** `after` bawaannya 0 (nilai tidak valid `400 bad_cursor`), `limit` bawaannya 50 dan nilai di atas 100 dipotong ke 100 (0, negatif, atau bukan angka `400 bad_limit`). Balasannya `{"items":[{"id","name","tag","text","created_at"}],"more"}`. Forum tertutup tetap bisa dibaca sebagai arsip sampai 30 hari setelah ditutup, lalu `404 forum_not_found`. Pesan yang lebih lama dari 30 hari disembunyikan.
+
+**Menulis dan menutup.**
+
+- Forum yang ditutup (oleh pembuat, otomatis, atau sepi 7 hari) menolak pesan baru dengan `409 forum_closed`, termasuk dari pembuatnya.
+- Menutup forum selain milik sendiri dijawab `403 not_forum_owner`. Menutup forum yang sudah tertutup dijawab `200` tanpa perubahan.
+- Teks yang sama (tanpa peduli huruf besar atau kecil) dari perangkat yang sama dalam 10 detik dijawab `429 duplicate_text` dengan `Retry-After: 10`.
+
+**Batas.**
+
+| Batas | Nilai |
+| --- | --- |
+| Forum terbuka per perangkat | 3 (`409 too_many_open_forums`) |
+| Forum terbuka per wilayah | 200. Bila penuh, forum terbuka yang paling lama sepi (minimal 24 jam) ditutup untuk memberi tempat. Bila tidak ada, `409 region_forum_limit`. |
+| Buat forum | 10 per jam per perangkat, 30 per jam per IP |
+| Kirim pesan | 20 per menit per perangkat, 120 per menit per IP, 3000 per hari per IP |
+| Pesan per forum, pesan di seluruh server | 1000 dan 100000. Pesan terlama dihapus lebih dulu. |
+| Daftarkan perangkat | 60 per jam per IP (`429 rate_limited`) |
+| Baca pesan dan daftar | Hanya batas umum 240 per menit per IP |
+| Halaman pesan | 50 bawaan, 100 maksimal |
+| Halaman perubahan, daftar lengkap | 200 baris, 500 forum |
+
+Setiap percobaan menghitung ke batas buat dan kirim, termasuk yang tidak valid dan pengulangan dengan `request_id` atau `client_id` yang sama. Batas dicek sebelum body dibaca. Jawaban `429 rate_limited` membawa `Retry-After`.
+
+**Pembersihan.** Tanpa job latar belakang: sapuan berjalan di dalam permintaan tulis dan baca daftar atau sync, paling sering sekali per 15 detik. Forum tanpa aktivitas selama 7 hari ditutup otomatis. Yang dihitung sebagai aktivitas hanya pesan dari perangkat selain pembuat yang sudah terdaftar minimal 1 jam. Pesan dari pembuat atau dari perangkat yang lebih baru tetap tersimpan, tetapi tidak memperpanjang umur forum. Batas pesan per forum dan per server ditegakkan saat pesan dikirim dan saat sapuan. Forum tertutup dihapus 30 hari setelah ditutup, beserta pesannya. Pesan dihapus 30 hari setelah dibuat. Pembacaan juga memfilter batas waktu ini, jadi hasilnya benar walau sapuan belum jalan.
+
+**Batasan yang perlu diketahui.**
+
+- **Tidak ada moderasi.** Tidak ada peran admin atau relawan. Isi yang menyesatkan atau kasar tidak bisa dihapus, kecuali pembuat forum menutupnya.
+- Perangkat didaftarkan sendiri. Seseorang dengan banyak perangkat bisa mengirim spam lewat batas per perangkat, dan batas per IP (termasuk 60 pendaftaran per jam per IP) hanya mengurangi risikonya. Satu pihak juga bisa memegang 3 forum per perangkat. Bila penyerang memenuhi 200 forum terbuka satu wilayah, forum yang sudah sepi 24 jam digantikan oleh forum baru, dan forum yang hanya dihidupkan pembuatnya atau perangkat baru tidak diperpanjang. Penyerang yang sabar dengan banyak perangkat berumur lebih dari 1 jam masih bisa menjaga forumnya tetap hidup, dan tidak ada jalur laporan penyalahgunaan.
+- Pesan terlihat oleh siapa pun beserta 4 karakter ID perangkat pengirimnya, dan server dapat membacanya.
+- Batas laju dan penyaring teks kembar disimpan di memori. Batas reset saat server restart dan hanya berlaku untuk satu instance. Batas per IP bergantung pada `TRUST_PROXY` yang benar di belakang Cloudflare atau reverse proxy. Bila salah, server hanya melihat IP proxy.
+- Klien yang memakai sync tidak menerima `mine`. Simpan ID forum dari respons buat, atau pakai GET daftar bertanda tangan.
 
 ### Ringkasan SOS
 
@@ -192,30 +275,31 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `ADDR` | `:8090` | Alamat bind HTTP. Pakai `127.0.0.1:8090` bila reverse proxy berjalan di host yang sama. |
 | `DB_PATH` | `var/app.db` | File database. Arahkan ke penyimpanan persisten di VPS. |
 | `DATA_DIR` | `data` | Direktori paket wilayah dan tile. |
-| `DATA_KEY` | Wajib | Kunci enkripsi rahasia kelompok. |
+| `DATA_KEY` | Wajib | Kunci penyegel rahasia kelompok, kode undangan tetap, dan isi pesan forum publik. Tanpa kunci yang sama, data itu tidak bisa dibuka lagi. |
 | `SIGNING_KEY` | Wajib | Seed Ed25519 untuk menandatangani peringatan. |
 | `MAGMA_BASE_URL` | Kosong | URL HTTPS upstream MAGMA. Isi `https://vsi.esdm.go.id/data` untuk mengaktifkan integrasi. |
 | `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Kredensial untuk login otomatis setelah token tidak tersedia. Backend dapat memakai token yang diimpor tanpa kedua nilai ini. |
 | `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca laporan VAR rinci. Status dan peringatan publik. Pisahkan dengan koma. |
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
-| `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. |
+| `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. Batas per IP (gabung kelompok, forum publik) bergantung pada pengaturan ini. |
 
 Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binary pada instalasi yang sudah berjalan.
 
 ## Referensi API
 
-Swagger memuat parameter, skema respons, dan kode HTTP untuk 34 operasi.
+Swagger memuat parameter, skema respons, dan kode HTTP untuk 40 operasi.
 
 | Area | Endpoint utama | Akses |
 | --- | --- | --- |
 | Server | `GET /healthz` | Publik |
-| Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /api/regions/{slug}/sync`, `GET /tiles/{file}` | Publik. Sync menambah MAGMA dan peringatan untuk perangkat bertanda tangan yang disetujui. |
+| Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /api/regions/{slug}/sync`, `GET /tiles/{file}` | Publik, termasuk semua bagian sync (pack, tiles, magma, alerts, closures, forums). |
 | Penutupan jalan | `GET /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures/{closure}/votes` | Baca publik. Lapor dan suara memakai tanda tangan perangkat. |
 | Bahaya | `GET /api/magma/status`, `GET /api/alerts`, `GET /api/magma/var/{code}` | Status dan peringatan publik. VAR untuk perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
-| Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. |
-| Kelompok | `/api/groups` dan subroute bergabung, undangan, saklar undangan, anggota, serta riwayat | Tanda tangan perangkat |
-| Forum kelompok | `PUT /api/devices/me/enc-key`, `GET/POST /api/groups/{id}/keys`, `GET/POST /api/groups/{id}/messages` | Tanda tangan perangkat dan keanggotaan |
+| Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. Dibatasi 60 per jam per IP. |
+| Kelompok | `/api/groups` dan subroute bergabung, undangan, saklar undangan, `PUT /api/groups/{id}/code` (kode tetap atau berputar), anggota, `kick`, serta riwayat | Tanda tangan perangkat |
+| Forum kelompok (keluarga, terenkripsi) | `PUT /api/devices/me/enc-key`, `GET/POST /api/groups/{id}/keys`, `GET/POST /api/groups/{id}/messages` | Tanda tangan perangkat dan keanggotaan |
+| Forum publik | `GET/POST /api/regions/{slug}/forums`, `POST /api/forums/{id}/close`, `GET/POST /api/forums/{id}/messages` | Baca publik. Buat, tutup (hanya pembuat), dan kirim pesan memakai tanda tangan perangkat. |
 | Posko | `GET/POST /api/groups/{id}/shelters`, `PUT /api/groups/{id}/shelters/{site}`, `POST /api/groups/{id}/shelters/{site}/archive` | Tanda tangan perangkat dan keanggotaan |
 | SOS | `PUT /api/regions/{slug}/sos-summaries/{sos}` | Tanda tangan perangkat. Body kosong. |
 | Ringkasan SOS | `GET /api/regions/{slug}/sos-summary` | Publik. Mengembalikan `received_last_24h`. |
@@ -224,11 +308,11 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 34 operasi.
 | --- | --- |
 | `200`, `201`, `204` | Berhasil. `201` untuk kelompok baru. `204` tanpa body. |
 | `206` | Sebagian file MBTiles berhasil dikirim sesuai `Range`. |
-| `400`, `413` | Masukan tidak valid atau body terlalu besar. |
-| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses VAR MAGMA yang ditolak, undangan dan voucher yang tidak valid, atau undangan yang dimatikan (`invites_disabled`). |
-| `404` | Wilayah, file, kelompok, atau posko tidak ditemukan atau tidak dapat diakses. |
-| `409` | Konflik seperti tanda tangan terulang, batas kelompok, UUID SOS milik wilayah lain, atau epoch kunci forum yang tidak dikenal. |
-| `429` | Batas permintaan tercapai. Ikuti header `Retry-After`. |
+| `400` | Masukan tidak valid. Body lebih dari 64 KiB juga dijawab `400 bad_body`, server tidak pernah mengirim `413`. Contoh kode: `bad_body`, `bad_cursor`, `bad_limit`, `invalid_code_format`, `bad_forum`, `out_of_region`, `bad_message`. |
+| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses VAR MAGMA yang ditolak, undangan dan voucher yang tidak valid, undangan yang dimatikan (`invites_disabled`), suara kick yang tidak sah (`nobody_older`, `voter_not_older`), atau menutup forum milik orang lain (`not_forum_owner`). |
+| `404` | Wilayah, file, kelompok, posko, atau forum (`forum_not_found`) tidak ditemukan atau tidak dapat diakses. |
+| `409` | Konflik seperti tanda tangan terulang, batas kelompok, UUID SOS milik wilayah lain, epoch kunci forum yang tidak dikenal, batas forum publik (`too_many_open_forums`, `region_forum_limit` bila tidak ada forum sepi yang bisa diganti), atau forum yang sudah tertutup (`forum_closed`). |
+| `429` | Batas permintaan tercapai, atau teks forum kembar dalam 10 detik (`duplicate_text`). Ikuti header `Retry-After`. |
 | `500`, `503` | Gagal diproses oleh server atau integrasi MAGMA sedang tidak tersedia. |
 
 API mengirim kode seperti `{"error":"rate_limited"}`. Pakai nilai `error` untuk memilih pesan di klien.
@@ -254,11 +338,13 @@ tel-iseng-v1
 
 Pisahkan baris dengan newline. Hash harus memakai byte body yang benar-benar dikirim. Untuk contoh implementasi lihat [auth.SignRequest](internal/auth/device.go).
 
-Kode undangan memakai rumus berikut. Ambil delapan karakter base32 yang dihasilkan dari lima byte pertama HMAC.
+Kode undangan berputar memakai rumus berikut. `secret` adalah `secret` kelompok yang sudah didekode dari Base64 (32 byte). Ambil enam kelompok 5 bit dari 30 bit terbawah empat byte pertama HMAC. Alfabetnya `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`. Kode berlaku untuk periode sekarang dan sebelumnya.
 
 ```
-window = floor(unix / 1800)
-code   = base32(HMAC-SHA256(secret, uint64_be(window))[0:5])
+window  = floor(unix / 600)
+mac     = HMAC-SHA256(secret, uint64_be(window))
+n       = uint32_be(mac[0:4])
+code[i] = ALPHABET[(n >> (5 * (5 - i))) & 31]   untuk i = 0..5
 ```
 
 Voucher offline memakai tanda tangan perangkat anggota atas pesan berikut. Perangkat baru harus mengunggah voucher dalam 72 jam. Voucher ditolak bila perangkat baru dikeluarkan dari kelompok setelah waktu `ts`.
@@ -376,4 +462,4 @@ go vet ./...
 go build ./...
 ```
 
-Tes mencakup verifikasi tanda tangan, undangan dan voucher, saklar undangan, forum terenkripsi dan rotasi kunci, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, sinkronisasi ringan dan gzip, zona bahaya, siklus penutupan jalan, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.
+Tes mencakup verifikasi tanda tangan, undangan dan voucher, saklar undangan, kode 6 karakter (jendela 10 menit, kode tetap, normalisasi), aturan suara kick berdasarkan anggota yang lebih lama, batas percobaan gabung per perangkat, IP, dan kelompok, forum terenkripsi dan rotasi kunci, forum publik (validasi, idempotensi, cursor, pembersihan, pesan tersegel, batas laju), bagian forums di sync, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, sinkronisasi ringan dan gzip, zona bahaya, siklus penutupan jalan, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.

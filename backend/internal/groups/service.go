@@ -15,10 +15,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/theepar/tel-iseng/backend/internal/seal"
+	"github.com/theepar/tel-iseng/backend/internal/textsafe"
 )
 
 const (
@@ -68,14 +67,9 @@ func DefaultDisplayName(deviceID string) string {
 }
 
 func cleanName(name string, max int) (string, error) {
-	name = strings.Join(strings.Fields(name), " ")
-	if utf8.RuneCountInString(name) > max {
+	name, err := textsafe.Line(name, 0, max, textsafe.NeedVisible)
+	if err != nil {
 		return "", ErrInvalidName
-	}
-	for _, r := range name {
-		if unicode.IsControl(r) {
-			return "", ErrInvalidName
-		}
 	}
 	return name, nil
 }

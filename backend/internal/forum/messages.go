@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/theepar/tel-iseng/backend/internal/groups"
+	"github.com/theepar/tel-iseng/backend/internal/textsafe"
 )
 
 const (
@@ -70,15 +71,16 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 		return nil, ErrBadMessage
 	}
 	text := strings.TrimSpace(in.Text)
-	if n := utf8.RuneCountInString(text); n < 1 || n > MaxText {
-		return nil, ErrBadMessage
-	}
 	for _, r := range text {
 		if unsafeRune(r, false) {
 			return nil, ErrBadMessage
 		}
 	}
-	name, err := cleanLine(in.DisplayName, 0, MaxDisplayName)
+	text = strings.Join(strings.Fields(text), " ")
+	if n := utf8.RuneCountInString(text); n < 1 || n > MaxText || !textsafe.Visible(text) {
+		return nil, ErrBadMessage
+	}
+	name, err := cleanLine(in.DisplayName, 0, MaxDisplayName, textsafe.NeedVisible)
 	if err != nil {
 		return nil, ErrBadMessage
 	}
@@ -98,9 +100,10 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	}
 	defer tx.Rollback()
 
-	var status string
+	var status, creator string
 	var activity int64
-	err = tx.QueryRowContext(ctx, `SELECT status, last_activity_at FROM forums WHERE id = ?`, forumID).Scan(&status, &activity)
+	err = tx.QueryRowContext(ctx, `SELECT status, last_activity_at, device_id FROM forums WHERE id = ?`, forumID).
+		Scan(&status, &activity, &creator)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -131,8 +134,17 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE forums SET message_count = message_count + 1, last_activity_at = ?
-		WHERE id = ?`, now, forumID); err != nil {
+	refresh, err := countsAsActivity(ctx, tx, deviceID, creator, now)
+	if err != nil {
+		return nil, err
+	}
+	trimmed, err := trimForum(ctx, tx, forumID, s.MaxMessagesPerForum)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE forums SET message_count = message_count + 1 - ?,
+		last_activity_at = CASE WHEN ? THEN ? ELSE last_activity_at END WHERE id = ?`,
+		trimmed, refresh, now, forumID); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -140,6 +152,33 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	}
 	s.recent.remember(deviceID, text, nowT)
 	return &Message{ID: id, Name: name, Tag: Tag(deviceID), Text: text, CreatedAt: now}, nil
+}
+
+func countsAsActivity(ctx context.Context, tx *sql.Tx, deviceID, creator string, now int64) (bool, error) {
+	if deviceID == creator {
+		return false, nil
+	}
+	var created int64
+	err := tx.QueryRowContext(ctx, `SELECT created_at FROM devices WHERE device_id = ?`, deviceID).Scan(&created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return now-created >= int64(MinActivityDeviceAge/time.Second), nil
+}
+
+func trimForum(ctx context.Context, tx *sql.Tx, forumID string, max int) (int64, error) {
+	if max <= 0 {
+		return 0, nil
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM forum_messages WHERE forum_id = ? AND id <=
+		(SELECT id FROM forum_messages WHERE forum_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?)`, forumID, forumID, max)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 func (s *Store) readOwn(ctx context.Context, tx *sql.Tx, forumID, deviceID, clientID string) (*Message, error) {

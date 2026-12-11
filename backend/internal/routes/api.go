@@ -24,6 +24,8 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/seal"
 )
 
+const RegisterPerIPPerHour = 60
+
 type Deps struct {
 	DB      *sql.DB
 	Log     *slog.Logger
@@ -75,7 +77,10 @@ func New(d Deps) http.Handler {
 
 		JoinLimit:    ratelimit.New(10, 10*time.Minute),
 		JoinIPLim:    ratelimit.New(30, 10*time.Minute),
-		JoinGroupLim: ratelimit.New(60, 10*time.Minute),
+		JoinGroupLim: ratelimit.New(200, 10*time.Minute),
+
+		ChangeDeviceLim: ratelimit.New(20, 10*time.Minute),
+		ChangeGroupLim:  ratelimit.New(10, 10*time.Minute),
 	}
 	communityAPI := controllers.Community{Store: sites, Log: d.Log}
 	if d.Chat == nil {
@@ -114,7 +119,15 @@ func New(d Deps) http.Handler {
 	}
 	mux.HandleFunc("GET /api/alerts", alertAPI.Index)
 	mux.HandleFunc("GET /api/alerts/public-key", alertAPI.PublicKey)
-	mux.HandleFunc("POST /api/devices/register", d.Auth.Register)
+	registerLimit := ratelimit.New(RegisterPerIPPerHour, time.Hour)
+	mux.HandleFunc("POST /api/devices/register", func(w http.ResponseWriter, r *http.Request) {
+		if ok, retry := registerLimit.Allow(httpx.ClientIP(r, d.TrustProxy)); !ok {
+			w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+			httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "")
+			return
+		}
+		d.Auth.Register(w, r)
+	})
 	mux.HandleFunc("GET /api/regions/{slug}/sos-summary", communityAPI.SOSSummary)
 	mux.HandleFunc("GET /api/regions/{slug}/closures", closureAPI.Index)
 	signed("POST /api/regions/{slug}/closures", closureAPI.Report)

@@ -3,6 +3,9 @@ package routes
 import (
 	"bytes"
 	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -112,12 +115,15 @@ func (ts *testServer) errorCode(method, path string, body any, key *ecdsa.Privat
 func TestForumCreateOverHTTP(t *testing.T) {
 	ts, _, _ := forumServer(t)
 	a, aID := ts.newDevice()
+	// Every create attempt counts against the limit of 10 per hour, valid or
+	// not, so the invalid bodies come from another device.
+	probe, _ := ts.newDevice()
 	path := "/api/regions/" + forumRegion + "/forums"
 
 	if code := ts.call("POST", path, forumBody("Posko Dukuh"), nil, nil); code != http.StatusUnauthorized {
 		t.Fatalf("unsigned create: HTTP %d", code)
 	}
-	unknown := ecdsaKey(t)
+	unknown := forumUnregisteredKey(t)
 	if code := ts.call("POST", path, forumBody("Posko Dukuh"), unknown, nil); code != http.StatusUnauthorized {
 		t.Fatalf("unregistered device: HTTP %d", code)
 	}
@@ -138,11 +144,11 @@ func TestForumCreateOverHTTP(t *testing.T) {
 		"unknown field":  {map[string]any{"title": "Posko", "lat": -7.6, "lng": 110.4, "device_id": "x"}, 400, "bad_body"},
 		"bad request id": {map[string]any{"title": "Posko", "lat": -7.6, "lng": 110.4, "request_id": "x"}, 400, "bad_forum"},
 	} {
-		if code, e := ts.errorCode("POST", path, tc.body, a); code != tc.code || e != tc.err {
+		if code, e := ts.errorCode("POST", path, tc.body, probe); code != tc.code || e != tc.err {
 			t.Errorf("%s: HTTP %d %q, want %d %q", name, code, e, tc.code, tc.err)
 		}
 	}
-	if code, e := ts.errorCode("POST", "/api/regions/nowhere/forums", forumBody("Posko"), a); code != 404 || e != "region_not_found" {
+	if code, e := ts.errorCode("POST", "/api/regions/nowhere/forums", forumBody("Posko"), probe); code != 404 || e != "region_not_found" {
 		t.Errorf("unknown region: HTTP %d %q", code, e)
 	}
 
@@ -328,7 +334,7 @@ func TestForumMessagesOverHTTP(t *testing.T) {
 	if code := ts.call("POST", msgs, map[string]any{"client_id": "msg-000001", "text": "halo"}, nil, nil); code != http.StatusUnauthorized {
 		t.Fatalf("unsigned post: HTTP %d", code)
 	}
-	if code := ts.call("POST", msgs, map[string]any{"client_id": "msg-000001", "text": "halo"}, ecdsaKey(t), nil); code != http.StatusUnauthorized {
+	if code := ts.call("POST", msgs, map[string]any{"client_id": "msg-000001", "text": "halo"}, forumUnregisteredKey(t), nil); code != http.StatusUnauthorized {
 		t.Fatalf("unregistered post: HTTP %d", code)
 	}
 	if code := ts.call("GET", msgs, nil, nil, nil); code != http.StatusOK {
@@ -417,10 +423,11 @@ func TestForumMessagesOverHTTP(t *testing.T) {
 }
 
 func TestForumMessagesSealedInDatabase(t *testing.T) {
-	var sl *seal.Sealer
+	var db *sql.DB
 	ts := newTestServer(t, false, func(d *Deps) {
-		sl, _ = seal.New(bytes.Repeat([]byte{5}, 32))
+		sl, _ := seal.New(bytes.Repeat([]byte{5}, 32))
 		d.Seal = sl
+		db = d.DB
 	})
 	a, _ := ts.newDevice()
 	f := ts.createForum(a, "Posko Dukuh")
@@ -428,9 +435,7 @@ func TestForumMessagesSealedInDatabase(t *testing.T) {
 	if code, _ := ts.postForumMessage(a, f.ID, "msg-000001", secret); code != http.StatusCreated {
 		t.Fatalf("post: HTTP %d", code)
 	}
-	// A server built with the injected key reads what the first one wrote,
-	// while the raw column holds no plain text.
-	var db = ts.dbForTest()
+	// The raw column holds no plain text, but the API reads it back.
 	var raw []byte
 	if err := db.QueryRow(`SELECT body FROM forum_messages`).Scan(&raw); err != nil {
 		t.Fatal(err)
@@ -467,14 +472,13 @@ func TestForumMessageRateLimits(t *testing.T) {
 		t.Fatalf("same text after the window: HTTP %d", code)
 	}
 
-	// 20 messages per minute per device: 2 are used, the rest fit, then 429.
-	for i := 0; i < 18; i++ {
+	// 20 messages per minute per device. Every attempt counts, also the
+	// rejected duplicate above, so 3 are used and 17 more fit.
+	for i := 0; i < 17; i++ {
 		if code, _ := ts.postForumMessage(a, f.ID, fmt.Sprintf("msg-b-%04d", i), fmt.Sprintf("pesan %d", i)); code != http.StatusCreated {
 			t.Fatalf("message %d: HTTP %d", i, code)
 		}
 	}
-	// The rejected post of the identical text above also counted, so the
-	// device is already at 21 attempts... verify the limit is enforced now.
 	if code, e := ts.errorCode("POST", "/api/forums/"+f.ID+"/messages", map[string]any{"client_id": "msg-c-0001", "text": "satu lagi"}, a); code != 429 || e != "rate_limited" {
 		t.Fatalf("over the device limit: HTTP %d %q", code, e)
 	}
@@ -494,21 +498,19 @@ func TestForumIPLimits(t *testing.T) {
 	}
 
 	// 30 creations per hour per IP. Invalid bodies count too, and each device
-	// stays under its own limit of 10.
+	// stays under its own limit of 10. One attempt is the forum used below.
+	f := ts.createForum(keys[5], "Ramai")
 	path := "/api/regions/" + forumRegion + "/forums"
-	n := 0
-	for i := 0; i < 30; i++ {
+	for i := 0; i < 29; i++ {
 		if code, _ := ts.errorCode("POST", path, forumBody("ab"), keys[i/9]); code != 400 {
 			t.Fatalf("attempt %d: HTTP %d, want 400", i, code)
 		}
-		n++
 	}
 	if code, e := ts.errorCode("POST", path, forumBody("ab"), keys[4]); code != 429 || e != "rate_limited" {
 		t.Fatalf("31st creation attempt from one IP: HTTP %d %q", code, e)
 	}
 
 	// 120 messages per minute per IP, 18 per device.
-	f := ts.createForum(keys[5], "Ramai")
 	msgs := "/api/forums/" + f.ID + "/messages"
 	count := 0
 	for count < 120 {
@@ -546,5 +548,40 @@ func TestForumRetentionOverHTTP(t *testing.T) {
 	clock.advance(forum.ClosedRetain + time.Hour)
 	if code := ts.call("GET", "/api/forums/"+f.ID+"/messages", nil, nil, nil); code != http.StatusNotFound {
 		t.Fatalf("archive after retention: HTTP %d", code)
+	}
+}
+
+func forumUnregisteredKey(t *testing.T) *ecdsa.PrivateKey {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+func TestForumRejectsInvisibleText(t *testing.T) {
+	ts, _, _ := forumServer(t)
+	a, _ := ts.newDevice()
+	path := "/api/regions/" + forumRegion + "/forums"
+	if code, e := ts.errorCode("POST", path, forumBody("\u2800\u2800\u2800"), a); code != 400 || e != "bad_forum" {
+		t.Fatalf("invisible title: HTTP %d %q", code, e)
+	}
+	f := ts.createForum(a, "Posko Dukuh")
+	for _, text := range []string{"\u3164", "a\u2028b"} {
+		body := map[string]any{"client_id": "msg-000001", "text": text}
+		if code, e := ts.errorCode("POST", "/api/forums/"+f.ID+"/messages", body, a); code != 400 || e != "bad_message" {
+			t.Fatalf("message %q: HTTP %d %q", text, code, e)
+		}
+	}
+}
+
+func TestOversizedBodyIsBadBodyNot413(t *testing.T) {
+	ts, _, _ := forumServer(t)
+	a, _ := ts.newDevice()
+	f := ts.createForum(a, "Posko Dukuh")
+	big := map[string]any{"client_id": "msg-000001", "text": strings.Repeat("a", 70<<10)}
+	if code, e := ts.errorCode("POST", "/api/forums/"+f.ID+"/messages", big, a); code != 400 || e != "bad_body" {
+		t.Fatalf("oversized signed body: HTTP %d %q", code, e)
 	}
 }

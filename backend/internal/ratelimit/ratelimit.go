@@ -48,3 +48,18 @@ func (l *Limiter) Allow(key string) (ok bool, retryAfter time.Duration) {
 	w.count++
 	return true, 0
 }
+
+func (l *Limiter) Blocked(key string) (blocked bool, retryAfter time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.Now()
+	w := l.hits[key]
+	if w == nil || now.Sub(w.start) >= l.period || w.count < l.limit {
+		return false, 0
+	}
+	return true, w.start.Add(l.period).Sub(now)
+}
+
+func (l *Limiter) Hit(key string) {
+	l.Allow(key)
+}

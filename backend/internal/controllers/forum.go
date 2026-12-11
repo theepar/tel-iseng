@@ -25,6 +25,7 @@ type Forums struct {
 	CreateIPLimit     *ratelimit.Limiter
 	PostDeviceLimit   *ratelimit.Limiter
 	PostIPLimit       *ratelimit.Limiter
+	PostIPDayLimit    *ratelimit.Limiter
 	TrustProxy        bool
 }
 
@@ -123,7 +124,8 @@ func (c Forums) Messages(w http.ResponseWriter, r *http.Request) {
 
 func (c Forums) Post(w http.ResponseWriter, r *http.Request) {
 	device := auth.DeviceFrom(r.Context())
-	if !allowLimits(w, r, c.TrustProxy, c.PostDeviceLimit, c.PostIPLimit, device) {
+	if !allowLimits(w, r, c.TrustProxy, c.PostDeviceLimit, c.PostIPLimit, device) ||
+		!allowLimits(w, r, c.TrustProxy, nil, c.PostIPDayLimit, device) {
 		return
 	}
 	var body forumPost
