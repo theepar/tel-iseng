@@ -2,15 +2,38 @@
 
 Proyek **MAGMA API Hack 2026** untuk evakuasi, permintaan bantuan, dan koordinasi posko saat terjadi bencana geologi di Indonesia.
 
+## Fitur
+
+- **Rute evakuasi offline** ke titik kumpul atau posko terdekat. Peta, posko, rute, dan kontak darurat tersimpan di HP.
+- **SOS tanpa internet** lewat jaringan antar-HP (Nearby). SMS menjadi cadangan bila ada sinyal seluler.
+- **Kelompok keluarga** untuk berbagi status dan lokasi antar-anggota.
+- **Posko komunitas**: anggota kelompok bisa mengusulkan titik kumpul atau posko beserta daftar kebutuhan.
+- **Status bahaya dari PVMBG / MAGMA Indonesia**: gunung api, letusan, gempa dan potensi tsunami, serta gerakan tanah. Peringatan ditandatangani server agar tidak bisa dipalsukan saat diteruskan antar-HP.
+
+Backend untuk fitur ini sudah ada. Aplikasi Android belum dibuat, lihat [Status proyek](#status-proyek).
+
+## Peran dan akses
+
+Aplikasi hanya punya **satu peran: pengguna**. Tidak ada login, admin, atau akun relawan.
+
+| Hal | Aturan |
+| --- | --- |
+| Identitas | HP membuat kunci sendiri saat pertama dibuka. Pengguna cukup mengisi nama tampilan. |
+| Gabung kelompok keluarga | Perlu **kode kelompok**. Kode berganti tiap 30 menit dan bisa ditunjukkan oleh anggota mana pun. Saat offline, anggota bisa memberi voucher langsung ke HP baru. |
+| Mengeluarkan anggota | Perlu suara dari dua anggota, atau satu suara bila anggota kelompok hanya dua. |
+| Menjadi relawan | Terbuka untuk semua pengguna, tanpa PIN dan tanpa harus masuk kelompok. Forum obrolan relawan direncanakan. |
+
+Pengelola server (VPS) hanya merawat data wilayah dan menerbitkan usulan posko lewat CLI. Itu bukan peran di aplikasi.
+
 ## Cara kerja
 
-Rancangan Android memakai Nearby untuk meneruskan SOS saat internet putus. Saat salah satu HP mendapat internet, perangkat itu bisa mengirim ringkasan SOS ke VPS dan mengambil daftar posko terbaru. Koordinat persis warga dan data kelompok rentan tetap di perangkat dan paket SOS.
+HP meneruskan SOS lewat Nearby saat internet putus. Saat salah satu HP mendapat internet, perangkat itu mengirim ringkasan SOS ke VPS dan mengambil data posko terbaru. Koordinat persis warga dan data kelompok rentan tetap di perangkat dan paket SOS.
 
 ```mermaid
 flowchart LR
-    Warga["Android warga · rencana"] <-->|"SOS via Nearby"| Relawan["Android relawan · rencana"]
-    Warga -->|"Sinkron saat online"| API["VPS · Go API"]
-    Relawan -->|"Sinkron saat online"| API
+    HP1["HP pengguna · rencana"] <-->|"SOS via Nearby"| HP2["HP pengguna lain · rencana"]
+    HP1 -->|"Sinkron saat online"| API["VPS · Go API"]
+    HP2 -->|"Sinkron saat online"| API
     API --> DB[("SQLite")]
     API --> MAGMA["PVMBG / MAGMA Indonesia"]
 ```
@@ -19,44 +42,37 @@ flowchart LR
 
 | Bagian | Status |
 | --- | --- |
-| **Backend** | Bisa dijalankan lokal dengan Go 1.27 dan SQLite. Ada paket wilayah, autentikasi perangkat, kelompok, posko komunitas, ringkasan SOS, dan Swagger. |
-| **Posko** | Anggota kelompok mengajukan titik dan daftar kebutuhan. Operator menerbitkan titik ke paket wilayah. Kelompok bisa mengarsipkannya saat posko tutup. |
-| **MAGMA** | Proxy dan cache sudah ada. Akses data dibatasi ke perangkat yang disetujui. Integrasi dengan respons live masih perlu diverifikasi. |
-| **Android** | Flutter masih tahap rencana di repo ini. Cakupannya peta dan rute offline, SOS via Nearby dengan cadangan SMS, pesan status, serta prioritas dan penanganan SOS oleh relawan. |
+| **Backend** | Siap dijalankan dengan Docker Compose atau Go 1.27. Ada paket wilayah, identitas perangkat, kelompok, posko komunitas, ringkasan SOS, peringatan bertanda tangan, dan Swagger. |
+| **MAGMA** | Proxy dan cache sudah ada. Data MAGMA hanya untuk perangkat tim (NDA). Pemetaan field ke respons live masih perlu diverifikasi. |
+| **Android** | Belum dibuat. Rencananya Flutter, dengan peta dan rute offline, SOS via Nearby dan cadangan SMS, pesan status, serta antrean prioritas SOS. Aturan wajibnya ada di [mobile/README.md](mobile/README.md). |
 
-Demo memakai data simulasi dari wilayah contoh `magelang-sleman`. Backend menghitung satu SOS per UUID meski beberapa HP mengirim ringkasannya.
+Demo memakai **data simulasi** dari wilayah contoh `magelang-sleman`.
 
 ## Jalankan backend
 
-Dari root repo, buat `.env` jika belum ada. Gunakan Go 1.27.
+Cara termudah memakai Docker. Go tidak perlu terpasang.
 
-```powershell
+```sh
 cd backend
-if (-not (Test-Path -LiteralPath .env)) {
-    Copy-Item -LiteralPath .env.example -Destination .env
-}
-go run ./cmd/server keygen
+cp .env.example .env
+docker compose run --rm api keygen
 ```
 
 Salin `DATA_KEY` dan `SIGNING_KEY` dari keluaran perintah ke `.env`, lalu jalankan server.
 
-```powershell
-go run ./cmd/server serve
+```sh
+docker compose up -d --build
 ```
 
-Buka [Swagger](http://localhost:8090/swagger) untuk kode HTTP dan skema respons. Simpan kredensial MAGMA di `.env` backend dan jauhkan file itu dari Git. Pengaturan MAGMA dan penandatanganan request dijelaskan di [README backend](backend/README.md).
+Buka [Swagger](http://localhost:8090/swagger) untuk melihat semua endpoint. Bila Docker terpasang di WSL, jalankan perintah di atas dari shell WSL. Cara tanpa Docker, deploy ke VPS, dan pengaturan MAGMA ada di [README backend](backend/README.md).
 
-## Rilis VPS
-
-Buat paket Linux dari direktori `backend/` dengan `./scripts/build-release.ps1 -Architecture amd64`. Untuk VPS ARM, pilih `arm64`.
-
-Kirim arsip dan checksum dari `backend/dist/`. Arsip berisi binary dan data wilayah. Simpan `.env` dan database di VPS. [Panduan deploy VPS dan Docker](backend/README.md#deployment-vps)
+Simpan kredensial MAGMA hanya di `backend/.env`. File itu tidak masuk Git.
 
 ## Struktur repo
 
 | Direktori | Isi |
 | --- | --- |
-| [backend/](backend) | API Go, migrasi SQLite, dan data wilayah. |
-| [mobile/](mobile) | Lokasi klien Flutter. [Aturan aplikasi offline](mobile/README.md) yang wajib diikuti. |
+| [backend/](backend) | API Go, migrasi SQLite, data wilayah, dan konfigurasi Docker. |
+| [mobile/](mobile) | Tempat aplikasi Flutter, beserta aturan aplikasi offline yang wajib diikuti. |
 
 Sumber data geologi **PVMBG / MAGMA Indonesia**. Data peta © OpenStreetMap contributors.

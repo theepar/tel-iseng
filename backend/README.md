@@ -2,13 +2,17 @@
 
 Backend Go untuk aplikasi mitigasi bencana Tel-Iseng. API menyediakan paket wilayah, kelompok, posko komunitas, ringkasan SOS, dan data PVMBG / MAGMA Indonesia.
 
+Mau langsung menjalankan? Lihat [Menjalankan lokal](#menjalankan-lokal). Cukup Docker, tanpa Go.
+
+Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ada login, admin, atau peran relawan. Akses dibatasi oleh tanda tangan perangkat, keanggotaan kelompok, dan untuk data MAGMA, daftar perangkat tim. Pengelola server merawat data lewat CLI di VPS, bukan lewat API.
+
 ## Arsitektur
 
 ```mermaid
 flowchart LR
     App["Aplikasi Android"] -->|"HTTPS saat online"| Routes
     Peer["HP lain dengan Tel-Iseng"] <-->|"Nearby saat offline"| App
-    Operator["Operator VPS"] -->|"CLI publikasi posko"| Community
+    Operator["Pengelola server"] -->|"CLI publikasi posko"| Community
 
     subgraph VPS["VPS Tel-Iseng"]
         Routes["Routes dan middleware"] --> Controllers["Controllers dan respons JSON"]
@@ -43,7 +47,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 
 | Lokasi | Tanggung jawab |
 | --- | --- |
-| [cmd/server/](cmd/server) | Menjalankan server dan perintah operator. |
+| [cmd/server/](cmd/server) | Menjalankan server dan perintah CLI pengelola server. |
 | [internal/routes/](internal/routes) | Pendaftaran route, middleware, dan tes integrasi HTTP. |
 | [internal/controllers/](internal/controllers) | Validasi permintaan HTTP, pemanggilan modul, dan respons JSON. |
 | [internal/groups/](internal/groups), [internal/region/](internal/region), [internal/community/](internal/community) | Model dan aturan bisnis kelompok, paket wilayah, posko, serta SOS. |
@@ -60,14 +64,14 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 
 ### Kelompok dan posko komunitas
 
-Perangkat terdaftar dapat membuat kelompok. Kode undangan berganti setiap 30 menit, dan kode dari periode sebelumnya masih berlaku. Mengeluarkan anggota perlu satu suara dalam kelompok berisi dua orang dan dua suara dalam kelompok yang lebih besar. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online.
+Perangkat terdaftar dapat membuat kelompok. Semua anggota setara dan tidak ada admin. Untuk bergabung, perangkat baru wajib memakai kode kelompok atau voucher dari anggota. Kode undangan berganti setiap 30 menit, dan kode dari periode sebelumnya masih berlaku. Mengeluarkan anggota perlu satu suara dalam kelompok berisi dua orang dan dua suara dalam kelompok yang lebih besar. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online.
 
 Anggota aktif dapat mengajukan posko atau titik kumpul dengan **judul, tipe, dan koordinat**. Alamat, kapasitas, deskripsi, dan daftar kebutuhan bersifat opsional. Koordinat harus berada di wilayah yang dipilih. Simpan `request_id` yang sama saat mengulang pengiriman usulan.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Pending: Anggota mengajukan titik
-    Pending --> Published: Operator meninjau dan menerbitkan
+    Pending --> Published: Pengelola server meninjau dan menerbitkan
     Pending --> Archived: Anggota membatalkan usulan
     Published --> Archived: Anggota menutup titik
     Archived --> [*]
@@ -235,7 +239,7 @@ chmod +x server
 
 Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum menjalankan `serve`. Pakai `./server keygen` untuk instalasi baru. Gunakan HTTPS pada reverse proxy dan cek `GET /healthz` setelah proses aktif.
 
-| Perintah operator | Hasil |
+| Perintah pengelola server | Hasil |
 | --- | --- |
 | `./server check-data` | Validasi JSON wilayah, titik, kontak, dan GeoJSON rute. |
 | `./server shelters pending` | Lihat usulan posko beserta detail untuk ditinjau. |
