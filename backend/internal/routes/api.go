@@ -68,7 +68,7 @@ func New(d Deps) http.Handler {
 	}
 	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
 	communityAPI := controllers.Community{
-		Store: sites, Log: d.Log, TrustProxy: d.TrustProxy,
+		Store: sites, Forums: d.Forum, Log: d.Log, TrustProxy: d.TrustProxy,
 		DeviceLimit: ratelimit.New(5, time.Hour), IPLimit: ratelimit.New(20, time.Hour),
 	}
 

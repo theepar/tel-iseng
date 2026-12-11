@@ -9,6 +9,7 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/community"
+	"github.com/theepar/tel-iseng/backend/internal/forum"
 	"github.com/theepar/tel-iseng/backend/internal/hazard"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
 	"github.com/theepar/tel-iseng/backend/internal/ratelimit"
@@ -16,6 +17,7 @@ import (
 
 type Community struct {
 	Store       *community.Store
+	Forums      *forum.Store
 	Log         *slog.Logger
 	DeviceLimit *ratelimit.Limiter
 	IPLimit     *ratelimit.Limiter
@@ -25,6 +27,19 @@ type Community struct {
 type poskoBody struct {
 	community.Proposal
 	ConfirmHazard bool `json:"confirm_hazard"`
+}
+
+type poskoView struct {
+	community.Shelter
+	ForumID string `json:"forum_id,omitempty"`
+}
+
+func viewOf(s community.Shelter) poskoView {
+	v := poskoView{Shelter: s}
+	if s.Kind == "posko" {
+		v.ForumID = forum.ForumID(s.RegionSlug, s.ID)
+	}
+	return v
 }
 
 type zoneConflict struct {
@@ -77,7 +92,10 @@ func (c Community) Create(w http.ResponseWriter, r *http.Request) {
 		writeCommunityError(w, c.Log, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, site)
+	if c.Forums != nil {
+		c.Forums.Refresh(site.RegionSlug)
+	}
+	httpx.JSON(w, http.StatusOK, viewOf(site))
 }
 
 func (c Community) Mine(w http.ResponseWriter, r *http.Request) {
@@ -86,8 +104,12 @@ func (c Community) Mine(w http.ResponseWriter, r *http.Request) {
 		writeCommunityError(w, c.Log, err)
 		return
 	}
+	views := make([]poskoView, len(sites))
+	for i, site := range sites {
+		views[i] = viewOf(site)
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	httpx.JSON(w, http.StatusOK, map[string]any{"poskos": sites})
+	httpx.JSON(w, http.StatusOK, map[string]any{"poskos": views})
 }
 
 func (c Community) Update(w http.ResponseWriter, r *http.Request) {
@@ -101,7 +123,7 @@ func (c Community) Update(w http.ResponseWriter, r *http.Request) {
 		writeCommunityError(w, c.Log, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, site)
+	httpx.JSON(w, http.StatusOK, viewOf(site))
 }
 
 func (c Community) Archive(w http.ResponseWriter, r *http.Request) {
@@ -110,7 +132,10 @@ func (c Community) Archive(w http.ResponseWriter, r *http.Request) {
 		writeCommunityError(w, c.Log, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, site)
+	if c.Forums != nil {
+		c.Forums.Refresh(site.RegionSlug)
+	}
+	httpx.JSON(w, http.StatusOK, viewOf(site))
 }
 
 func (c Community) allow(w http.ResponseWriter, r *http.Request, device string) bool {

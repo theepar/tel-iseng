@@ -105,3 +105,9 @@ func (s *Store) IsOpen(ctx context.Context, forumID string) (bool, error) {
 	}
 	return status == "open", err
 }
+
+func (s *Store) Refresh(slug string) {
+	s.mu.Lock()
+	delete(s.synced, slug)
+	s.mu.Unlock()
+}

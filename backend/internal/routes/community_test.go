@@ -195,3 +195,38 @@ func TestSOSSummaryDeduplicatesRelays(t *testing.T) {
 		t.Fatalf("summary: %d %+v", code, count)
 	}
 }
+
+func TestNewPoskoForumIsUsableRightAway(t *testing.T) {
+	ts, _ := forumServer(t)
+	owner, _ := ts.newDevice()
+	ts.forumList()
+
+	var site struct {
+		community.Shelter
+		ForumID string `json:"forum_id"`
+	}
+	if code := ts.call(http.MethodPost, "/api/regions/magelang-sleman/poskos", newProposal("0b8d3f5e-6a41-4c7e-9d2a-5f1c8e7b3a90", safeLat, safeLng), owner, &site); code != http.StatusOK {
+		t.Fatalf("create: %d", code)
+	}
+	if site.ForumID != "magelang-sleman:"+site.ID {
+		t.Fatalf("forum id in the response: %q", site.ForumID)
+	}
+	if code, _ := ts.postForumMessage(owner, site.ForumID, "client-0001", "Kami buka sekarang"); code != http.StatusCreated {
+		t.Fatalf("post right after create: %d", code)
+	}
+	var page forumPageJSON
+	if code := ts.call(http.MethodGet, "/api/forums/"+site.ForumID+"/messages", nil, nil, &page); code != http.StatusOK || len(page.Items) != 1 {
+		t.Fatalf("read right after create: %d %+v", code, page)
+	}
+
+	var closed struct {
+		ForumID string `json:"forum_id"`
+		State   string `json:"state"`
+	}
+	if code := ts.call(http.MethodPost, "/api/poskos/"+site.ID+"/archive", nil, owner, &closed); code != http.StatusOK || closed.ForumID != site.ForumID || closed.State != "archived" {
+		t.Fatalf("archive: %d %+v", code, closed)
+	}
+	if code, e := ts.errorCode(http.MethodPost, "/api/forums/"+site.ForumID+"/messages", map[string]any{"client_id": "client-0002", "text": "halo"}, owner); code != http.StatusConflict || e != "forum_closed" {
+		t.Fatalf("post right after archive: %d %q", code, e)
+	}
+}
