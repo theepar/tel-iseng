@@ -53,9 +53,40 @@ func (c Routes) Advice(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
+	people := 0
+	if raw := q.Get("people"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > routing.MaxPeople {
+			httpx.Error(w, http.StatusBadRequest, routing.ErrBadPeople.Error(), "")
+			return
+		}
+		people = n
+	}
+	var needs []string
+	if q.Has("needs") {
+		list, err := routing.ParseNeeds(q.Get("needs"))
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, routing.ErrBadNeeds.Error(), "")
+			return
+		}
+		needs = list
+	}
+	var heading *float64
+	if raw := q.Get("heading"); raw != "" {
+		deg, err := strconv.ParseFloat(raw, 64)
+		norm, ok := routing.NormalizeHeading(deg)
+		if err != nil || !ok {
+			httpx.Error(w, http.StatusBadRequest, routing.ErrBadHeading.Error(), "")
+			return
+		}
+		heading = &norm
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
-	advice, err := c.Advisor.Advise(ctx, r.PathValue("slug"), routing.Point{Lat: lat, Lng: lng}, mode, limit)
+	advice, err := c.Advisor.Advise(ctx, r.PathValue("slug"), routing.Input{
+		Origin: routing.Point{Lat: lat, Lng: lng}, Mode: mode, Limit: limit,
+		People: people, Needs: needs, Heading: heading,
+	})
 	switch {
 	case errors.Is(err, routing.ErrRegionNotFound):
 		httpx.Error(w, http.StatusNotFound, err.Error(), "")

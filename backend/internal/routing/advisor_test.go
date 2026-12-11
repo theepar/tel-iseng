@@ -168,7 +168,7 @@ var insideHazard = Point{Lat: -7.541, Lng: 110.446}
 
 func TestAdviceRanksNearbyDestinationsAndAvoidsHazards(t *testing.T) {
 	adv, fake, _ := newAdvisor(t)
-	a, err := adv.Advise(context.Background(), slug, outside, "pedestrian", 3)
+	a, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "pedestrian", Limit: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,8 +188,9 @@ func TestAdviceRanksNearbyDestinationsAndAvoidsHazards(t *testing.T) {
 		t.Fatalf("destinations: %v", ids)
 	}
 	for i, o := range a.Options {
-		if o.Rank != i+1 || (i > 0 && o.Score < a.Options[i-1].Score) {
-			t.Fatalf("options must be ranked by score: %+v", a.Options)
+		sameKind := i > 0 && (o.Destination.Type == "posko") == (a.Options[i-1].Destination.Type == "posko")
+		if o.Rank != i+1 || (sameKind && o.Score < a.Options[i-1].Score) || (i > 0 && o.Destination.Type == "posko" && a.Options[i-1].Destination.Type != "posko") {
+			t.Fatalf("poskos first, then ranked by score: %+v", a.Options)
 		}
 		if o.Destination.Type == "health" {
 			t.Fatalf("a clinic is not an evacuation destination: %+v", o)
@@ -224,7 +225,7 @@ func TestAdviceRanksNearbyDestinationsAndAvoidsHazards(t *testing.T) {
 func TestHigherGroundWinsWhenTheWalkIsSimilar(t *testing.T) {
 	adv, fake, _ := newAdvisor(t)
 	fake.slope = 1000
-	a, err := adv.Advise(context.Background(), slug, outside, "pedestrian", 3)
+	a, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "pedestrian", Limit: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,12 +243,65 @@ func TestHigherGroundWinsWhenTheWalkIsSimilar(t *testing.T) {
 
 func TestPoskoIsPreferredOverOtherDestinations(t *testing.T) {
 	adv, _, _ := newAdvisor(t)
-	a, err := adv.Advise(context.Background(), slug, outside, "pedestrian", 3)
+	a, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "pedestrian", Limit: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a.Options[0].Destination.Type != "posko" || a.Options[0].Destination.ForumID == "" || a.SuggestPosko != nil {
 		t.Fatalf("the nearest posko comes first and no new posko is suggested: %+v", a.Options[0])
+	}
+}
+
+func TestPoskoRanksFirstEvenWhenAnAssemblyPointIsMuchCloser(t *testing.T) {
+	adv, _, _ := newAdvisor(t)
+	near := Point{Lat: -7.602, Lng: 110.4305}
+	a, err := adv.Advise(context.Background(), slug, Input{Origin: near, Mode: "pedestrian", Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var posko, assembly *Option
+	for i := range a.Options {
+		switch a.Options[i].Destination.ID {
+		case "shl-posko-1":
+			posko = &a.Options[i]
+		case "shl-tk-a":
+			assembly = &a.Options[i]
+		}
+	}
+	if posko == nil || assembly == nil {
+		t.Fatalf("both destinations are reachable: %+v", a.Options)
+	}
+	if assembly.DurationS >= posko.DurationS || assembly.Score >= posko.Score {
+		t.Fatalf("the assembly point is much closer and scores lower: %+v %+v", assembly, posko)
+	}
+	if a.Options[0].Destination.ID != "shl-posko-1" || posko.Rank >= assembly.Rank {
+		t.Fatalf("the posko still ranks first: %+v", a.Options)
+	}
+}
+
+func TestRanksBeforePutsHazardAvoidanceThenPoskoThenScore(t *testing.T) {
+	posko := func(avoids bool, score float64) *candidate {
+		return &candidate{shelter: region.Shelter{Type: "posko"}, avoids: avoids, score: score}
+	}
+	other := func(avoids bool, score float64) *candidate {
+		return &candidate{shelter: region.Shelter{Type: "shelter"}, avoids: avoids, score: score}
+	}
+	cases := []struct {
+		name string
+		a, b *candidate
+		want bool
+	}{
+		{"safe route beats a posko that crosses a hazard", other(true, 90), posko(false, 5), true},
+		{"hazard route never beats a safe one", posko(false, 5), other(true, 90), false},
+		{"posko beats a closer shelter", posko(true, 60), other(true, 5), true},
+		{"shelter does not beat a posko", other(true, 5), posko(true, 60), false},
+		{"same kind orders by score", other(true, 5), other(true, 9), true},
+		{"equal candidates keep their order", posko(true, 7), posko(true, 7), false},
+	}
+	for _, c := range cases {
+		if got := ranksBefore(c.a, c.b); got != c.want {
+			t.Fatalf("%s: got %v", c.name, got)
+		}
 	}
 }
 
@@ -299,7 +353,7 @@ func TestNearestCandidatesMixPoskosAndOthers(t *testing.T) {
 func TestClosuresBecomeExclusions(t *testing.T) {
 	adv, fake, addClosure := newAdvisor(t)
 	addClosure(-7.63, 110.42)
-	a, err := adv.Advise(context.Background(), slug, outside, "auto", 2)
+	a, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "auto", Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +364,7 @@ func TestClosuresBecomeExclusions(t *testing.T) {
 
 func TestOriginInsideHazardStillGetsWarnedOptions(t *testing.T) {
 	adv, _, _ := newAdvisor(t)
-	a, err := adv.Advise(context.Background(), slug, insideHazard, "auto", 2)
+	a, err := adv.Advise(context.Background(), slug, Input{Origin: insideHazard, Mode: "auto", Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +384,7 @@ func TestOriginInsideHazardStillGetsWarnedOptions(t *testing.T) {
 func TestAdviceWithoutElevationData(t *testing.T) {
 	adv, fake, _ := newAdvisor(t)
 	fake.noHeights = true
-	a, err := adv.Advise(context.Background(), slug, outside, "motorcycle", 1)
+	a, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "motorcycle", Limit: 1})
 	if err != nil || len(a.Options) != 1 {
 		t.Fatalf("%+v %v", a, err)
 	}
@@ -343,13 +397,13 @@ func TestAdviceWithoutElevationData(t *testing.T) {
 func TestAdviceValidation(t *testing.T) {
 	adv, _, _ := newAdvisor(t)
 	ctx := context.Background()
-	if _, err := adv.Advise(ctx, slug, outside, "boat", 3); !errors.Is(err, ErrBadMode) {
+	if _, err := adv.Advise(ctx, slug, Input{Origin: outside, Mode: "boat", Limit: 3}); !errors.Is(err, ErrBadMode) {
 		t.Fatalf("mode: %v", err)
 	}
-	if _, err := adv.Advise(ctx, "nowhere", outside, "auto", 3); !errors.Is(err, ErrRegionNotFound) {
+	if _, err := adv.Advise(ctx, "nowhere", Input{Origin: outside, Mode: "auto", Limit: 3}); !errors.Is(err, ErrRegionNotFound) {
 		t.Fatalf("region: %v", err)
 	}
-	if _, err := adv.Advise(ctx, slug, Point{Lat: 0, Lng: 0}, "auto", 3); !errors.Is(err, ErrOutOfRegion) {
+	if _, err := adv.Advise(ctx, slug, Input{Origin: Point{Lat: 0, Lng: 0}, Mode: "auto", Limit: 3}); !errors.Is(err, ErrOutOfRegion) {
 		t.Fatalf("bbox: %v", err)
 	}
 }
@@ -357,7 +411,7 @@ func TestAdviceValidation(t *testing.T) {
 func TestAdviceWhenValhallaIsDown(t *testing.T) {
 	adv, fake, _ := newAdvisor(t)
 	fake.srv.Close()
-	if _, err := adv.Advise(context.Background(), slug, outside, "auto", 3); !errors.Is(err, ErrUnavailable) {
+	if _, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "auto", Limit: 3}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("a dead upstream is reported as unavailable: %v", err)
 	}
 }
@@ -367,7 +421,7 @@ func TestBusyWhenAllSlotsTaken(t *testing.T) {
 	for range cap(adv.slots) {
 		adv.slots <- struct{}{}
 	}
-	if _, err := adv.Advise(context.Background(), slug, outside, "auto", 3); !errors.Is(err, ErrBusy) {
+	if _, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "auto", Limit: 3}); !errors.Is(err, ErrBusy) {
 		t.Fatalf("no free slot: %v", err)
 	}
 }

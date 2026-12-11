@@ -26,9 +26,25 @@ const (
 
 	hazardPenaltyMin   = 120.0
 	assemblyPenaltyMin = 3.0
-	poskoBonusMin      = 15.0
 	maxHeightBonusMin  = 15.0
 	maxHeightMalusMin  = 10.0
+
+	MaxPeople = 500
+	MaxNeeds  = 6
+
+	CapacityShortfallMaxMin   = 30.0
+	MissingCriticalPenaltyMin = 25.0
+	MissingNeedPenaltyMin     = 6.0
+	HeadingMaxPenaltyMin      = 8.0
+	HeadingFreeDiffDeg        = 60.0
+	HeadingRampDeg            = 120.0
+	HeadingBehindDiffDeg      = 120.0
+	HeadingHazardKm           = 3.0
+	HeadingHazardConeDeg      = 45.0
+	HeadingMinDistanceM       = 30.0
+
+	hazardSampleM  = 100.0
+	hazardMaxSteps = 2000
 
 	Disclaimer = "Saran ini dihitung dari zona bahaya resmi dan penutupan jalan yang dilaporkan warga. Ini bukan status gunung api dan bukan pengganti arahan petugas."
 )
@@ -37,10 +53,18 @@ var (
 	ErrRegionNotFound = errors.New("region_not_found")
 	ErrOutOfRegion    = errors.New("out_of_region")
 	ErrBadMode        = errors.New("bad_mode")
+	ErrBadPeople      = errors.New("bad_people")
+	ErrBadNeeds       = errors.New("bad_needs")
+	ErrBadHeading     = errors.New("bad_heading")
 	ErrBusy           = errors.New("routing_busy")
 )
 
 var modes = map[string]string{"auto": "berkendara", "motorcycle": "bermotor", "pedestrian": "jalan kaki"}
+
+var (
+	Needs         = []string{"accessible", "water", "toilet", "kitchen", "power", "medical"}
+	criticalNeeds = map[string]bool{"accessible": true, "medical": true}
+)
 
 func ValidMode(m string) bool {
 	_, ok := modes[m]
@@ -110,6 +134,15 @@ type Advice struct {
 	Disclaimer   string   `json:"disclaimer"`
 }
 
+type Input struct {
+	Origin  Point
+	Mode    string
+	Limit   int
+	People  int
+	Needs   []string
+	Heading *float64
+}
+
 type candidate struct {
 	shelter region.Shelter
 	crow    float64
@@ -117,13 +150,30 @@ type candidate struct {
 	avoids  bool
 	height  *float64
 	score   float64
+	verdict Assessment
 }
 
-func (a *Advisor) Advise(ctx context.Context, slug string, origin Point, mode string, limit int) (*Advice, error) {
+func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, error) {
+	origin, mode := in.Origin, in.Mode
 	if !ValidMode(mode) {
 		return nil, ErrBadMode
 	}
-	limit = min(max(limit, 1), MaxLimit)
+	if in.People < 0 || in.People > MaxPeople {
+		return nil, ErrBadPeople
+	}
+	needs, err := CleanNeeds(in.Needs)
+	if err != nil {
+		return nil, err
+	}
+	in.Needs = needs
+	if in.Heading != nil {
+		h, ok := NormalizeHeading(*in.Heading)
+		if !ok {
+			return nil, ErrBadHeading
+		}
+		in.Heading = &h
+	}
+	limit := min(max(in.Limit, 1), MaxLimit)
 	pack, err := a.sites.Pack(ctx, slug, "")
 	if errors.Is(err, community.ErrNotFound) {
 		return nil, ErrRegionNotFound
@@ -166,6 +216,10 @@ func (a *Advisor) Advise(ctx context.Context, slug string, origin Point, mode st
 	}
 	if hazard.InAny(hazards, origin.Lat, origin.Lng) {
 		advice.Warnings = append(advice.Warnings, "Posisimu berada di dalam zona bahaya. Segera menjauh dan ikuti arahan petugas.")
+	} else if in.Heading != nil {
+		if km, ok := hazardAhead(hazards, origin, *in.Heading); ok {
+			advice.Warnings = append(advice.Warnings, fmt.Sprintf("Arah jalanmu menuju zona bahaya, sekitar %.1f km di depan.", km))
+		}
 	}
 
 	cands := nearestCandidates(pack.Shelters, hazards, origin)
@@ -199,9 +253,10 @@ func (a *Advisor) Advise(ctx context.Context, slug string, origin Point, mode st
 			}
 		}
 		for _, c := range reachable {
-			c.score = score(c, advice.Origin.ElevationM)
+			c.verdict = Evaluate(buildFeatures(c, origin, advice.Origin.ElevationM, in))
+			c.score = c.verdict.Score
 		}
-		sort.SliceStable(reachable, func(i, j int) bool { return reachable[i].score < reachable[j].score })
+		sort.SliceStable(reachable, func(i, j int) bool { return ranksBefore(reachable[i], reachable[j]) })
 		if len(reachable) > limit {
 			reachable = reachable[:limit]
 		}
@@ -240,6 +295,17 @@ func (a *Advisor) Advise(ctx context.Context, slug string, origin Point, mode st
 		advice.Warnings = append(advice.Warnings, "Rute ditemukan tetapi gagal diambil. Coba lagi sebentar.")
 	}
 	return advice, nil
+}
+
+func ranksBefore(a, b *candidate) bool {
+	if a.avoids != b.avoids {
+		return a.avoids
+	}
+	aPosko, bPosko := a.shelter.Type == "posko", b.shelter.Type == "posko"
+	if aPosko != bPosko {
+		return aPosko
+	}
+	return a.score < b.score
 }
 
 func nearestCandidates(shelters []region.Shelter, hazards []Ring, origin Point) []*candidate {
@@ -338,23 +404,6 @@ func heightGain(origin, dest *float64) (float64, bool) {
 	return *dest - *origin, true
 }
 
-func score(c *candidate, origin *float64) float64 {
-	s := c.cell.DurationS / 60
-	if !c.avoids {
-		s += hazardPenaltyMin
-	}
-	switch c.shelter.Type {
-	case "assembly_point":
-		s += assemblyPenaltyMin
-	case "posko":
-		s -= poskoBonusMin
-	}
-	if gain, ok := heightGain(origin, c.height); ok {
-		s -= math.Max(-maxHeightMalusMin, math.Min(maxHeightBonusMin, gain/10))
-	}
-	return s
-}
-
 func buildOption(slug string, c *candidate, leg *Leg, mode string, origin *float64, hadExclusions bool) *Option {
 	s := c.shelter
 	dest := Destination{
@@ -386,6 +435,8 @@ func buildOption(slug string, c *candidate, leg *Leg, mode string, origin *float
 	if n := strings.TrimSpace(s.Needs); n != "" {
 		reasons = append(reasons, "Kebutuhan posko: "+n+".")
 	}
+	reasons = append(reasons, c.verdict.Reasons...)
+	warnings = append(warnings, c.verdict.Warnings...)
 	return &Option{
 		Destination: dest, DistanceM: leg.DistanceM, DurationS: leg.DurationS, AvoidsHazards: c.avoids,
 		Score: math.Round(c.score*10) / 10, Reasons: reasons, Warnings: warnings,

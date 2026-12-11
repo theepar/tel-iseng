@@ -3485,7 +3485,7 @@
           "Wilayah"
         ],
         "summary": "Saran rute ke posko atau titik aman",
-        "description": "Menghitung rute dari posisi pengguna ke posko terdekat yang aktif. Rute menghindari zona bahaya (KRB III, lahar, longsor, tsunami) dan jalan yang dilaporkan tertutup, memakai mesin rute Valhalla. Posko didahulukan, lalu titik pengungsian dan titik kumpul. Tempat yang lebih tinggi sedikit lebih disukai bila perjalanannya sama.\n\nBila tidak ada posko yang bisa dituju, `suggest_posko` berisi titik aman terdekat di luar zona bahaya, dan titik itu juga jadi opsi bila tidak ada tujuan lain. Aplikasi bisa menawarkan membuat posko di sana lewat `POST /api/regions/{slug}/poskos`.\n\nPenjelasan dibuat dari aturan tetap, tanpa AI. Saran ini tidak mengubah atau memprediksi status gunung api. Status resmi tetap dari MAGMA/PVMBG.\n\nPublik, tanpa tanda tangan.\n\n**Batas:** 20 per menit per IP.",
+        "description": "Menghitung rute dari posisi pengguna ke posko terdekat yang aktif. Rute menghindari zona bahaya (KRB III, lahar, longsor, tsunami) dan jalan yang dilaporkan tertutup, memakai mesin rute Valhalla. Posko didahulukan, lalu titik pengungsian dan titik kumpul. Tempat yang lebih tinggi sedikit lebih disukai bila perjalanannya sama.\n\nParameter `people`, `needs`, dan `heading` bersifat opsional dan hanya mengubah urutan serta peringatan. `people` (jumlah orang dalam rombongan) menambah penalti bila kapasitas posko yang diketahui lebih kecil. `needs` (kebutuhan fasilitas) menambah penalti bagi tujuan yang daftar fasilitasnya tidak memuat fasilitas itu. Daftar yang kosong dianggap belum diketahui dan tidak dihukum. `heading` (arah jalan) menambah penalti kecil bagi tujuan yang ada di belakang arah jalanmu dan memunculkan peringatan bila arah itu menuju zona bahaya dalam 3 km. Profil kebutuhan hanya disimpan di HP dan dikirim per permintaan. Server tidak menyimpan dan tidak mencatat posisi, jumlah orang, kebutuhan, atau arah. Tanpa ketiganya, hasilnya sama seperti sebelumnya.\n\nBila tidak ada posko yang bisa dituju, `suggest_posko` berisi titik aman terdekat di luar zona bahaya, dan titik itu juga jadi opsi bila tidak ada tujuan lain. Aplikasi bisa menawarkan membuat posko di sana lewat `POST /api/regions/{slug}/poskos`.\n\nPenjelasan dibuat dari aturan tetap, tanpa AI. Saran ini tidak mengubah atau memprediksi status gunung api. Status resmi tetap dari MAGMA/PVMBG.\n\nPublik, tanpa tanda tangan.\n\n**Batas:** 20 per menit per IP.",
         "parameters": [
           {
             "name": "slug",
@@ -3543,6 +3543,40 @@
               "default": 3
             },
             "description": "Jumlah opsi."
+          },
+          {
+            "name": "people",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "description": "Jumlah orang dalam rombongan. Bila kapasitas posko yang diketahui (lebih dari 0) lebih kecil, skor ditambah `30 * (1 - kapasitas / people)` menit dan muncul peringatan. Bila muat, alasannya \"Muat untuk P orang.\". Kapasitas 0 (belum diketahui) tidak dihukum, hanya diberi peringatan. Kode error bila tidak valid: `bad_people`.",
+            "example": 4
+          },
+          {
+            "name": "needs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Fasilitas yang dibutuhkan, dipisah koma: `accessible`, `water`, `toilet`, `kitchen`, `power`, `medical`. Besar kecil huruf dan spasi di sekitar item diabaikan, duplikat dibuang, paling banyak 6 item berbeda. Setiap fasilitas yang tidak ada di daftar fasilitas tujuan menambah 25 menit (`accessible`, `medical`) atau 6 menit (lainnya). Bila tujuan belum punya daftar fasilitas sama sekali (misalnya posko usulan warga), fasilitasnya dianggap belum diketahui: tidak ada penalti dan muncul peringatan \"Fasilitas belum diketahui.\". Kode error bila ada item kosong atau tidak dikenal: `bad_needs`. Profil ini hanya disimpan di HP dan tidak disimpan atau dicatat server.",
+            "example": "accessible,medical"
+          },
+          {
+            "name": "heading",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "description": "Arah jalan atau arah kompas dalam derajat dari utara (360 dianggap 0). Hilangkan bila diam. Tujuan yang selisih arahnya lebih dari 60 derajat menambah hingga 8 menit, dan lebih dari 120 derajat diberi peringatan. Tujuan yang kurang dari 30 m dari posisimu tidak dihukum dan tidak diberi peringatan arah. Bila ada tepi zona bahaya dalam 3 km di depan (selisih arah paling banyak 45 derajat), `warnings` memuat peringatan dengan jarak ke tepi terdekat itu, kecuali posisimu sudah di dalam zona bahaya. Kode error bila tidak valid: `bad_heading`.",
+            "example": 271.5
           }
         ],
         "responses": {
@@ -3553,72 +3587,162 @@
                 "schema": {
                   "$ref": "#/components/schemas/RouteAdvice"
                 },
-                "example": {
-                  "region": "magelang-sleman",
-                  "mode": "pedestrian",
-                  "origin": {
-                    "lat": -7.62,
-                    "lng": 110.42,
-                    "elevation_m": 420.0
-                  },
-                  "options": [
-                    {
-                      "rank": 1,
-                      "destination": {
-                        "id": "shl-posko-1",
-                        "name": "Posko Relawan 1",
-                        "type": "posko",
-                        "address": "Kantor Kecamatan C",
-                        "lat": -7.6455,
-                        "lng": 110.3951,
-                        "capacity": 50,
-                        "elevation_m": 446.0,
-                        "forum_id": "magelang-sleman:shl-posko-1"
+                "examples": {
+                  "tanpa_parameter_tambahan": {
+                    "summary": "Hanya lat, lng, mode",
+                    "value": {
+                      "region": "magelang-sleman",
+                      "mode": "pedestrian",
+                      "origin": {
+                        "lat": -7.62,
+                        "lng": 110.42,
+                        "elevation_m": 420.0
                       },
-                      "distance_m": 5130,
-                      "duration_s": 513,
-                      "avoids_hazards": true,
-                      "score": -9.0,
-                      "reasons": [
-                        "9 menit jalan kaki, 5.1 km.",
-                        "Menghindari zona bahaya dan jalan tertutup yang dilaporkan.",
-                        "Kapasitas 50 orang."
-                      ],
-                      "warnings": [],
-                      "geometry": {
-                        "type": "LineString",
-                        "coordinates": [
-                          [
-                            110.42,
-                            -7.62
+                      "options": [
+                        {
+                          "rank": 1,
+                          "destination": {
+                            "id": "shl-posko-1",
+                            "name": "Posko Relawan 1",
+                            "type": "posko",
+                            "address": "Kantor Kecamatan C",
+                            "lat": -7.6455,
+                            "lng": 110.3951,
+                            "capacity": 50,
+                            "elevation_m": 446.0,
+                            "forum_id": "magelang-sleman:shl-posko-1"
+                          },
+                          "distance_m": 5130,
+                          "duration_s": 513,
+                          "avoids_hazards": true,
+                          "score": -9.0,
+                          "reasons": [
+                            "9 menit jalan kaki, 5.1 km.",
+                            "Menghindari zona bahaya dan jalan tertutup yang dilaporkan.",
+                            "Ketinggian 446 m, 26 m lebih tinggi dari posisimu.",
+                            "Kapasitas 50 orang."
                           ],
-                          [
-                            110.3951,
-                            -7.6455
-                          ]
-                        ]
-                      }
+                          "warnings": [],
+                          "geometry": {
+                            "type": "LineString",
+                            "coordinates": [
+                              [
+                                110.42,
+                                -7.62
+                              ],
+                              [
+                                110.3951,
+                                -7.6455
+                              ]
+                            ]
+                          }
+                        }
+                      ],
+                      "avoided": {
+                        "hazard_zones": 1,
+                        "closures": 0
+                      },
+                      "warnings": [],
+                      "disclaimer": "Saran ini dihitung dari zona bahaya resmi dan penutupan jalan yang dilaporkan warga. Ini bukan status gunung api dan bukan pengganti arahan petugas."
                     }
-                  ],
-                  "avoided": {
-                    "hazard_zones": 1,
-                    "closures": 0
                   },
-                  "warnings": [],
-                  "disclaimer": "Saran ini dihitung dari zona bahaya resmi dan penutupan jalan yang dilaporkan warga. Ini bukan status gunung api dan bukan pengganti arahan petugas."
+                  "dengan_kebutuhan_dan_arah": {
+                    "summary": "Dengan people=4, needs=accessible,medical, heading=180",
+                    "value": {
+                      "region": "magelang-sleman",
+                      "mode": "pedestrian",
+                      "origin": {
+                        "lat": -7.62,
+                        "lng": 110.42,
+                        "elevation_m": 420.0
+                      },
+                      "options": [
+                        {
+                          "rank": 1,
+                          "destination": {
+                            "id": "shl-barak-1",
+                            "name": "Barak Pengungsian 1",
+                            "type": "shelter",
+                            "address": "Balai Desa B",
+                            "lat": -7.6624,
+                            "lng": 110.4178,
+                            "capacity": 800,
+                            "elevation_m": 462.0
+                          },
+                          "distance_m": 6100,
+                          "duration_s": 610,
+                          "avoids_hazards": true,
+                          "score": 31.0,
+                          "reasons": [
+                            "10 menit jalan kaki, 6.1 km.",
+                            "Menghindari zona bahaya dan jalan tertutup yang dilaporkan.",
+                            "Ketinggian 462 m, 42 m lebih tinggi dari posisimu.",
+                            "Kapasitas 800 orang.",
+                            "Muat untuk 4 orang.",
+                            "Fasilitas sesuai kebutuhan: accessible."
+                          ],
+                          "warnings": [
+                            "Tidak tersedia: medical."
+                          ],
+                          "geometry": {
+                            "type": "LineString",
+                            "coordinates": [
+                              [
+                                110.42,
+                                -7.62
+                              ],
+                              [
+                                110.4178,
+                                -7.6624
+                              ]
+                            ]
+                          }
+                        }
+                      ],
+                      "avoided": {
+                        "hazard_zones": 1,
+                        "closures": 0
+                      },
+                      "warnings": [],
+                      "disclaimer": "Saran ini dihitung dari zona bahaya resmi dan penutupan jalan yang dilaporkan warga. Ini bukan status gunung api dan bukan pengganti arahan petugas."
+                    }
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "Lokasi, moda, atau jumlah tidak valid, atau lokasi di luar wilayah. Kode error: bad_location, bad_mode, bad_limit, out_of_region.",
+            "description": "Parameter tidak valid atau lokasi di luar wilayah. Kode error: bad_location, bad_mode, bad_limit, bad_people, bad_needs, bad_heading, out_of_region.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIError"
                 },
-                "example": {
-                  "error": "bad_location"
+                "examples": {
+                  "lokasi": {
+                    "summary": "Lokasi tidak valid",
+                    "value": {
+                      "error": "bad_location"
+                    }
+                  },
+                  "jumlah_orang": {
+                    "summary": "people di luar 1 sampai 500",
+                    "value": {
+                      "error": "bad_people"
+                    }
+                  },
+                  "kebutuhan": {
+                    "summary": "needs kosong atau tidak dikenal",
+                    "value": {
+                      "error": "bad_needs"
+                    }
+                  },
+                  "arah": {
+                    "summary": "heading di luar 0 sampai 360",
+                    "value": {
+                      "error": "bad_heading"
+                    }
+                  }
                 }
               }
             }
@@ -4882,6 +5006,10 @@
             "type": "integer",
             "format": "int64",
             "description": "Waktu perubahan terakhir, detik UNIX."
+          },
+          "forum_id": {
+            "type": "string",
+            "description": "ID forum posko, `<slug>:<id>`. Hanya untuk `type` `posko`. Forum langsung bisa dibaca dan ditulis begitu posko dibuat."
           }
         },
         "required": [
@@ -5141,7 +5269,7 @@
           },
           "score": {
             "type": "number",
-            "description": "Makin kecil makin disarankan. Menit tempuh, ditambah penalti bila melewati zona bahaya, dikurangi bonus posko dan bonus tempat yang lebih tinggi."
+            "description": "Makin kecil makin disarankan. Menit tempuh, ditambah penalti bila melewati zona bahaya, penalti titik kumpul, penalti kapasitas, fasilitas dan arah, dikurangi bonus tempat yang lebih tinggi. Skor hanya mengurutkan dalam kelompok yang sama: rute yang menghindari zona bahaya lebih dulu, lalu posko, lalu titik pengungsian dan titik kumpul."
           },
           "reasons": {
             "type": "array",

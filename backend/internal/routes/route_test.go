@@ -1,11 +1,15 @@
 package routes
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/theepar/tel-iseng/backend/internal/closures"
@@ -112,6 +116,15 @@ func TestRouteAdviceRejectsBadInput(t *testing.T) {
 		{"?lat=-7.62&lng=110.42&mode=boat", 400, "bad_mode"},
 		{"?lat=-7.62&lng=110.42&limit=0", 400, "bad_limit"},
 		{"?lat=-7.62&lng=110.42&limit=6", 400, "bad_limit"},
+		{"?lat=-7.62&lng=110.42&people=0", 400, "bad_people"},
+		{"?lat=-7.62&lng=110.42&people=501", 400, "bad_people"},
+		{"?lat=-7.62&lng=110.42&people=many", 400, "bad_people"},
+		{"?lat=-7.62&lng=110.42&needs=", 400, "bad_needs"},
+		{"?lat=-7.62&lng=110.42&needs=wifi", 400, "bad_needs"},
+		{"?lat=-7.62&lng=110.42&needs=water,", 400, "bad_needs"},
+		{"?lat=-7.62&lng=110.42&heading=-1", 400, "bad_heading"},
+		{"?lat=-7.62&lng=110.42&heading=361", 400, "bad_heading"},
+		{"?lat=-7.62&lng=110.42&heading=NaN", 400, "bad_heading"},
 		{"?lat=10&lng=10", 400, "out_of_region"},
 	}
 	for _, c := range cases {
@@ -139,5 +152,136 @@ func TestRouteAdviceIsRateLimitedPerIP(t *testing.T) {
 	}
 	if last != http.StatusTooManyRequests {
 		t.Fatalf("the 21st request within a minute: HTTP %d", last)
+	}
+}
+
+func optionIDs(a routing.Advice) []string {
+	var ids []string
+	for _, o := range a.Options {
+		ids = append(ids, o.Destination.ID)
+	}
+	return ids
+}
+
+func TestRouteAdviceNeedsPeopleAndHeadingOverHTTP(t *testing.T) {
+	ts := routeServer(t)
+	var plain, withNeeds, withPeople, behind routing.Advice
+	if code := ts.call("GET", routeBase+"?lat=-7.62&lng=110.42", nil, nil, &plain); code != http.StatusOK {
+		t.Fatalf("plain: HTTP %d", code)
+	}
+	if ids := optionIDs(plain); len(ids) != 3 || ids[0] != "shl-posko-1" {
+		t.Fatalf("the posko comes first without needs: %v", ids)
+	}
+	if code := ts.call("GET", routeBase+"?lat=-7.62&lng=110.42&needs=Accessible,accessible", nil, nil, &withNeeds); code != http.StatusOK {
+		t.Fatalf("needs: HTTP %d", code)
+	}
+	if ids := optionIDs(withNeeds); len(ids) != 3 || ids[0] != "shl-posko-1" {
+		t.Fatalf("a posko stays first even without wheelchair access: %v", ids)
+	}
+	var barak routing.Option
+	for _, o := range withNeeds.Options {
+		if o.Destination.ID == "shl-barak-1" {
+			barak = o
+		}
+	}
+	if !slices.Contains(barak.Reasons, "Fasilitas sesuai kebutuhan: accessible.") || len(barak.Warnings) != 0 {
+		t.Fatalf("barak: %+v", barak)
+	}
+	var posko routing.Option
+	for _, o := range withNeeds.Options {
+		if o.Destination.ID == "shl-posko-1" {
+			posko = o
+		}
+	}
+	if !slices.Contains(posko.Warnings, "Tidak tersedia: accessible.") {
+		t.Fatalf("posko: %+v", posko)
+	}
+
+	if code := ts.call("GET", routeBase+"?lat=-7.62&lng=110.42&people=100", nil, nil, &withPeople); code != http.StatusOK {
+		t.Fatalf("people: HTTP %d", code)
+	}
+	if ids := optionIDs(withPeople); ids[0] != "shl-posko-1" {
+		t.Fatalf("the posko stays first for a group of 100 and carries the capacity warning: %v", ids)
+	}
+	for _, o := range withPeople.Options {
+		if o.Destination.ID == "shl-posko-1" && !slices.Contains(o.Warnings, "Kapasitas 50 orang mungkin tidak cukup untuk 100 orang.") {
+			t.Fatalf("posko: %+v", o)
+		}
+	}
+
+	if code := ts.call("GET", routeBase+"?lat=-7.62&lng=110.42&heading=360&people=10&needs=power", nil, nil, &behind); code != http.StatusOK || len(behind.Options) != 3 {
+		t.Fatalf("combined: HTTP %d %+v", code, behind)
+	}
+	for _, o := range behind.Options {
+		if o.Destination.Lat < -7.62 && !slices.Contains(o.Warnings, "Tujuan ada di belakang arah jalanmu.") {
+			t.Fatalf("a destination to the south is behind a northbound course: %+v", o)
+		}
+	}
+}
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func TestRouteAdviceNeverLogsLocationOrProfile(t *testing.T) {
+	var logs syncBuffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{
+		Level: slog.LevelDebug,
+		ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
+			if a.Key == slog.TimeKey {
+				return slog.Attr{}
+			}
+			return a
+		},
+	}))
+	fake := fakeValhallaServer(t)
+	query := "?lat=-7.6234&lng=110.4271&mode=pedestrian&people=173&needs=medical,accessible,water&heading=271.5"
+	run := func(ts *testServer, wantStatus int) {
+		var out routing.Advice
+		if code := ts.call("GET", routeBase+query, nil, nil, &out); code != wantStatus {
+			t.Fatalf("HTTP %d, want %d", code, wantStatus)
+		}
+		ts.call("GET", routeBase+"?lat=-7.6234&lng=110.4271&people=173&needs=wifi&heading=271.5", nil, nil, nil)
+		ts.call("GET", routeBase+"?lat=-7.6234&lng=110.4271&people=173&needs=water&heading=999", nil, nil, nil)
+		ts.Close()
+	}
+	up := newTestServer(t, false, func(d *Deps) {
+		d.Log = logger
+		d.Route = routing.NewAdvisor(community.NewStore(d.DB, d.Regions), closures.NewStore(d.DB, d.Regions), routing.NewClient(fake.URL))
+	})
+	run(up, http.StatusOK)
+	dead := httptest.NewServer(http.NotFoundHandler())
+	deadURL := dead.URL
+	dead.Close()
+	down := newTestServer(t, false, func(d *Deps) {
+		d.Log = logger
+		d.Route = routing.NewAdvisor(community.NewStore(d.DB, d.Regions), closures.NewStore(d.DB, d.Regions), routing.NewClient(deadURL))
+	})
+	run(down, http.StatusServiceUnavailable)
+
+	out := logs.String()
+	if !strings.Contains(out, "route-advice") || !strings.Contains(out, "route advice upstream") {
+		t.Fatalf("setup: the requests and the upstream failure must have been logged:\n%s", out)
+	}
+	for _, secret := range []string{
+		"-7.6234", "110.4271", "7.6234", "110.4271", "173", "medical", "accessible", "271.5", "999", "wifi",
+		"people", "needs", "heading", "lat=", "lng=", "pedestrian",
+	} {
+		if strings.Contains(out, secret) {
+			t.Errorf("log output contains %q:\n%s", secret, out)
+		}
 	}
 }

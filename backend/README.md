@@ -117,6 +117,8 @@ Tidak ada kelompok keluarga dan tidak ada persetujuan operator. Perangkat terdaf
 
 Wajib: `request_id` (UUID buatan klien, aman diulang dan tidak membuat duplikat), `name`, `type` (`posko` atau `assembly_point`), `lat`, `lng` di dalam wilayah. Opsional: `address`, `description`, `needs`, `capacity`. Satu perangkat paling banyak punya 10 posko aktif (`409 posko_limit`). Batas buat: 5 per jam per perangkat dan 20 per jam per IP.
 
+Respons pembuatan, ubah, tutup, dan `mine` memuat `forum_id` untuk posko bertipe `posko`. Forum langsung bisa dibaca, ditulis, dan dibuka lewat WebSocket begitu posko dibuat, tanpa menunggu sinkron. Penutupan juga langsung menutup forum.
+
 Pembuat dikenali dari perangkat penanda tangan, tanpa akun. Hanya perangkat itu yang bisa mengubah dan menutup posko. Posko dari migrasi lama dimiliki perangkat pembuat kelompoknya dulu.
 
 ### Forum posko
@@ -176,14 +178,28 @@ Setiap percobaan menghitung ke batas kirim, termasuk yang tidak valid dan pengul
 
 ### Saran rute
 
-`GET /api/regions/{slug}/route-advice?lat=&lng=&mode=&limit=` (publik, 20 per menit per IP) menghitung rute dari posisi pengguna ke tujuan yang aman. `mode` adalah `auto` (bawaan), `motorcycle`, atau `pedestrian`. `limit` 1-5, bawaannya 3. Fitur ini aktif bila `VALHALLA_URL` diisi, bila tidak dijawab `503 routing_unavailable`.
+`GET /api/regions/{slug}/route-advice?lat=&lng=&mode=&limit=&people=&needs=&heading=` (publik, 20 per menit per IP) menghitung rute dari posisi pengguna ke tujuan yang aman. `mode` adalah `auto` (bawaan), `motorcycle`, atau `pedestrian`. `limit` 1-5, bawaannya 3. `people`, `needs`, dan `heading` opsional (lihat di bawah). Fitur ini aktif bila `VALHALLA_URL` diisi, bila tidak dijawab `503 routing_unavailable`.
 
 Cara kerja, tanpa AI:
 
 1. **Kandidat.** Paling banyak 5 posko aktif terdekat, ditambah 4 titik pengungsian atau titik kumpul terdekat. Titik yang berada di dalam zona bahaya dibuang.
 2. **Matriks satu-ke-banyak.** Satu panggilan Valhalla (A* dua arah) menghitung waktu tempuh ke semua kandidat sambil menghindari zona bahaya (KRB III, lahar, longsor, tsunami) dan jalan yang dilaporkan tertutup. Bila kurang dari `limit` kandidat terjangkau, server mengulang tanpa pengecualian. Rute itu diberi `avoids_hazards: false`, penalti 120 menit, dan peringatan.
-3. **Skor.** `menit tempuh + penalti bahaya - 15 bila posko + 3 bila titik kumpul - bonus ketinggian`. Bonus ketinggian dibatasi, dari data SRTM lewat Valhalla `/height`. Posko dengan demikian didahulukan, terutama yang terdekat.
+3. **Skor.** `menit tempuh + penalti bahaya + 3 bila titik kumpul - bonus ketinggian + penalti kapasitas + penalti fasilitas + penalti arah`. Skor lebih kecil lebih baik. Bonus ketinggian dibatasi, dari data SRTM lewat Valhalla `/height`. **Urutan akhir:** rute yang menghindari zona bahaya lebih dulu, lalu posko, lalu titik pengungsian dan titik kumpul, masing-masing menurut skor. Posko jadi yang pertama walau titik lain lebih dekat, dan batas `limit` dipotong setelah diurutkan. Kapasitas dan fasilitas yang kurang tidak memindahkan posko ke bawah titik lain; keduanya hanya mengubah urutan di antara posko dan muncul sebagai peringatan. Tiga penalti terakhir nol bila parameternya tidak dikirim, sehingga hasilnya sama seperti tanpa parameter itu.
 4. **Rute lengkap** hanya diambil untuk `limit` teratas, dengan geometri `LineString` `[lng, lat]`, alasan, dan peringatan dalam bahasa Indonesia dari templat tetap.
+
+**Parameter opsional.** Semuanya hanya mengubah skor, alasan, dan peringatan. Nilai yang tidak valid dijawab `400` dengan kode di tabel.
+
+| Parameter | Nilai | Efek pada skor (menit) | Teks |
+| --- | --- | --- | --- |
+| `people` | bilangan bulat 1-500, jumlah orang dalam rombongan | Bila kapasitas tujuan diketahui (lebih dari 0) dan kurang dari `people`: `+ 30 * (1 - kapasitas / people)`. Kapasitas sama dengan `people` tidak dihukum. Kapasitas 0 (belum diketahui) tidak dihukum. | Kurang: peringatan "Kapasitas N orang mungkin tidak cukup untuk P orang." Muat: alasan "Muat untuk P orang." Tidak diketahui: peringatan "Kapasitas belum diketahui." |
+| `needs` | daftar dipisah koma dari `accessible`, `water`, `toilet`, `kitchen`, `power`, `medical`. Besar kecil huruf dan spasi di sekitar item diabaikan, duplikat dibuang, paling banyak 6 item berbeda | Tiap fasilitas yang tidak ada di daftar fasilitas tujuan: `+ 25` untuk `accessible` dan `medical`, `+ 6` untuk yang lain. Pencocokan tidak membedakan besar kecil huruf. **Daftar fasilitas kosong dianggap belum diketahui, bukan kurang**: tidak ada penalti, seperti kapasitas 0. Ini berlaku untuk posko usulan warga, yang tidak punya daftar fasilitas. | Cocok: alasan "Fasilitas sesuai kebutuhan: a, b." Tidak ada: peringatan "Tidak tersedia: x, y." Daftar kosong: peringatan "Fasilitas belum diketahui." |
+| `heading` | derajat dari utara, 0-360 (360 dianggap 0), arah jalan atau arah kompas. Hilangkan bila diam | `selisih` adalah sudut 0-180 derajat antara arah ke tujuan (bearing dari posisi) dan `heading`. `+ 8 * clamp((selisih - 60) / 120, 0, 1)`. Selisih sampai 60 derajat tidak dihukum. Tujuan kurang dari 30 m dari posisi tidak dihukum dan tidak diberi peringatan, karena arahnya tidak berarti. | Selisih lebih dari 120 derajat: peringatan "Tujuan ada di belakang arah jalanmu." |
+
+Satu peringatan tingkat saran (`warnings` di luar `options`) muncul bila `heading` dikirim dan sebagian tepi salah satu zona bahaya (KRB III, lahar, longsor, tsunami) berada dalam 3 km dan dalam 45 derajat dari arah jalan: "Arah jalanmu menuju zona bahaya, sekitar X km di depan." Jaraknya diukur ke tepi zona terdekat yang ada di depan, bukan ke titik tengahnya, karena satu zona bisa selebar 10 km. Bila posisimu sudah di dalam zona bahaya, hanya peringatan yang sudah ada yang tampil. Titik aman yang disarankan (`suggest_posko`) tidak dihitung dengan ketiga parameter ini.
+
+Kode error: `bad_people` (bukan bilangan bulat 1-500), `bad_needs` (item kosong atau tidak dikenal, atau parameter `needs` kosong), `bad_heading` (bukan angka 0-360). Nilai kosong untuk `people` dan `heading` dianggap tidak dikirim, seperti `limit`. Konstanta ada di bagian atas `internal/routing/advisor.go`: `CapacityShortfallMaxMin` 30, `MissingCriticalPenaltyMin` 25, `MissingNeedPenaltyMin` 6, `HeadingMaxPenaltyMin` 8, `HeadingFreeDiffDeg` 60, `HeadingRampDeg` 120, `HeadingBehindDiffDeg` 120, `HeadingHazardKm` 3, `HeadingHazardConeDeg` 45, `HeadingMinDistanceM` 30, `MaxPeople` 500, `MaxNeeds` 6. Skor dihitung oleh satu fungsi murni, `Evaluate(Features)` di `internal/routing/rank.go`, supaya pemeringkat hasil latihan bisa menggantikannya kelak.
+
+**Privasi.** Profil kebutuhan (`needs`), jumlah orang (`people`), arah (`heading`), dan posisi (`lat`, `lng`) hanya dipakai untuk satu perhitungan dan tidak disimpan. Server tidak mencatatnya: log hanya memuat metode, pola rute, status, dan lama permintaan, dan tes `TestRouteAdviceNeverLogsLocationOrProfile` memastikan nilai itu tidak muncul di log. Profil kebutuhan disimpan di HP (pengaturan) dan dikirim per permintaan. Respons berisi `Cache-Control: no-store`. Valhalla di VPS sendiri menerima posisi untuk menghitung rute, tanpa pihak ketiga.
 
 **Belum ada posko.** Bila tidak ada posko yang bisa dituju, `suggest_posko` berisi titik aman terdekat. Server mengambil sampel 10 arah pada jarak 1,5, 3, 6, dan 10 km, membuang titik di luar wilayah atau di dalam zona bahaya (KRB III, KRB II, lahar, longsor, tsunami), lalu memilih yang paling cepat dijangkau dan sedikit lebih tinggi. Titik itu bertipe `safe_point` dan juga menjadi opsi bila tidak ada tujuan lain. Aplikasi bisa menawarkan "buat posko di sini" lewat `POST /api/regions/{slug}/poskos`.
 
@@ -317,7 +333,7 @@ tel-iseng-v1
 <hex SHA-256 of body>
 ```
 
-Pisahkan baris dengan newline. Hash harus memakai byte body yang benar-benar dikirim. Untuk contoh implementasi lihat [auth.SignRequest](internal/auth/device.go).
+Pisahkan baris dengan newline. Hash harus memakai byte body yang benar-benar dikirim. Tanda tangan yang sama hanya diterima sekali (`409 replayed`). ECDSA deterministik (RFC 6979) menghasilkan tanda tangan identik untuk permintaan identik dalam detik yang sama, jadi klien yang mengulang permintaan harus memakai nonce acak, atau timestamp baru. Untuk contoh implementasi lihat [auth.SignRequest](internal/auth/device.go).
 
 Peringatan memakai `payload` berupa JSON dalam Base64 dan `sig` berupa tanda tangan Ed25519 atas byte JSON asli. Bundel public key Ed25519 yang tepercaya ke aplikasi dan verifikasi tanda tangan sebelum membaca isi peringatan. [Implementasi verifikasi](internal/alerts/alerts.go)
 
