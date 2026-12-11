@@ -1,7 +1,6 @@
 package routes
 
 import (
-	"context"
 	"crypto/ecdsa"
 	"net/http"
 	"strings"
@@ -11,7 +10,6 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/forum"
-	"github.com/theepar/tel-iseng/backend/internal/groups"
 )
 
 const forumRegion = "magelang-sleman"
@@ -164,10 +162,6 @@ func itoa(n int64) string {
 func TestCommunityPoskoGetsAForumAndLosesItOnArchive(t *testing.T) {
 	ts, clock := forumServer(t)
 	member, _ := ts.newDevice()
-	var group groups.Group
-	if code := ts.call(http.MethodPost, "/api/groups", map[string]string{"name": "Relawan"}, member, &group); code != http.StatusCreated {
-		t.Fatalf("create group: %d", code)
-	}
 	lat, lng := -7.61, 110.43
 	proposal := community.Proposal{
 		RequestID: "eaa5ff7d-27b2-4cdf-9058-e4a519be6826", RegionSlug: forumRegion,
@@ -175,18 +169,11 @@ func TestCommunityPoskoGetsAForumAndLosesItOnArchive(t *testing.T) {
 		Details: community.Details{Description: "Dapur umum", Needs: "Beras dan selimut", Capacity: 40},
 	}
 	var site community.Shelter
-	groupPath := "/api/groups/" + group.ID + "/shelters"
-	if code := ts.call(http.MethodPost, groupPath, proposal, member, &site); code != http.StatusOK {
-		t.Fatalf("submit posko: %d", code)
+	groupPath := "/api/poskos"
+	if code := ts.call(http.MethodPost, "/api/regions/"+forumRegion+"/poskos", proposal, member, &site); code != http.StatusOK || site.State != "published" {
+		t.Fatalf("create posko: %d %+v", code, site)
 	}
 
-	clock.advance(forum.SyncEvery + time.Second)
-	if l := ts.forumList(); len(l.Items) != 1 {
-		t.Fatalf("a pending posko has no forum yet: %+v", l.Items)
-	}
-	if _, err := ts.sites.Publish(context.Background(), site.ID); err != nil {
-		t.Fatal(err)
-	}
 	clock.advance(forum.SyncEvery + time.Second)
 	l := ts.forumList()
 	if len(l.Items) != 2 {
@@ -240,16 +227,13 @@ func TestCommunityPoskoGetsAForumAndLosesItOnArchive(t *testing.T) {
 func TestOnlyPoskoForumsExist(t *testing.T) {
 	ts, _ := forumServer(t)
 	a, _ := ts.newDevice()
-	var g groups.Group
-	ts.call("POST", "/api/groups", map[string]string{"name": "Keluarga"}, a, &g)
 
 	gone := []struct{ method, path string }{
 		{"POST", "/api/regions/" + forumRegion + "/forums"},
 		{"POST", "/api/forums/" + officialPosko + "/close"},
-		{"GET", "/api/groups/" + g.ID + "/messages"},
-		{"POST", "/api/groups/" + g.ID + "/messages"},
-		{"GET", "/api/groups/" + g.ID + "/keys"},
-		{"POST", "/api/groups/" + g.ID + "/keys"},
+		{"POST", "/api/groups"},
+		{"GET", "/api/groups"},
+		{"POST", "/api/groups/join"},
 		{"PUT", "/api/devices/me/enc-key"},
 	}
 	for _, e := range gone {

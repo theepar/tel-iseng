@@ -23,10 +23,8 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/community"
-	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
-	"github.com/theepar/tel-iseng/backend/internal/seal"
 	"github.com/theepar/tel-iseng/backend/internal/store"
 )
 
@@ -55,7 +53,6 @@ func newTestServer(t *testing.T, withTiles bool, configure ...func(*Deps)) *test
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	sl, _ := seal.New(make([]byte, 32))
 	_, sk, _ := ed25519.GenerateKey(nil)
 	as := alerts.NewStore(db, sk)
 
@@ -64,7 +61,6 @@ func newTestServer(t *testing.T, withTiles bool, configure ...func(*Deps)) *test
 		Log:     slog.New(slog.DiscardHandler),
 		Regions: regions,
 		Auth:    auth.New(db),
-		Groups:  groups.NewService(db, sl),
 		Alerts:  as,
 		Version: "test",
 	}
@@ -281,249 +277,6 @@ func TestMagmaStatusAndAlertsArePublic(t *testing.T) {
 	}
 	if code := ts.call(http.MethodGet, "/api/magma/var/MER", nil, unapproved, nil); code != http.StatusForbidden {
 		t.Errorf("VAR from unapproved device: HTTP %d, want 403", code)
-	}
-}
-
-func TestGroupFlowOverHTTP(t *testing.T) {
-	ts := newTestServer(t, false)
-	ka, _ := ts.newDevice()
-	kb, _ := ts.newDevice()
-	kc, c := ts.newDevice()
-
-	if code := ts.call("GET", "/api/groups", nil, nil, nil); code != 401 {
-		t.Fatalf("unsigned: %d", code)
-	}
-
-	var g groups.Group
-	if code := ts.call("POST", "/api/groups", map[string]string{"name": "Keluarga", "display_name": "Ayah"}, ka, &g); code != 201 {
-		t.Fatalf("create: %d", code)
-	}
-
-	var inv struct {
-		Code       string  `json:"code"`
-		CodeMode   string  `json:"code_mode"`
-		ValidUntil *string `json:"valid_until"`
-	}
-	ts.call("GET", "/api/groups/"+g.ID+"/invite", nil, ka, &inv)
-	if len(inv.Code) != 6 || inv.CodeMode != "rotating" || inv.ValidUntil == nil || g.CodeMode != "rotating" {
-		t.Fatalf("invite = %+v group mode = %q", inv, g.CodeMode)
-	}
-
-	var apiErr struct {
-		Error string `json:"error"`
-	}
-	if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": g.ID, "code": "ZZZZZZ"}, kb, &apiErr); code != 403 || apiErr.Error != "invalid_code" {
-		t.Fatalf("wrong code: %d %+v", code, apiErr)
-	}
-	for _, k := range []*ecdsa.PrivateKey{kb, kc} {
-		if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": g.ID, "code": inv.Code}, k, &g); code != 200 {
-			t.Fatalf("join: %d", code)
-		}
-	}
-	if len(g.Members) != 3 {
-		t.Fatalf("members = %d", len(g.Members))
-	}
-
-	var kr groups.KickResult
-	ts.call("POST", "/api/groups/"+g.ID+"/kick/"+c, nil, ka, &kr)
-	if kr.Kicked || kr.Needed != 2 || kr.Votes != 1 {
-		t.Fatalf("first vote: %+v", kr)
-	}
-	ts.call("POST", "/api/groups/"+g.ID+"/kick/"+c, nil, kb, &kr)
-	if !kr.Kicked {
-		t.Fatalf("second vote: %+v", kr)
-	}
-	if code := ts.call("GET", "/api/groups/"+g.ID, nil, kc, nil); code != 404 {
-		t.Fatalf("kicked member still sees group: %d", code)
-	}
-
-	var ev struct {
-		Events []groups.Event `json:"events"`
-	}
-	ts.call("GET", "/api/groups/"+g.ID+"/events", nil, kb, &ev)
-	if last := ev.Events[len(ev.Events)-1]; last.Type != "kick" || last.Target != c {
-		t.Fatalf("events = %+v", ev.Events)
-	}
-
-	if code := ts.call("PATCH", "/api/groups/"+g.ID+"/me", map[string]string{"display_name": "Bunda"}, kb, nil); code != 204 {
-		t.Fatalf("rename: %d", code)
-	}
-	if code := ts.call("POST", "/api/groups/"+g.ID+"/leave", nil, kb, nil); code != 204 {
-		t.Fatalf("leave: %d", code)
-	}
-	var mine struct {
-		Groups []groups.Summary `json:"groups"`
-	}
-	ts.call("GET", "/api/groups", nil, ka, &mine)
-	if len(mine.Groups) != 1 || mine.Groups[0].MemberCount != 1 {
-		t.Fatalf("mine = %+v", mine)
-	}
-}
-
-func TestJoinRateLimit(t *testing.T) {
-	ts := newTestServer(t, false)
-	k, _ := ts.newDevice()
-	for range 10 {
-		ts.call("POST", "/api/groups/join", map[string]string{"group_id": "abc", "code": "AAAAAA"}, k, nil)
-	}
-	if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": "abc", "code": "AAAAAA"}, k, nil); code != 429 {
-		t.Fatalf("11th join attempt: %d, want 429", code)
-	}
-}
-
-func TestJoinRateLimitPerIP(t *testing.T) {
-	ts := newTestServer(t, false)
-	for i := range 30 {
-		k, _ := ts.newDevice()
-		if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": "abc", "code": "AAAAAA"}, k, nil); code == 429 {
-			t.Fatalf("attempt %d from a fresh device was limited too early", i+1)
-		}
-	}
-	k, _ := ts.newDevice()
-	if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": "abc", "code": "AAAAAA"}, k, nil); code != 429 {
-		t.Fatalf("31st attempt from one IP: %d, want 429", code)
-	}
-}
-
-func TestGroupFixedCodeOverHTTP(t *testing.T) {
-	ts := newTestServer(t, false)
-	ka, _ := ts.newDevice()
-	kb, _ := ts.newDevice()
-	kc, _ := ts.newDevice()
-	var apiErr struct {
-		Error string `json:"error"`
-	}
-
-	for _, bad := range []string{"ABC23", "ABC2345", "ABCDE0", "ABCDEI", "ABC-23"} {
-		apiErr.Error = ""
-		if code := ts.call("POST", "/api/groups", map[string]string{"name": "K", "code": bad}, ka, &apiErr); code != 400 || apiErr.Error != "invalid_code_format" {
-			t.Fatalf("create with code %q: %d %+v", bad, code, apiErr)
-		}
-	}
-	var g groups.Group
-	if code := ts.call("POST", "/api/groups", map[string]string{"name": "Keluarga", "code": "ab c234"}, ka, &g); code != 201 || g.CodeMode != "fixed" {
-		t.Fatalf("create with fixed code: %d %+v", code, g)
-	}
-	if raw := strings.ToUpper(mustJSON(t, g)); strings.Contains(raw, "ABC234") {
-		t.Fatalf("group response must not carry the code: %s", raw)
-	}
-
-	var inv map[string]any
-	ts.call("GET", "/api/groups/"+g.ID+"/invite", nil, ka, &inv)
-	if inv["code"] != "ABC234" || inv["code_mode"] != "fixed" {
-		t.Fatalf("invite = %v", inv)
-	}
-	if _, has := inv["valid_until"]; has {
-		t.Fatalf("a fixed code has no expiry: %v", inv)
-	}
-	if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": g.ID, "code": "abc-234"}, kb, &g); code != 200 || len(g.Members) != 2 {
-		t.Fatalf("join by fixed code: %d", code)
-	}
-
-	var res struct {
-		CodeMode string `json:"code_mode"`
-	}
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/code", map[string]string{"code": "QRS456"}, kb, &res); code != 200 || res.CodeMode != "fixed" {
-		t.Fatalf("change code: %d %+v", code, res)
-	}
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/code", map[string]string{"code": "bad"}, kb, &apiErr); code != 400 || apiErr.Error != "invalid_code_format" {
-		t.Fatalf("bad code: %d %+v", code, apiErr)
-	}
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/code", map[string]string{"code": "QRS456"}, kc, nil); code != 404 {
-		t.Fatalf("non-member: %d", code)
-	}
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/code", map[string]any{}, ka, nil); code != 400 {
-		t.Fatalf("empty body: %d", code)
-	}
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/code", map[string]string{"mode": "weird"}, ka, nil); code != 400 {
-		t.Fatalf("unknown mode: %d", code)
-	}
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/code", map[string]string{"mode": "rotating", "code": "QRS456"}, ka, nil); code != 400 {
-		t.Fatalf("rotating with a code: %d", code)
-	}
-	if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": g.ID, "code": "ABC234"}, kc, &apiErr); code != 403 || apiErr.Error != "invalid_code" {
-		t.Fatalf("replaced code: %d %+v", code, apiErr)
-	}
-
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/invites", map[string]bool{"enabled": false}, ka, nil); code != 200 {
-		t.Fatalf("invites off: %d", code)
-	}
-	if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": g.ID, "code": "QRS456"}, kc, &apiErr); code != 403 || apiErr.Error != "invites_disabled" {
-		t.Fatalf("fixed code while invites off: %d %+v", code, apiErr)
-	}
-	ts.call("PUT", "/api/groups/"+g.ID+"/invites", map[string]bool{"enabled": true}, ka, nil)
-
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/code", map[string]string{"code": ""}, ka, &res); code != 200 || res.CodeMode != "rotating" {
-		t.Fatalf("back to rotating: %d %+v", code, res)
-	}
-	inv = nil
-	ts.call("GET", "/api/groups/"+g.ID+"/invite", nil, ka, &inv)
-	if inv["code_mode"] != "rotating" || inv["valid_until"] == nil || len(inv["code"].(string)) != 6 {
-		t.Fatalf("rotating invite = %v", inv)
-	}
-	if code := ts.call("PUT", "/api/groups/"+g.ID+"/code", map[string]string{"mode": "rotating"}, ka, &res); code != 200 || res.CodeMode != "rotating" {
-		t.Fatalf("mode rotating: %d %+v", code, res)
-	}
-
-	var ev struct {
-		Events []groups.Event `json:"events"`
-	}
-	ts.call("GET", "/api/groups/"+g.ID+"/events", nil, ka, &ev)
-	changes := 0
-	for _, e := range ev.Events {
-		if e.Type == "code_change" {
-			changes++
-		}
-	}
-	if changes != 2 || strings.Contains(strings.ToUpper(mustJSON(t, ev)), "QRS456") {
-		t.Fatalf("code_change events = %d in %+v", changes, ev.Events)
-	}
-}
-
-func TestGroupKickRuleOverHTTP(t *testing.T) {
-	ts := newTestServer(t, false)
-	ka, a := ts.newDevice()
-	kb, b := ts.newDevice()
-	kc, c := ts.newDevice()
-	var g groups.Group
-	ts.call("POST", "/api/groups", map[string]string{"name": "Keluarga"}, ka, &g)
-	var inv struct {
-		Code string `json:"code"`
-	}
-	ts.call("GET", "/api/groups/"+g.ID+"/invite", nil, ka, &inv)
-	for _, k := range []*ecdsa.PrivateKey{kb, kc} {
-		if code := ts.call("POST", "/api/groups/join", map[string]string{"group_id": g.ID, "code": inv.Code}, k, nil); code != 200 {
-			t.Fatalf("join: %d", code)
-		}
-	}
-	kick := func(k *ecdsa.PrivateKey, target string, out any) int {
-		return ts.call("POST", "/api/groups/"+g.ID+"/kick/"+target, nil, k, out)
-	}
-	var apiErr struct {
-		Error string `json:"error"`
-	}
-
-	if code := kick(kb, a, &apiErr); code != 403 || apiErr.Error != "nobody_older" {
-		t.Fatalf("kicking the oldest member: %d %+v", code, apiErr)
-	}
-	if code := kick(kc, a, &apiErr); code != 403 || apiErr.Error != "nobody_older" {
-		t.Fatalf("newest kicking the oldest: %d %+v", code, apiErr)
-	}
-	if code := kick(kc, b, &apiErr); code != 403 || apiErr.Error != "voter_not_older" {
-		t.Fatalf("newer kicking older: %d %+v", code, apiErr)
-	}
-	if code := kick(ka, a, &apiErr); code != 400 || apiErr.Error != "cannot_kick_self" {
-		t.Fatalf("self kick: %d %+v", code, apiErr)
-	}
-
-	var kr groups.KickResult
-	if code := kick(ka, c, &kr); code != 200 || kr.Kicked || kr.Votes != 1 || kr.Needed != 2 {
-		t.Fatalf("first older vote: %d %+v", code, kr)
-	}
-
-	kr = groups.KickResult{}
-	if code := kick(ka, b, &kr); code != 200 || !kr.Kicked || kr.Needed != 1 {
-		t.Fatalf("one older member: %d %+v", code, kr)
 	}
 }
 

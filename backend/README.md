@@ -1,12 +1,12 @@
 # Backend SIAGA
 
-Backend Go untuk aplikasi mitigasi bencana **SIAGA** (Sistem Informasi Ancaman dan Navigasi Garda Aman). API menyediakan paket wilayah, kelompok, forum per posko, posko komunitas, ringkasan SOS, dan data PVMBG / MAGMA Indonesia. Nama repo, domain, dan layanan tetap `tel-iseng`.
+Backend Go untuk aplikasi mitigasi bencana **SIAGA** (Sistem Informasi Ancaman dan Navigasi Garda Aman). API menyediakan paket wilayah, forum realtime per posko, pembuatan posko oleh warga, saran rute ke posko, ringkasan SOS, dan data PVMBG / MAGMA Indonesia. Nama repo, domain, dan layanan tetap `tel-iseng`.
 
 Server produksi: `https://tel-iseng.my.id` di belakang Cloudflare. Cek [status](https://tel-iseng.my.id/healthz) atau buka [Swagger](https://tel-iseng.my.id/swagger).
 
 Mau langsung menjalankan? Lihat [Menjalankan lokal](#menjalankan-lokal). Cukup Docker, tanpa Go.
 
-Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ada login, admin, atau peran relawan. Akses dibatasi oleh tanda tangan perangkat dan keanggotaan kelompok. Status bahaya dan peringatan terbuka untuk semua perangkat. Hanya laporan VAR rinci yang dibatasi ke daftar perangkat tim. Pengelola server merawat data lewat CLI di VPS, bukan lewat API.
+Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ada login, admin, atau peran relawan. Menulis data dibatasi oleh tanda tangan perangkat. Status bahaya dan peringatan terbuka untuk semua perangkat. Hanya laporan VAR rinci yang dibatasi ke daftar perangkat tim. Pengelola server merawat data lewat CLI di VPS, bukan lewat API.
 
 ## Arsitektur
 
@@ -14,11 +14,10 @@ Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ad
 flowchart LR
     App["Aplikasi Android"] -->|"HTTPS saat online"| Routes
     Peer["HP lain dengan SIAGA"] <-->|"Nearby saat offline"| App
-    Operator["Pengelola server"] -->|"CLI publikasi posko"| Community
-
+    
     subgraph VPS["VPS SIAGA"]
         Routes["Routes dan middleware"] --> Controllers["Controllers dan respons JSON"]
-        Controllers --> Features["Modul wilayah, kelompok, forum posko, dan perangkat"]
+        Controllers --> Features["Modul wilayah, forum posko, saran rute, dan perangkat"]
         Controllers --> Community["Modul posko dan ringkasan SOS"]
         Controllers --> Magma["Proxy MAGMA dan peringatan"]
         Features --> SQLite[("SQLite")]
@@ -52,7 +51,9 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 | [cmd/server/](cmd/server) | Menjalankan server dan perintah CLI pengelola server. |
 | [internal/routes/](internal/routes) | Pendaftaran route, middleware, dan tes integrasi HTTP. |
 | [internal/controllers/](internal/controllers) | Validasi permintaan HTTP, pemanggilan modul, dan respons JSON. |
-| [internal/groups/](internal/groups), [internal/region/](internal/region), [internal/community/](internal/community) | Model dan aturan bisnis kelompok, paket wilayah, posko, serta SOS. |
+| [internal/region/](internal/region), [internal/community/](internal/community), [internal/hazard/](internal/hazard) | Model dan aturan bisnis paket wilayah, posko buatan warga, geometri zona bahaya, serta SOS. |
+| [internal/routing/](internal/routing) | Saran rute ke posko lewat Valhalla: kandidat, penilaian, dan titik aman. |
+| [internal/wsock/](internal/wsock) | WebSocket minimal tanpa dependensi, untuk forum realtime. |
 | [internal/forum/](internal/forum) | Forum posko: satu forum per posko yang dibuat dan ditutup otomatis, pesan teks biasa, cursor, dan pembersihan otomatis. |
 | [internal/auth/](internal/auth), [internal/alerts/](internal/alerts), [internal/magma/](internal/magma) | Identitas perangkat, peringatan bertanda tangan, serta integrasi MAGMA. |
 | [internal/store/migrations/](internal/store/migrations) | Skema dan migrasi SQLite. |
@@ -100,58 +101,42 @@ HP hanya memanggil backend ini, tidak pernah MAGMA atau sumber lain secara langs
 
 Batasan: perangkat didaftarkan sendiri, jadi satu orang bisa membuat beberapa perangkat untuk memalsukan konfirmasi. Batas per IP mengurangi risiko ini, tetapi tidak menghapusnya. Tampilkan penutupan sebagai laporan warga, bukan informasi resmi.
 
-### Kelompok dan posko komunitas
+### Posko buatan warga
 
-Perangkat terdaftar dapat membuat kelompok, misalnya untuk keluarga. Tidak ada admin. Untuk bergabung, perangkat baru wajib memakai kode kelompok atau voucher dari anggota. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online.
+Tidak ada kelompok keluarga dan tidak ada persetujuan operator. Perangkat terdaftar membuat posko atau titik kumpul langsung, dan posko itu terbit saat itu juga di paket wilayah dengan `source: "community"`. Forum publiknya muncul otomatis.
 
-**Kode undangan** terdiri dari 6 karakter dari `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (32 simbol, tanpa `I`, `O`, `0`, `1`). Input tidak peka huruf besar-kecil, dan spasi serta tanda hubung diabaikan. Ada dua mode, yang terlihat di `code_mode` pada objek kelompok:
+| Endpoint | Akses | Fungsi |
+| --- | --- | --- |
+| `GET /api/regions/{slug}/hazard-check?lat=&lng=` | Publik | Apakah titik berada di dalam zona bahaya. Balasan `{"inside_hazard","hazards","message"}`. |
+| `POST /api/regions/{slug}/poskos` | Tanda tangan | Buat posko. Body `ShelterProposal`, opsional `confirm_hazard`. |
+| `GET /api/poskos/mine` | Tanda tangan | Posko buatan perangkat ini, termasuk yang ditutup. |
+| `PUT /api/poskos/{id}` | Tanda tangan, pembuat | Ubah `description`, `needs`, `capacity`. |
+| `POST /api/poskos/{id}/archive` | Tanda tangan, pembuat | Tutup posko. Forumnya ikut ditutup. |
 
-- `rotating` (bawaan): kode berganti setiap 10 menit. Kode periode sekarang dan sebelumnya diterima, jadi satu kode berlaku 10 sampai 20 menit. `GET /api/groups/{id}/invite` mengembalikan `code` dan `valid_until`. HP juga bisa menghitung kode sendiri secara offline dari `secret` ([rumusnya](#tanda-tangan-perangkat)).
-- `fixed`: kelompok memakai kode pilihan sendiri, tanpa kedaluwarsa. Isi `code` saat `POST /api/groups`, atau ganti kapan saja lewat `PUT /api/groups/{id}/code` (`{"code":"ABC234"}`). Kode kosong atau `{"mode":"rotating"}` mengembalikan kode berputar. Semua anggota boleh mengubahnya. Kode tetap disimpan tersegel (AES-GCM dengan `DATA_KEY`), tidak pernah ada di objek kelompok atau riwayat, dan `invite` tidak memuat `valid_until`. Kelompok berkode tetap tidak menerima kode berputar.
+**Peringatan zona bahaya.** Zona yang dicek: KRB III, KRB II, lahar, longsor, dan tsunami. Bila titik berada di dalam salah satunya, `POST` dijawab `409` dengan `{"error":"inside_hazard_zone","message","hazards":[{"kind","name"}]}` dan **tidak membuat apa pun**. Aplikasi menampilkan `message` dan bertanya apakah pengguna yakin. Bila ya, kirim ulang dengan `"confirm_hazard": true`. Di luar zona bahaya, posko langsung dibuat tanpa pertanyaan. Pemeriksaan ini hanya geometri zona resmi dan tidak mengubah atau memprediksi status gunung api.
 
-Format kode yang salah di `POST /api/groups` atau `PUT /api/groups/{id}/code` dijawab `400 invalid_code_format`, dan kelompok tidak dibuat. Perubahan kode tercatat di riwayat sebagai `code_change` (pelaku saja, tanpa isi kode). Permintaan yang tidak mengubah apa pun tidak dicatat.
+Wajib: `request_id` (UUID buatan klien, aman diulang dan tidak membuat duplikat), `name`, `type` (`posko` atau `assembly_point`), `lat`, `lng` di dalam wilayah. Opsional: `address`, `description`, `needs`, `capacity`. Satu perangkat paling banyak punya 10 posko aktif (`409 posko_limit`). Batas buat: 5 per jam per perangkat dan 20 per jam per IP.
 
-Undangan **nyala secara bawaan**. Anggota mana pun bisa mematikannya lewat `PUT /api/groups/{id}/invites`. Saat mati, kode dan voucher ditolak di kedua mode (`403 invites_disabled`) sampai undangan dinyalakan lagi. Anggota yang sudah bergabung tetap dijawab `200`. Kelompok yang tidak dikenal, atau undangan nyala dengan kode yang salah atau salah panjang, dijawab `403 invalid_code`. Kelompok yang dikenal dengan undangan mati dijawab `403 invites_disabled` apa pun kodenya, jadi jawaban ini juga menunjukkan bahwa kelompok itu ada.
-
-**Batas percobaan gabung** (`429 rate_limited` dengan `Retry-After`): 10 per 10 menit per perangkat, 30 per 10 menit per IP, dan 200 percobaan **gagal** (`invalid_code` atau `invalid_voucher`) per 10 menit per `group_id` untuk semua perangkat. Gabung yang berhasil tidak memakai jatah kelompok. Dengan dua kode berlaku dari 32^6 (sekitar 1,07 miliar) kemungkinan, penebak paling banyak punya peluang sekitar 3,7 per 10 juta per periode, dan sekitar 27 per sejuta per hari untuk kode tetap. Batasan: orang yang sudah tahu `group_id` masih bisa menghabiskan jatah 200 percobaan gagal itu dan menghalangi anggota baru untuk sementara, tetapi ia perlu banyak IP dan perangkat (tiap IP dibatasi 30 percobaan per 10 menit). `group_id` sulit ditebak, tetapi tidak rahasia.
-
-**Batas ubah setelan** (`PUT /api/groups/{id}/code`, `PUT /api/groups/{id}/invites`, `PATCH /api/groups/{id}/me`): 20 per 10 menit per perangkat dan 10 per 10 menit per perangkat dalam satu kelompok, dijawab `429 rate_limited`. Setiap percobaan dihitung. Batas ini menjaga riwayat kelompok dari banjir peristiwa `code_change`, `invites_on`, `invites_off`, dan `rename`.
-
-**Nama tampilan dan nama kelompok** memakai aturan teks yang sama dengan forum posko: karakter kontrol, penimpa arah bidi, spasi lebar nol, dan karakter pengisi tak terlihat ditolak (`400 invalid_name`), spasi berlebih dipadatkan, dan nama yang diisi wajib memuat karakter yang terlihat.
-
-**Mengeluarkan anggota** (`POST /api/groups/{id}/kick/{device}`) memakai suara dari anggota yang **lebih lama bergabung** daripada target. Urutan memakai `joined_at`, dan bila sama, urutan masuk ke kelompok. Suara yang dibutuhkan adalah `min(2, jumlah anggota yang lebih lama dari target)`, dihitung per target, dan `needed` di respons mengikuti target itu. Suara hanya dihitung dari anggota yang masih lebih lama daripada target, dan kedaluwarsa setelah 30 menit. Contoh: di kelompok dua orang, anggota yang lebih baru cukup butuh 1 suara dari anggota tertua. Di kelompok tiga orang, anggota kedua butuh 1 suara (dari yang pertama) dan anggota ketiga butuh 2 suara (dari yang pertama dan kedua).
-
-- Anggota yang lebih baru tidak bisa mengeluarkan anggota yang lebih lama (`403 voter_not_older`).
-- **Batasan: anggota paling lama tidak bisa dikeluarkan lewat suara** (`403 nobody_older`, dicek lebih dulu), karena tidak ada yang lebih lama untuk memilih. Ini harga dari kelompok tanpa admin. Bila anggota tertua bermasalah, anggota lain hanya bisa keluar dan membuat kelompok baru.
-- Mengeluarkan diri sendiri dijawab `400 cannot_kick_self`, dan target yang bukan anggota `404 target_not_member`.
-- Setelah anggota dikeluarkan, `secret` diganti dan `secret_version` naik. Kelompok berkode tetap kembali ke kode berputar, karena anggota yang dikeluarkan masih tahu kode tetapnya. Keluar sendiri lewat `leave` tidak mengubah mode kode.
-
-Anggota aktif dapat mengajukan posko atau titik kumpul dengan **judul, tipe, dan koordinat**. Alamat, kapasitas, deskripsi, dan daftar kebutuhan bersifat opsional. Koordinat harus berada di wilayah yang dipilih. Simpan `request_id` yang sama saat mengulang pengiriman usulan.
-
-```mermaid
-stateDiagram-v2
-    [*] --> Pending: Anggota mengajukan titik
-    Pending --> Published: Pengelola server meninjau dan menerbitkan
-    Pending --> Archived: Anggota membatalkan usulan
-    Published --> Archived: Anggota menutup titik
-    Archived --> [*]
-```
-
-Paket publik menampilkan titik yang terbit dengan `source: "community"`. Anggota bisa memperbarui deskripsi, kapasitas, dan kebutuhan. Setelah sinkronisasi, titik yang diarsipkan hanya terlihat di daftar kelompok. Klien dapat memakai koordinat titik sebagai tujuan dan menampilkan rute evakuasi yang tersedia.
+Pembuat dikenali dari perangkat penanda tangan, tanpa akun. Hanya perangkat itu yang bisa mengubah dan menutup posko. Posko dari migrasi lama dimiliki perangkat pembuat kelompoknya dulu.
 
 ### Forum posko
 
 Setiap posko otomatis punya satu forum terbuka. Tidak ada forum keluarga atau forum lain, dan pesannya **tidak dienkripsi**: tersimpan sebagai teks biasa dan bisa dibaca siapa saja. Forum membawa nama posko, alamat, titik di peta, dan kebutuhan posko (`needs`), jadi warga langsung tahu posko mana, di daerah mana, dan perlu apa, lalu bisa langsung mengobrol. Siapa pun boleh membaca tanpa tanda tangan. Perangkat terdaftar boleh menulis. Tidak ada peran relawan atau admin.
 
-**Forum dibuat dan ditutup oleh server.** Posko adalah titik di paket wilayah dengan `type` `posko` dan `active: true`, baik data resmi maupun usulan warga yang sudah terbit (lihat [Posko komunitas](#kelompok-dan-posko-komunitas)). Server membaca daftar posko paling sering tiap 5 detik. Posko baru mendapat forum baru. Nama, alamat, titik, deskripsi, atau kebutuhan yang berubah diperbarui di forum dan dikirim sebagai perubahan. Posko yang diarsipkan atau hilang menutup forumnya, dan posko yang kembali membuka forum yang sama. Titik kumpul, barak, dan puskesmas tidak punya forum.
+**Forum dibuat dan ditutup oleh server.** Posko adalah titik di paket wilayah dengan `type` `posko` dan `active: true`, baik data resmi maupun usulan warga yang sudah terbit (lihat [Posko buatan warga](#posko-buatan-warga)). Server membaca daftar posko paling sering tiap 5 detik. Posko baru mendapat forum baru. Nama, alamat, titik, deskripsi, atau kebutuhan yang berubah diperbarui di forum dan dikirim sebagai perubahan. Posko yang diarsipkan atau hilang menutup forumnya, dan posko yang kembali membuka forum yang sama. Titik kumpul, barak, dan puskesmas tidak punya forum.
 
 | Endpoint | Akses | Fungsi |
 | --- | --- | --- |
 | `GET /api/regions/{slug}/forums?since=<cursor>` | Publik | Daftar forum posko. |
 | `GET /api/forums/{id}/messages?after=<id>&limit=<n>` | Publik | Baca pesan dari yang terlama. |
+| `GET /api/forums/{id}/ws?after=<id>` | Publik | WebSocket: pesan masuk dikirim langsung ke semua pembaca. |
 | `POST /api/forums/{id}/messages` | Tanda tangan | Kirim pesan: `client_id`, `text`, opsional `display_name`. Balasan `201`. |
 
 **Objek forum:** `id` (`<slug wilayah>:<posko_id>`), `region`, `posko_id`, `name`, `address`, `description`, `needs`, `lat`, `lng`, `status` (`open` atau `closed`), `created_at`, `updated_at` (berubah saat posko berubah atau forum ditutup, tidak karena pesan), dan `message_count`.
+
+**Realtime lewat WebSocket.** Buka `wss://<host>/api/forums/{id}/ws?after=<id pesan terakhir>`. Tanpa tanda tangan, karena forum bisa dibaca siapa saja. Server mengirim teks JSON: pesan lama setelah `after` (paling banyak 300), lalu `{"type":"ready","more":false}`, lalu `{"type":"message","message":{...}}` untuk tiap pesan baru. `more: true` berarti masih ada pesan lama, ambil lewat `GET /messages?after=`. Saat posko ditutup server mengirim `{"type":"closed"}` lalu menutup koneksi. Server mengirim ping tiap 25 detik. Bila koneksi putus atau server menutup dengan kode 1013 (klien terlalu lambat), sambung lagi dengan `after` terbaru. Menulis tetap lewat `POST /messages`. Batas: 8 koneksi per IP, 30 sambungan baru per menit per IP, 3000 koneksi di seluruh server (`503 realtime_busy`). Permintaan biasa ke URL ini dijawab `426 upgrade_required`.
+
+**Tanpa sinyal.** Server tidak membawa Bluetooth atau WiFi. Aplikasi menyimpan pesan di HP, meneruskannya ke HP terdekat lewat Nearby, lalu mengunggahnya dengan `client_id` yang sama saat ada internet. Karena `client_id` idempoten, pesan yang diunggah dua kali hanya tercatat sekali.
 
 **Aturan pesan:**
 
@@ -187,11 +172,26 @@ Setiap percobaan menghitung ke batas kirim, termasuk yang tidak valid dan pengul
 - **Tidak ada enkripsi.** Pesan terlihat oleh siapa pun beserta 4 karakter ID perangkat pengirimnya, dan server dapat membacanya. Jangan menulis data sensitif di forum.
 - Perangkat didaftarkan sendiri. Seseorang dengan banyak perangkat bisa mengirim spam lewat batas per perangkat, dan batas per IP (termasuk 60 pendaftaran per jam per IP) hanya mengurangi risikonya. Tidak ada jalur laporan penyalahgunaan.
 - Batas laju dan penyaring teks kembar disimpan di memori. Batas reset saat server restart dan hanya berlaku untuk satu instance. Batas per IP bergantung pada `TRUST_PROXY` yang benar di belakang Cloudflare atau reverse proxy. Bila salah, server hanya melihat IP proxy.
-- Obrolan keluarga tidak ada di server. Status anggota kelompok (aman, menuju posko, lapor) tidak punya endpoint dan tetap di perangkat.
+- Obrolan keluarga tidak ada. Satu-satunya obrolan adalah forum publik per posko. Status anggota keluarga (aman, menuju posko, lapor) tidak punya endpoint dan tetap di perangkat.
+
+### Saran rute
+
+`GET /api/regions/{slug}/route-advice?lat=&lng=&mode=&limit=` (publik, 20 per menit per IP) menghitung rute dari posisi pengguna ke tujuan yang aman. `mode` adalah `auto` (bawaan), `motorcycle`, atau `pedestrian`. `limit` 1-5, bawaannya 3. Fitur ini aktif bila `VALHALLA_URL` diisi, bila tidak dijawab `503 routing_unavailable`.
+
+Cara kerja, tanpa AI:
+
+1. **Kandidat.** Paling banyak 5 posko aktif terdekat, ditambah 4 titik pengungsian atau titik kumpul terdekat. Titik yang berada di dalam zona bahaya dibuang.
+2. **Matriks satu-ke-banyak.** Satu panggilan Valhalla (A* dua arah) menghitung waktu tempuh ke semua kandidat sambil menghindari zona bahaya (KRB III, lahar, longsor, tsunami) dan jalan yang dilaporkan tertutup. Bila kurang dari `limit` kandidat terjangkau, server mengulang tanpa pengecualian. Rute itu diberi `avoids_hazards: false`, penalti 120 menit, dan peringatan.
+3. **Skor.** `menit tempuh + penalti bahaya - 15 bila posko + 3 bila titik kumpul - bonus ketinggian`. Bonus ketinggian dibatasi, dari data SRTM lewat Valhalla `/height`. Posko dengan demikian didahulukan, terutama yang terdekat.
+4. **Rute lengkap** hanya diambil untuk `limit` teratas, dengan geometri `LineString` `[lng, lat]`, alasan, dan peringatan dalam bahasa Indonesia dari templat tetap.
+
+**Belum ada posko.** Bila tidak ada posko yang bisa dituju, `suggest_posko` berisi titik aman terdekat. Server mengambil sampel 10 arah pada jarak 1,5, 3, 6, dan 10 km, membuang titik di luar wilayah atau di dalam zona bahaya (KRB III, KRB II, lahar, longsor, tsunami), lalu memilih yang paling cepat dijangkau dan sedikit lebih tinggi. Titik itu bertipe `safe_point` dan juga menjadi opsi bila tidak ada tujuan lain. Aplikasi bisa menawarkan "buat posko di sini" lewat `POST /api/regions/{slug}/poskos`.
+
+Saran ini bukan status gunung api dan tidak memprediksinya. Status resmi tetap dari MAGMA/PVMBG, dan respons memuat `disclaimer`. Valhalla adalah perangkat lunak sumber terbuka (MIT) dan dipasang di VPS sendiri, tanpa API berbayar.
 
 ### Ringkasan SOS
 
-Begitu mendapat internet, HP bisa mengirim UUID SOS ke VPS. Server menghitung setiap UUID sekali, meski beberapa HP mengirimkannya, dan menyimpan wilayah serta waktu penerimaan. Koordinat persis warga dan data kelompok rentan tetap di perangkat dan paket SOS.
+Begitu mendapat internet, HP bisa mengirim UUID SOS ke VPS. Server menghitung setiap UUID sekali, meski beberapa HP mengirimkannya, dan menyimpan wilayah serta waktu penerimaan. Koordinat persis warga tetap di perangkat dan paket SOS.
 
 Ringkasan publik menghitung SOS yang masuk dalam 24 jam terakhir. Di klien, tampilkan konfirmasi unggahan dan konfirmasi relawan secara terpisah.
 
@@ -225,7 +225,7 @@ if (-not (Test-Path -LiteralPath .env)) {
 docker compose run --rm api keygen
 ```
 
-Salin nilai `DATA_KEY` dan `SIGNING_KEY` dari output ke `.env`. Lalu jalankan server.
+Salin nilai `SIGNING_KEY` dari output ke `.env`. Lalu jalankan server.
 
 ```powershell
 docker compose up -d --build
@@ -235,7 +235,6 @@ docker compose logs -f api
 | Perintah | Hasil |
 | --- | --- |
 | `docker compose run --rm api check-data` | Validasi data wilayah. |
-| `docker compose run --rm api shelters pending` | Lihat usulan posko. |
 | `docker compose run --rm api purge-magma` | Hapus cache MAGMA dan peringatan. |
 | `docker compose --profile test run --rm test` | Jalankan `go vet` dan `go test` di dalam container. |
 | `docker compose down` | Hentikan server. Data SQLite tetap ada di volume `db`. |
@@ -255,19 +254,19 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `ADDR` | `:8090` | Alamat bind HTTP. Pakai `127.0.0.1:8090` bila reverse proxy berjalan di host yang sama. |
 | `DB_PATH` | `var/app.db` | File database. Arahkan ke penyimpanan persisten di VPS. |
 | `DATA_DIR` | `data` | Direktori paket wilayah dan tile. |
-| `DATA_KEY` | Wajib | Kunci penyegel rahasia kelompok dan kode undangan tetap. Tanpa kunci yang sama, data itu tidak bisa dibuka lagi. |
 | `SIGNING_KEY` | Wajib | Seed Ed25519 untuk menandatangani peringatan. |
 | `MAGMA_BASE_URL` | Kosong | URL HTTPS upstream MAGMA. Isi `https://vsi.esdm.go.id/data` untuk mengaktifkan integrasi. |
 | `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Kredensial untuk login otomatis setelah token tidak tersedia. Backend dapat memakai token yang diimpor tanpa kedua nilai ini. |
 | `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca laporan VAR rinci. Status dan peringatan publik. Pisahkan dengan koma. |
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
-| `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. Batas per IP (gabung kelompok, forum publik) bergantung pada pengaturan ini. |
+| `VALHALLA_URL` | Kosong | URL dasar Valhalla (`http://host:8002`) untuk saran rute. Kosong menonaktifkan `route-advice`. |
+| `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. Batas per IP (forum publik, koneksi realtime, pembuatan posko) bergantung pada pengaturan ini. |
 
-Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binary pada instalasi yang sudah berjalan.
+Simpan `.env` di luar Git. Pertahankan `SIGNING_KEY` saat mengganti binary pada instalasi yang sudah berjalan. `DATA_KEY` lama di `.env` tidak dipakai lagi dan boleh dihapus.
 
 ## Referensi API
 
-Swagger memuat parameter, skema respons, dan kode HTTP untuk 33 operasi.
+Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
 
 | Area | Endpoint utama | Akses |
 | --- | --- | --- |
@@ -277,22 +276,23 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 33 operasi.
 | Bahaya | `GET /api/magma/status`, `GET /api/alerts`, `GET /api/magma/var/{code}` | Status dan peringatan publik. VAR untuk perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
 | Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. Dibatasi 60 per jam per IP. |
-| Kelompok | `/api/groups` dan subroute bergabung, undangan, saklar undangan, `PUT /api/groups/{id}/code` (kode tetap atau berputar), anggota, `kick`, serta riwayat | Tanda tangan perangkat |
-| Forum posko | `GET /api/regions/{slug}/forums`, `GET/POST /api/forums/{id}/messages` | Baca publik. Kirim pesan memakai tanda tangan perangkat. Forum dibuat server per posko. |
-| Posko | `GET/POST /api/groups/{id}/shelters`, `PUT /api/groups/{id}/shelters/{site}`, `POST /api/groups/{id}/shelters/{site}/archive` | Tanda tangan perangkat dan keanggotaan |
+| Saran rute | `GET /api/regions/{slug}/route-advice` | Publik |
+| Forum posko | `GET /api/regions/{slug}/forums`, `GET/POST /api/forums/{id}/messages`, `GET /api/forums/{id}/ws` | Baca publik. Kirim pesan memakai tanda tangan perangkat. Forum dibuat server per posko. |
+| Posko | `GET /api/regions/{slug}/hazard-check` (publik), `POST /api/regions/{slug}/poskos`, `GET /api/poskos/mine`, `PUT /api/poskos/{id}`, `POST /api/poskos/{id}/archive` | Cek bahaya publik. Lainnya tanda tangan perangkat. |
 | SOS | `PUT /api/regions/{slug}/sos-summaries/{sos}` | Tanda tangan perangkat. Body kosong. |
 | Ringkasan SOS | `GET /api/regions/{slug}/sos-summary` | Publik. Mengembalikan `received_last_24h`. |
 
 | HTTP | Arti umum |
 | --- | --- |
-| `200`, `201`, `204` | Berhasil. `201` untuk kelompok baru. `204` tanpa body. |
+| `200`, `201`, `204` | Berhasil. `201` untuk pesan forum baru. `204` tanpa body. |
 | `206` | Sebagian file MBTiles berhasil dikirim sesuai `Range`. |
-| `400` | Masukan tidak valid. Body lebih dari 64 KiB juga dijawab `400 bad_body`, server tidak pernah mengirim `413`. Contoh kode: `bad_body`, `bad_cursor`, `bad_limit`, `invalid_code_format`, `out_of_region`, `bad_message`. |
-| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses VAR MAGMA yang ditolak, undangan dan voucher yang tidak valid, undangan yang dimatikan (`invites_disabled`), suara kick yang tidak sah (`nobody_older`, `voter_not_older`). |
-| `404` | Wilayah, file, kelompok, posko, atau forum (`forum_not_found`) tidak ditemukan atau tidak dapat diakses. |
-| `409` | Konflik seperti tanda tangan terulang, batas kelompok, UUID SOS milik wilayah lain, atau forum posko yang sudah tertutup (`forum_closed`). |
+| `400` | Masukan tidak valid. Body lebih dari 64 KiB juga dijawab `400 bad_body`, server tidak pernah mengirim `413`. Contoh kode: `bad_body`, `bad_cursor`, `bad_limit`, `out_of_region`, `bad_location`, `bad_message`. |
+| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses VAR MAGMA yang ditolak. |
+| `404` | Wilayah, file, posko, atau forum (`forum_not_found`) tidak ditemukan atau tidak dapat diakses. |
+| `409` | Konflik seperti tanda tangan terulang, titik di zona bahaya yang belum dikonfirmasi (`inside_hazard_zone`), batas posko per perangkat (`posko_limit`), UUID SOS milik wilayah lain, atau forum posko yang sudah tertutup (`forum_closed`). |
 | `429` | Batas permintaan tercapai, atau teks forum kembar dalam 10 detik (`duplicate_text`). Ikuti header `Retry-After`. |
-| `500`, `503` | Gagal diproses oleh server atau integrasi MAGMA sedang tidak tersedia. |
+| `426` | Permintaan ke `/ws` bukan WebSocket. |
+| `500`, `503` | Gagal diproses oleh server, MAGMA atau mesin rute tidak tersedia, atau koneksi realtime penuh. |
 
 API mengirim kode seperti `{"error":"rate_limited"}`. Pakai nilai `error` untuk memilih pesan di klien.
 
@@ -316,25 +316,6 @@ tel-iseng-v1
 ```
 
 Pisahkan baris dengan newline. Hash harus memakai byte body yang benar-benar dikirim. Untuk contoh implementasi lihat [auth.SignRequest](internal/auth/device.go).
-
-Kode undangan berputar memakai rumus berikut. `secret` adalah `secret` kelompok yang sudah didekode dari Base64 (32 byte). Ambil enam kelompok 5 bit dari 30 bit terbawah empat byte pertama HMAC. Alfabetnya `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`. Kode berlaku untuk periode sekarang dan sebelumnya.
-
-```
-window  = floor(unix / 600)
-mac     = HMAC-SHA256(secret, uint64_be(window))
-n       = uint32_be(mac[0:4])
-code[i] = ALPHABET[(n >> (5 * (5 - i))) & 31]   untuk i = 0..5
-```
-
-Voucher offline memakai tanda tangan perangkat anggota atas pesan berikut. Perangkat baru harus mengunggah voucher dalam 72 jam. Voucher ditolak bila perangkat baru dikeluarkan dari kelompok setelah waktu `ts`.
-
-```
-tel-iseng-v1
-join
-<group id>
-<new device id>
-<unix ts>
-```
 
 Peringatan memakai `payload` berupa JSON dalam Base64 dan `sig` berupa tanda tangan Ed25519 atas byte JSON asli. Bundel public key Ed25519 yang tepercaya ke aplikasi dan verifikasi tanda tangan sebelum membaca isi peringatan. [Implementasi verifikasi](internal/alerts/alerts.go)
 
@@ -379,13 +360,11 @@ chmod +x server
 ./server serve
 ```
 
-Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum menjalankan `serve`. Pakai `./server keygen` untuk instalasi baru. Gunakan HTTPS pada reverse proxy dan cek `GET /healthz` setelah proses aktif. Produksi memakai domain `tel-iseng.my.id` lewat Cloudflare, jadi cek `https://tel-iseng.my.id/healthz` setelah deploy.
+Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum menjalankan `serve`. Pakai `./server keygen` untuk instalasi baru. Isi `VALHALLA_URL` bila saran rute dipakai. Gunakan HTTPS pada reverse proxy dan cek `GET /healthz` setelah proses aktif. Produksi memakai domain `tel-iseng.my.id` lewat Cloudflare, jadi cek `https://tel-iseng.my.id/healthz` setelah deploy.
 
 | Perintah pengelola server | Hasil |
 | --- | --- |
 | `./server check-data` | Validasi JSON wilayah, titik, kontak, GeoJSON rute, dan zona bahaya. |
-| `./server shelters pending` | Lihat usulan posko beserta detail untuk ditinjau. |
-| `./server shelters publish <id>` | Terbitkan usulan ke paket wilayah. |
 | `./server purge-magma` | Hapus cache MAGMA dan peringatan yang tersimpan. |
 
 ### Docker di VPS
@@ -423,4 +402,4 @@ go vet ./...
 go build ./...
 ```
 
-Tes mencakup verifikasi tanda tangan, undangan dan voucher, saklar undangan, kode 6 karakter (jendela 10 menit, kode tetap, normalisasi), aturan suara kick berdasarkan anggota yang lebih lama, batas percobaan gabung per perangkat, IP, dan kelompok, forum posko (satu forum per posko, mengikuti perubahan dan pengarsipan posko, validasi, idempotensi, cursor, pembersihan, pesan teks biasa, batas laju), bagian forums di sync, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, sinkronisasi ringan dan gzip, zona bahaya, siklus penutupan jalan, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.
+Tes mencakup verifikasi tanda tangan, forum posko (satu forum per posko, mengikuti perubahan dan pengarsipan posko, validasi, idempotensi, cursor, pembersihan, pesan teks biasa, batas laju), bagian forums di sync, pembuatan posko langsung terbit dengan peringatan zona bahaya, cek zona bahaya, migrasi posko lama, WebSocket forum (riwayat, pesan langsung, lanjut dari cursor, batas koneksi, penutupan), saran rute dengan Valhalla tiruan (menghindari zona bahaya dan jalan tertutup, posko didahulukan, titik aman), deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, sinkronisasi ringan dan gzip, zona bahaya, siklus penutupan jalan, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.

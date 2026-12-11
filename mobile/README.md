@@ -41,7 +41,7 @@ The backend already handles its side of these rules. Each section notes what the
 ## Privacy and safety
 
 - Never keep location history. Store only the latest position.
-- Never broadcast in the clear that someone is elderly, alone, or that their house is empty. SOS packets stay readable by volunteers. Keep group member status and location on the device. Posko forum messages are public plain text readable by anyone, so never put personal data in them. See "Forum posko" in [backend/README.md](../backend/README.md).
+- Never broadcast in the clear that someone is elderly, alone, or that their house is empty. SOS packets stay readable by volunteers. Keep family member status and location on the device. Posko forum messages are public plain text readable by anyone, so never put personal data in them. See "Forum posko" in [backend/README.md](../backend/README.md).
 - No public map of SOS.
 
 ## SMS and network

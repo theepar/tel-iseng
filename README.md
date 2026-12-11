@@ -6,9 +6,9 @@
 
 - **Rute evakuasi offline** ke titik kumpul atau posko terdekat. Peta, posko, rute, dan kontak darurat tersimpan di HP.
 - **SOS tanpa internet** lewat jaringan antar-HP (Nearby). SMS menjadi cadangan bila ada sinyal seluler.
-- **Kelompok keluarga** untuk berbagi status dan lokasi antar-anggota.
-- **Forum per posko**, otomatis dibuat untuk setiap posko dan terbuka untuk semua pengguna. Warga langsung tahu posko mana, di daerah mana, dan butuh apa, lalu bisa mengobrol tanpa masuk kelompok. Pesannya tidak dienkripsi.
-- **Posko komunitas**: anggota kelompok bisa mengusulkan titik kumpul atau posko beserta daftar kebutuhan.
+- **Forum per posko**, otomatis dibuat untuk setiap posko, terbuka untuk semua pengguna tanpa perlu gabung, dan realtime lewat WebSocket. Warga langsung tahu posko mana, di daerah mana, dan butuh apa, lalu bisa langsung mengobrol. Pesannya tidak dienkripsi. Tanpa internet, pesan diteruskan antar-HP dan diunggah saat ada sinyal.
+- **Buat posko sendiri**: siapa pun bisa membuat posko atau titik kumpul beserta daftar kebutuhan. Di luar zona bahaya posko langsung terbit. Di dalam zona bahaya, pengguna diberi peringatan dan diminta yakin dulu.
+- **Saran rute ke posko terdekat** yang menghindari zona bahaya dan jalan tertutup, memakai ketinggian untuk memilih tempat yang lebih aman. Bila belum ada posko, aplikasi menyarankan titik aman untuk membuat posko baru. Dihitung dengan aturan tetap, tanpa AI.
 - **Status bahaya dari PVMBG / MAGMA Indonesia**: gunung api, letusan, gempa dan potensi tsunami, serta gerakan tanah. Peringatan ditandatangani server agar tidak bisa dipalsukan saat diteruskan antar-HP.
 
 Backend untuk fitur ini sudah ada. Aplikasi Android belum dibuat, lihat [Status proyek](#status-proyek).
@@ -20,16 +20,13 @@ Aplikasi hanya punya **satu peran: pengguna**. Tidak ada login, admin, atau akun
 | Hal | Aturan |
 | --- | --- |
 | Identitas | HP membuat kunci sendiri saat pertama dibuka. Pengguna cukup mengisi nama tampilan. |
-| Gabung kelompok keluarga | Perlu **kode kelompok** 6 karakter. Bawaannya kode berputar tiap 10 menit (berlaku 10 sampai 20 menit), dan kelompok boleh memakai **kode tetap** pilihan sendiri. Anggota mana pun bisa menunjukkan kodenya. Saat offline, anggota bisa memberi voucher langsung ke HP baru. |
-| Menutup kelompok | Undangan nyala secara bawaan. Anggota mana pun bisa mematikannya. Saat mati, tidak ada yang bisa bergabung. |
-| Mengeluarkan anggota | Hanya anggota yang **lebih lama bergabung** daripada target yang boleh memilih. Perlu dua suara, atau satu suara bila hanya ada satu anggota yang lebih lama. Anggota paling lama tidak bisa dikeluarkan lewat suara. |
-| Forum posko | Satu forum per posko, dibuat dan ditutup otomatis oleh server. Siapa pun boleh membaca. Perangkat terdaftar boleh menulis, tanpa PIN, tanpa relawan, dan tanpa harus masuk kelompok. Pesan tidak dienkripsi. Tidak ada moderator. |
+| Forum posko | Satu forum per posko, dibuat dan ditutup otomatis oleh server. Siapa pun boleh membaca. Perangkat terdaftar boleh menulis, tanpa PIN, tanpa relawan, dan tanpa harus bergabung. Pesan tidak dienkripsi. Tidak ada moderator. |
 
-Pengelola server (VPS) hanya merawat data wilayah dan menerbitkan usulan posko lewat CLI. Itu bukan peran di aplikasi.
+Tidak ada kelompok keluarga di aplikasi maupun server. Pengelola server (VPS) hanya merawat data wilayah lewat CLI. Itu bukan peran di aplikasi.
 
 ## Cara kerja
 
-HP meneruskan SOS lewat Nearby saat internet putus. Saat salah satu HP mendapat internet, perangkat itu mengirim ringkasan SOS ke VPS dan mengambil data posko terbaru. Koordinat persis warga dan data kelompok rentan tetap di perangkat dan paket SOS.
+HP meneruskan SOS lewat Nearby saat internet putus. Saat salah satu HP mendapat internet, perangkat itu mengirim ringkasan SOS ke VPS dan mengambil data posko terbaru. Koordinat persis warga tetap di perangkat dan paket SOS.
 
 ```mermaid
 flowchart LR
@@ -44,7 +41,7 @@ flowchart LR
 
 | Bagian | Status |
 | --- | --- |
-| **Backend** | Siap dijalankan dengan Docker Compose atau Go 1.27. Ada paket wilayah, identitas perangkat, kelompok (kode 6 karakter, berputar atau tetap), forum per posko, posko komunitas, ringkasan SOS, peringatan bertanda tangan, dan Swagger. |
+| **Backend** | Siap dijalankan dengan Docker Compose atau Go 1.27. Ada paket wilayah, identitas perangkat, forum posko realtime (WebSocket), pembuatan posko dengan peringatan zona bahaya, saran rute (Valhalla), ringkasan SOS, peringatan bertanda tangan, dan Swagger. |
 | **MAGMA** | Proxy dan cache sudah ada. Data MAGMA hanya untuk perangkat tim (NDA). Pemetaan field ke respons live masih perlu diverifikasi. |
 | **Android** | Belum dibuat. Rencananya Flutter, dengan peta dan rute offline, SOS via Nearby dan cadangan SMS, pesan status, serta antrean prioritas SOS. Aturan wajibnya ada di [mobile/README.md](mobile/README.md). |
 
@@ -60,7 +57,7 @@ cp .env.example .env
 docker compose run --rm api keygen
 ```
 
-Salin `DATA_KEY` dan `SIGNING_KEY` dari keluaran perintah ke `.env`, lalu jalankan server.
+Salin `SIGNING_KEY` dari keluaran perintah ke `.env`, lalu jalankan server.
 
 ```sh
 docker compose up -d --build

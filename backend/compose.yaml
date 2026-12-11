@@ -24,7 +24,7 @@ services:
     ports:
       - "${PORT:-8090}:8090"
     volumes:
-      # SQLite database (groups, devices, MAGMA cache, alerts).
+      # SQLite database (devices, poskos, forums, MAGMA cache, alerts).
       - db:/app/var
       # Raster tiles are large and never baked into the image.
       - ./data/tiles:/app/data/tiles:ro

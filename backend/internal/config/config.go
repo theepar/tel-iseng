@@ -24,7 +24,7 @@ type Config struct {
 	MagmaPollEvery      time.Duration
 	MagmaAllowedDevices map[string]struct{}
 
-	DataKey []byte
+	ValhallaURL string
 
 	SigningKey ed25519.PrivateKey
 
@@ -49,6 +49,7 @@ func Load(envFile string) (Config, error) {
 		MagmaBaseURL:        strings.TrimRight(os.Getenv("MAGMA_BASE_URL"), "/"),
 		MagmaAppID:          os.Getenv("MAGMA_APP_ID"),
 		MagmaSecretKey:      os.Getenv("MAGMA_SECRET_KEY"),
+		ValhallaURL:         strings.TrimRight(os.Getenv("VALHALLA_URL"), "/"),
 		TrustProxy:          os.Getenv("TRUST_PROXY") == "true",
 		MagmaAllowedDevices: map[string]struct{}{},
 	}
@@ -58,6 +59,13 @@ func Load(envFile string) (Config, error) {
 		if err != nil || upstream.Scheme != "https" || upstream.Hostname() == "" ||
 			upstream.User != nil || upstream.ForceQuery || upstream.RawQuery != "" || upstream.Fragment != "" {
 			return Config{}, errors.New("MAGMA_BASE_URL must be a valid HTTPS base URL")
+		}
+	}
+	if cfg.ValhallaURL != "" {
+		upstream, err := url.Parse(cfg.ValhallaURL)
+		if err != nil || (upstream.Scheme != "http" && upstream.Scheme != "https") || upstream.Hostname() == "" ||
+			upstream.User != nil || upstream.RawQuery != "" || upstream.Fragment != "" {
+			return Config{}, errors.New("VALHALLA_URL must be a valid http or https base URL")
 		}
 	}
 	for entry := range strings.SplitSeq(os.Getenv("MAGMA_ALLOWED_DEVICE_IDS"), ",") {
@@ -76,12 +84,6 @@ func Load(envFile string) (Config, error) {
 		return Config{}, errors.New("MAGMA_POLL_EVERY must be a duration of at least 1m")
 	}
 	cfg.MagmaPollEvery = poll
-
-	dataKey, err := decodeKey("DATA_KEY", 32)
-	if err != nil {
-		return Config{}, err
-	}
-	cfg.DataKey = dataKey
 
 	seed, err := decodeKey("SIGNING_KEY", ed25519.SeedSize)
 	if err != nil {

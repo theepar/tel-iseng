@@ -9,7 +9,6 @@ import (
 )
 
 func setEnv(t *testing.T) {
-	t.Setenv("DATA_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	t.Setenv("SIGNING_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 }
 
@@ -24,11 +23,10 @@ func TestLoadDefaults(t *testing.T) {
 	}
 }
 
-func TestLoadRequiresKeys(t *testing.T) {
-	t.Setenv("DATA_KEY", "")
+func TestLoadRequiresSigningKey(t *testing.T) {
 	t.Setenv("SIGNING_KEY", "")
-	if _, err := Load(""); err == nil || !strings.Contains(err.Error(), "DATA_KEY") {
-		t.Fatalf("want DATA_KEY error, got %v", err)
+	if _, err := Load(""); err == nil || !strings.Contains(err.Error(), "SIGNING_KEY") {
+		t.Fatalf("want SIGNING_KEY error, got %v", err)
 	}
 }
 

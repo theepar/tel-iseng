@@ -10,13 +10,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/textsafe"
 )
 
 const (
 	MaxText        = 500
-	MaxDisplayName = groups.MaxDisplayName
+	MaxDisplayName = 24
 
 	DefaultPage = 50
 	MaxPage     = 100
@@ -95,7 +94,7 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 		return nil, err
 	}
 	if name == "" {
-		name = groups.DefaultDisplayName(deviceID)
+		name = defaultDisplayName(deviceID)
 	}
 	if err := s.syncRegion(ctx, regionOf(forumID)); err != nil {
 		return nil, err
@@ -161,7 +160,9 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 		return nil, err
 	}
 	s.recent.remember(deviceID, text, nowT)
-	return &Message{ID: id, Name: name, Tag: Tag(deviceID), Text: text, CreatedAt: now}, nil
+	msg := Message{ID: id, Name: name, Tag: Tag(deviceID), Text: text, CreatedAt: now}
+	s.hub.publish(forumID, msg)
+	return &msg, nil
 }
 
 func trimForum(ctx context.Context, tx *sql.Tx, forumID string, max int) (int64, error) {
@@ -249,4 +250,11 @@ func (r *recentTexts) remember(deviceID, text string, now time.Time) {
 		}
 	}
 	r.sent[textKey(deviceID, text)] = now
+}
+
+func defaultDisplayName(deviceID string) string {
+	if len(deviceID) < 4 {
+		return "Warga"
+	}
+	return "Warga-" + strings.ToUpper(deviceID[:4])
 }

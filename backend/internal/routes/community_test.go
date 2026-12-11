@@ -1,86 +1,180 @@
 package routes
 
 import (
-	"context"
 	"net/http"
 	"slices"
 	"testing"
 
 	"github.com/theepar/tel-iseng/backend/internal/community"
-	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 )
 
-func TestCommunitySheltersPublishAndArchive(t *testing.T) {
-	ts := newTestServer(t, false)
-	member, _ := ts.newDevice()
-	outsider, _ := ts.newDevice()
-	var group groups.Group
-	if code := ts.call(http.MethodPost, "/api/groups", map[string]string{"name": "Evacuation team"}, member, &group); code != http.StatusCreated {
-		t.Fatalf("create group: %d", code)
-	}
+const (
+	safeLat, safeLng     = -7.6, 110.42
+	dangerLat, dangerLng = -7.541, 110.446
+)
 
-	groupPath := "/api/groups/" + group.ID + "/shelters"
-	packPath := "/api/pack/magelang-sleman"
-	lat, lng := -7.6, 110.42
-	proposal := community.Proposal{
-		RequestID: "eaa5ff7d-27b2-4cdf-9058-e4a519be6826", RegionSlug: "magelang-sleman",
+func newProposal(requestID string, lat, lng float64) community.Proposal {
+	return community.Proposal{
+		RequestID: requestID, RegionSlug: "magelang-sleman",
 		Name: "Community Hall", Kind: "posko", Lat: &lat, Lng: &lng,
 		Details: community.Details{Description: "Main hall", Needs: "Drinking water", Capacity: 30},
 	}
-	if code := ts.call(http.MethodPost, groupPath, proposal, outsider, nil); code != http.StatusNotFound {
-		t.Fatalf("outsider submitted a shelter: %d", code)
+}
+
+func TestPoskoCreatedOutsideDangerIsPublishedAtOnce(t *testing.T) {
+	ts := newTestServer(t, false)
+	owner, _ := ts.newDevice()
+	stranger, _ := ts.newDevice()
+	create := "/api/regions/magelang-sleman/poskos"
+	packPath := "/api/pack/magelang-sleman"
+	proposal := newProposal("eaa5ff7d-27b2-4cdf-9058-e4a519be6826", safeLat, safeLng)
+
+	if code := ts.call(http.MethodPost, create, proposal, nil, nil); code != http.StatusUnauthorized {
+		t.Fatalf("unsigned create: %d", code)
 	}
 	var baseline region.Pack
 	if code := ts.call(http.MethodGet, packPath, nil, nil, &baseline); code != http.StatusOK {
 		t.Fatalf("get original pack: %d", code)
 	}
+
 	var site, retry community.Shelter
-	if code := ts.call(http.MethodPost, groupPath, proposal, member, &site); code != http.StatusOK || site.State != "pending" {
-		t.Fatalf("submit: %d %+v", code, site)
+	if code := ts.call(http.MethodPost, create, proposal, owner, &site); code != http.StatusOK || site.State != "published" {
+		t.Fatalf("create: %d %+v", code, site)
 	}
-	if code := ts.call(http.MethodPost, groupPath, proposal, member, &retry); code != http.StatusOK || retry.ID != site.ID {
-		t.Fatalf("retry: %d %+v", code, retry)
-	}
-	var pending region.Pack
-	if code := ts.call(http.MethodGet, packPath+"?since="+baseline.DataVersion, nil, nil, &pending); code != http.StatusOK || pending.Changed || pending.DataVersion != baseline.DataVersion {
-		t.Fatalf("pending shelter changed public pack: %d %+v", code, pending)
-	}
-	if _, err := ts.sites.Publish(context.Background(), site.ID); err != nil {
-		t.Fatal(err)
+	if code := ts.call(http.MethodPost, create, proposal, owner, &retry); code != http.StatusOK || retry.ID != site.ID {
+		t.Fatalf("retry is idempotent: %d %+v", code, retry)
 	}
 
-	changed := community.Details{Description: "Enter from the north gate", Needs: "Blankets", Capacity: 25}
-	sitePath := groupPath + "/" + site.ID
-	if code := ts.call(http.MethodPut, sitePath, changed, outsider, nil); code != http.StatusNotFound {
-		t.Fatalf("outsider updated: %d", code)
-	}
-	if code := ts.call(http.MethodPut, sitePath, changed, member, nil); code != http.StatusOK {
-		t.Fatalf("update details: %d", code)
-	}
 	var published region.Pack
 	if code := ts.call(http.MethodGet, packPath+"?since="+baseline.DataVersion, nil, nil, &published); code != http.StatusOK || !published.Changed {
 		t.Fatalf("fetch published site: %d %+v", code, published)
 	}
 	i := slices.IndexFunc(published.Shelters, func(s region.Shelter) bool { return s.ID == site.ID })
-	if i < 0 || published.Shelters[i].Needs != "Blankets" || published.Shelters[i].Source != "community" {
-		t.Fatalf("published site missing current details: %+v", published.Shelters)
+	if i < 0 || published.Shelters[i].Source != "community" || published.Shelters[i].Type != "posko" {
+		t.Fatalf("published site missing: %+v", published.Shelters)
 	}
 
-	if code := ts.call(http.MethodPost, sitePath+"/archive", nil, member, &site); code != http.StatusOK || site.State != "archived" {
+	changed := community.Details{Description: "Enter from the north gate", Needs: "Blankets", Capacity: 25}
+	sitePath := "/api/poskos/" + site.ID
+	if code := ts.call(http.MethodPut, sitePath, changed, stranger, nil); code != http.StatusNotFound {
+		t.Fatalf("only the creator updates: %d", code)
+	}
+	if code := ts.call(http.MethodPost, sitePath+"/archive", nil, stranger, nil); code != http.StatusNotFound {
+		t.Fatalf("only the creator archives: %d", code)
+	}
+	if code := ts.call(http.MethodPut, sitePath, changed, owner, nil); code != http.StatusOK {
+		t.Fatalf("update details: %d", code)
+	}
+	var updated region.Pack
+	ts.call(http.MethodGet, packPath+"?since="+published.DataVersion, nil, nil, &updated)
+	if i := slices.IndexFunc(updated.Shelters, func(s region.Shelter) bool { return s.ID == site.ID }); i < 0 || updated.Shelters[i].Needs != "Blankets" {
+		t.Fatalf("updated needs: %+v", updated.Shelters)
+	}
+
+	var mine struct {
+		Poskos []community.Shelter `json:"poskos"`
+	}
+	if code := ts.call(http.MethodGet, "/api/poskos/mine", nil, owner, &mine); code != http.StatusOK || len(mine.Poskos) != 1 {
+		t.Fatalf("mine: %d %+v", code, mine)
+	}
+	var none struct {
+		Poskos []community.Shelter `json:"poskos"`
+	}
+	if code := ts.call(http.MethodGet, "/api/poskos/mine", nil, stranger, &none); code != http.StatusOK || len(none.Poskos) != 0 {
+		t.Fatalf("others do not see it: %d %+v", code, none)
+	}
+
+	if code := ts.call(http.MethodPost, sitePath+"/archive", nil, owner, &site); code != http.StatusOK || site.State != "archived" {
 		t.Fatalf("archive: %d %+v", code, site)
 	}
 	var afterArchive region.Pack
-	if code := ts.call(http.MethodGet, packPath+"?since="+published.DataVersion, nil, nil, &afterArchive); code != http.StatusOK ||
+	if code := ts.call(http.MethodGet, packPath+"?since="+updated.DataVersion, nil, nil, &afterArchive); code != http.StatusOK ||
 		!afterArchive.Changed || len(afterArchive.Shelters) != len(baseline.Shelters) {
 		t.Fatalf("archive public pack: %d %+v", code, afterArchive)
 	}
-	var list struct {
-		Shelters []community.Shelter `json:"shelters"`
+}
+
+func TestPoskoInsideDangerNeedsConfirmation(t *testing.T) {
+	ts := newTestServer(t, false)
+	owner, _ := ts.newDevice()
+	create := "/api/regions/magelang-sleman/poskos"
+	proposal := newProposal("9f92c86a-be1b-47a0-ba82-2710ffd942bd", dangerLat, dangerLng)
+
+	var conflict struct {
+		Code    string `json:"error"`
+		Message string `json:"message"`
+		Hazards []struct {
+			Kind string `json:"kind"`
+		} `json:"hazards"`
 	}
-	if code := ts.call(http.MethodGet, groupPath, nil, member, &list); code != http.StatusOK ||
-		len(list.Shelters) != 1 || list.Shelters[0].State != "archived" {
-		t.Fatalf("group archive: %d %+v", code, list)
+	if code := ts.call(http.MethodPost, create, proposal, owner, &conflict); code != http.StatusConflict ||
+		conflict.Code != "inside_hazard_zone" || conflict.Message == "" || len(conflict.Hazards) == 0 {
+		t.Fatalf("a warning comes first: %d %+v", code, conflict)
+	}
+	var mine struct {
+		Poskos []community.Shelter `json:"poskos"`
+	}
+	ts.call(http.MethodGet, "/api/poskos/mine", nil, owner, &mine)
+	if len(mine.Poskos) != 0 {
+		t.Fatalf("nothing is created before the confirmation: %+v", mine)
+	}
+
+	confirmed := struct {
+		community.Proposal
+		ConfirmHazard bool `json:"confirm_hazard"`
+	}{proposal, true}
+	var site community.Shelter
+	if code := ts.call(http.MethodPost, create, confirmed, owner, &site); code != http.StatusOK || site.State != "published" {
+		t.Fatalf("confirmed create: %d %+v", code, site)
+	}
+}
+
+func TestHazardCheckIsPublic(t *testing.T) {
+	ts := newTestServer(t, false)
+	base := "/api/regions/magelang-sleman/hazard-check"
+	var danger, safe struct {
+		Inside  bool `json:"inside_hazard"`
+		Hazards []struct {
+			Kind string `json:"kind"`
+		} `json:"hazards"`
+		Message string `json:"message"`
+	}
+	if code := ts.call(http.MethodGet, base+"?lat=-7.541&lng=110.446", nil, nil, &danger); code != http.StatusOK || !danger.Inside || len(danger.Hazards) == 0 || danger.Message == "" {
+		t.Fatalf("inside: %d %+v", code, danger)
+	}
+	if code := ts.call(http.MethodGet, base+"?lat=-7.6&lng=110.42", nil, nil, &safe); code != http.StatusOK || safe.Inside || len(safe.Hazards) != 0 {
+		t.Fatalf("outside: %d %+v", code, safe)
+	}
+	if code := ts.call(http.MethodGet, base+"?lat=x&lng=1", nil, nil, nil); code != http.StatusBadRequest {
+		t.Fatalf("bad location: %d", code)
+	}
+	if code := ts.call(http.MethodGet, base+"?lat=0&lng=0", nil, nil, nil); code != http.StatusBadRequest {
+		t.Fatalf("outside the region: %d", code)
+	}
+	if code := ts.call(http.MethodGet, "/api/regions/nowhere/hazard-check?lat=1&lng=1", nil, nil, nil); code != http.StatusNotFound {
+		t.Fatalf("unknown region: %d", code)
+	}
+}
+
+func TestPoskoCreationIsLimited(t *testing.T) {
+	ts := newTestServer(t, false)
+	owner, _ := ts.newDevice()
+	create := "/api/regions/magelang-sleman/poskos"
+	ids := []string{
+		"11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
+		"33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444",
+		"55555555-5555-4555-8555-555555555555", "66666666-6666-4666-8666-666666666666",
+	}
+	for i, id := range ids {
+		code := ts.call(http.MethodPost, create, newProposal(id, safeLat, safeLng), owner, nil)
+		want := http.StatusOK
+		if i == len(ids)-1 {
+			want = http.StatusTooManyRequests
+		}
+		if code != want {
+			t.Fatalf("creation %d: %d, want %d", i, code, want)
+		}
 	}
 }
 

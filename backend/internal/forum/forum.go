@@ -81,6 +81,7 @@ type Store struct {
 
 	lastSweep atomic.Int64
 	recent    recentTexts
+	hub       hub
 
 	mu     sync.Mutex
 	synced map[string]time.Time

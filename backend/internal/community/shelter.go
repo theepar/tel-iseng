@@ -11,12 +11,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/theepar/tel-iseng/backend/internal/geo"
+	"github.com/theepar/tel-iseng/backend/internal/hazard"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 )
 
 var (
 	ErrNotFound = errors.New("not_found")
 	ErrInvalid  = errors.New("invalid_shelter")
+	ErrLimit    = errors.New("posko_limit")
 	uuidPattern = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 )
 
@@ -64,23 +66,36 @@ func readShelters(rows *sql.Rows, err error) ([]Shelter, error) {
 	return items, rows.Err()
 }
 
-func requireMember(ctx context.Context, tx *sql.Tx, groupID, deviceID string) error {
-	var member int
-	err := tx.QueryRowContext(ctx, `SELECT 1 FROM group_members WHERE group_id = ? AND device_id = ?`,
-		groupID, deviceID).Scan(&member)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotFound
-	}
-	return err
-}
-
 func (d *Details) normalize() bool {
 	d.Description = strings.TrimSpace(d.Description)
 	d.Needs = strings.TrimSpace(d.Needs)
 	return d.Capacity >= 0 && utf8.RuneCountInString(d.Description) <= 1000 && utf8.RuneCountInString(d.Needs) <= 500
 }
 
-func (s *Store) Submit(ctx context.Context, groupID, deviceID string, p Proposal) (Shelter, error) {
+type ZoneError struct {
+	Hits []hazard.Hit
+}
+
+func (e *ZoneError) Error() string { return "inside_hazard_zone" }
+
+const MaxActivePerDevice = 10
+
+func (s *Store) HazardCheck(slug string, lat, lng float64) ([]hazard.Hit, error) {
+	pack := s.regions.Get(slug)
+	if pack == nil {
+		return nil, ErrNotFound
+	}
+	if !geo.InBBox(pack.Region.BBox, lat, lng) {
+		return nil, ErrInvalid
+	}
+	hits := hazard.Check(pack.HazardZones, hazard.PoskoKinds, lat, lng)
+	if hits == nil {
+		hits = []hazard.Hit{}
+	}
+	return hits, nil
+}
+
+func (s *Store) Submit(ctx context.Context, deviceID string, p Proposal, confirmHazard bool) (Shelter, error) {
 	p.Name = strings.Join(strings.Fields(p.Name), " ")
 	p.Address = strings.TrimSpace(p.Address)
 	p.RequestID = strings.ToLower(p.RequestID)
@@ -92,80 +107,68 @@ func (s *Store) Submit(ctx context.Context, groupID, deviceID string, p Proposal
 		return Shelter{}, ErrInvalid
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
+	existing, err := readShelter(s.db.QueryRowContext(ctx, `SELECT `+shelterFields+
+		` FROM poskos WHERE device_id = ? AND request_id = ?`, deviceID, p.RequestID))
+	if err == nil {
+		return existing, nil
+	}
+	if !errors.Is(err, ErrNotFound) {
 		return Shelter{}, err
 	}
-	defer tx.Rollback()
-	if err := requireMember(ctx, tx, groupID, deviceID); err != nil {
+
+	if !confirmHazard {
+		if hits := hazard.Check(pack.HazardZones, hazard.PoskoKinds, *p.Lat, *p.Lng); len(hits) > 0 {
+			return Shelter{}, &ZoneError{Hits: hits}
+		}
+	}
+
+	var active int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM poskos WHERE device_id = ? AND state = 'published'`,
+		deviceID).Scan(&active); err != nil {
 		return Shelter{}, err
 	}
+	if active >= MaxActivePerDevice {
+		return Shelter{}, ErrLimit
+	}
+
+	now := s.Now().Unix()
 	id := "community-" + strings.ToLower(rand.Text())
-	if _, err := tx.ExecContext(ctx, `INSERT INTO community_shelters
-		(id, group_id, request_id, region_slug, name, kind, address, latitude, longitude, capacity, description, needs, state, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
-		ON CONFLICT (group_id, request_id) DO NOTHING`,
-		id, groupID, p.RequestID, p.RegionSlug, p.Name, p.Kind, p.Address, *p.Lat, *p.Lng,
-		p.Capacity, p.Description, p.Needs, time.Now().Unix()); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO poskos
+		(id, device_id, request_id, region_slug, name, kind, address, latitude, longitude, capacity, description, needs, state, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?)
+		ON CONFLICT (device_id, request_id) DO NOTHING`,
+		id, deviceID, p.RequestID, p.RegionSlug, p.Name, p.Kind, p.Address, *p.Lat, *p.Lng,
+		p.Capacity, p.Description, p.Needs, now, now); err != nil {
 		return Shelter{}, err
 	}
-	item, err := readShelter(tx.QueryRowContext(ctx, `SELECT `+shelterFields+
-		` FROM community_shelters WHERE group_id = ? AND request_id = ?`, groupID, p.RequestID))
-	if err != nil {
-		return Shelter{}, err
-	}
-	return item, tx.Commit()
+	return readShelter(s.db.QueryRowContext(ctx, `SELECT `+shelterFields+
+		` FROM poskos WHERE device_id = ? AND request_id = ?`, deviceID, p.RequestID))
 }
 
-func (s *Store) GroupShelters(ctx context.Context, groupID, deviceID string) ([]Shelter, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if err := requireMember(ctx, tx, groupID, deviceID); err != nil {
-		return nil, err
-	}
-	items, err := readShelters(tx.QueryContext(ctx, `SELECT `+shelterFields+
-		` FROM community_shelters WHERE group_id = ? ORDER BY updated_at DESC, id`, groupID))
-	if err != nil {
-		return nil, err
-	}
-	return items, tx.Commit()
+func (s *Store) Mine(ctx context.Context, deviceID string) ([]Shelter, error) {
+	return readShelters(s.db.QueryContext(ctx, `SELECT `+shelterFields+
+		` FROM poskos WHERE device_id = ? ORDER BY updated_at DESC, id`, deviceID))
 }
 
-func (s *Store) Update(ctx context.Context, groupID, deviceID, id string, d Details) (Shelter, error) {
+func (s *Store) Update(ctx context.Context, deviceID, id string, d Details) (Shelter, error) {
 	if !d.normalize() {
 		return Shelter{}, ErrInvalid
 	}
-	return readShelter(s.db.QueryRowContext(ctx, `UPDATE community_shelters
+	return readShelter(s.db.QueryRowContext(ctx, `UPDATE poskos
 		SET description = ?, needs = ?, capacity = ?, updated_at = ?
-		WHERE id = ? AND group_id = ? AND state != 'archived'
-		AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND device_id = ?)
+		WHERE id = ? AND device_id = ? AND state = 'published'
 		RETURNING `+shelterFields,
-		d.Description, d.Needs, d.Capacity, time.Now().Unix(), id, groupID, groupID, deviceID))
+		d.Description, d.Needs, d.Capacity, s.Now().Unix(), id, deviceID))
 }
 
-func (s *Store) Archive(ctx context.Context, groupID, deviceID, id string) (Shelter, error) {
-	return readShelter(s.db.QueryRowContext(ctx, `UPDATE community_shelters
+func (s *Store) Archive(ctx context.Context, deviceID, id string) (Shelter, error) {
+	return readShelter(s.db.QueryRowContext(ctx, `UPDATE poskos
 		SET state = 'archived', updated_at = CASE WHEN state = 'archived' THEN updated_at ELSE ? END
-		WHERE id = ? AND group_id = ?
-		AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND device_id = ?)
-		RETURNING `+shelterFields, time.Now().Unix(), id, groupID, groupID, deviceID))
-}
-
-func (s *Store) Pending(ctx context.Context) ([]Shelter, error) {
-	return readShelters(s.db.QueryContext(ctx, `SELECT `+shelterFields+
-		` FROM community_shelters WHERE state = 'pending' ORDER BY updated_at, id`))
-}
-
-func (s *Store) Publish(ctx context.Context, id string) (Shelter, error) {
-	return readShelter(s.db.QueryRowContext(ctx, `UPDATE community_shelters
-		SET state = 'published', updated_at = CASE WHEN state = 'published' THEN updated_at ELSE ? END
-		WHERE id = ? AND state IN ('pending', 'published') RETURNING `+shelterFields, time.Now().Unix(), id))
+		WHERE id = ? AND device_id = ?
+		RETURNING `+shelterFields, s.Now().Unix(), id, deviceID))
 }
 
 func (s *Store) published(ctx context.Context, slug string) ([]Shelter, error) {
 	return readShelters(s.db.QueryContext(ctx, `SELECT `+shelterFields+
-		` FROM community_shelters WHERE region_slug = ? AND state = 'published' ORDER BY id`, slug))
+		` FROM poskos WHERE region_slug = ? AND state = 'published' ORDER BY id`, slug))
 }

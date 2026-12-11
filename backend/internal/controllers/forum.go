@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/forum"
@@ -19,6 +20,9 @@ type Forums struct {
 	PostDeviceLimit *ratelimit.Limiter
 	PostIPLimit     *ratelimit.Limiter
 	PostIPDayLimit  *ratelimit.Limiter
+	ConnectLimit    *ratelimit.Limiter
+	Sockets         *SocketGuard
+	PingEvery       time.Duration
 	TrustProxy      bool
 }
 

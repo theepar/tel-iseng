@@ -18,12 +18,13 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/closures"
+	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/config"
-	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/routes"
-	"github.com/theepar/tel-iseng/backend/internal/seal"
+	"github.com/theepar/tel-iseng/backend/internal/routing"
 	"github.com/theepar/tel-iseng/backend/internal/store"
 )
 
@@ -48,8 +49,6 @@ func main() {
 		err = purgeMagma(log)
 	case "magma-import-token":
 		err = importMagmaToken(os.Stdin)
-	case "shelters":
-		err = shelterCommand(os.Args[2:])
 	case "healthcheck":
 		err = healthcheck()
 	default:
@@ -79,11 +78,6 @@ func serve(log *slog.Logger) error {
 	}
 	defer db.Close()
 
-	sealer, err := seal.New(cfg.DataKey)
-	if err != nil {
-		return err
-	}
-	groupSvc := groups.NewService(db, sealer)
 	alertStore := alerts.NewStore(db, cfg.SigningKey)
 	cache := magma.NewCache(db)
 
@@ -99,16 +93,23 @@ func serve(log *slog.Logger) error {
 		log.Warn("MAGMA base URL not set: /api/magma/* disabled")
 	}
 
-	go cleanupLoop(ctx, log, cache, alertStore, groupSvc)
+	go cleanupLoop(ctx, log, cache, alertStore)
+
+	var advisor *routing.Advisor
+	if cfg.ValhallaURL != "" {
+		advisor = routing.NewAdvisor(community.NewStore(db, regions), closures.NewStore(db, regions), routing.NewClient(cfg.ValhallaURL))
+	} else {
+		log.Warn("VALHALLA_URL not set: /api/regions/{slug}/route-advice disabled")
+	}
 
 	handler := routes.New(routes.Deps{
 		DB:                  db,
 		Log:                 log,
 		Regions:             regions,
 		Auth:                auth.New(db),
-		Groups:              groupSvc,
 		Magma:               agg,
 		Alerts:              alertStore,
+		Route:               advisor,
 		MagmaAllowedDevices: cfg.MagmaAllowedDevices,
 		TrustProxy:          cfg.TrustProxy,
 		Version:             version,
@@ -139,7 +140,7 @@ func serve(log *slog.Logger) error {
 	return srv.Shutdown(shutdownCtx)
 }
 
-func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *alerts.Store, gs *groups.Service) {
+func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *alerts.Store) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
@@ -151,9 +152,6 @@ func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *
 		if _, err := as.PurgeExpired(ctx); err != nil {
 			log.Warn("purge alerts", "err", err)
 		}
-		if err := gs.Cleanup(ctx); err != nil {
-			log.Warn("groups cleanup", "err", err)
-		}
 		select {
 		case <-ctx.Done():
 			return
@@ -163,13 +161,10 @@ func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *
 }
 
 func keygen() error {
-	dataKey := make([]byte, 32)
-	rand.Read(dataKey)
 	seed := make([]byte, ed25519.SeedSize)
 	rand.Read(seed)
 	pub := ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)
 
-	fmt.Printf("DATA_KEY=%s\n", base64.StdEncoding.EncodeToString(dataKey))
 	fmt.Printf("SIGNING_KEY=%s\n", base64.StdEncoding.EncodeToString(seed))
 	fmt.Printf("# Bundle this public key in the app to verify alerts:\n")
 	fmt.Printf("# ALERT_PUBLIC_KEY=%s\n", base64.StdEncoding.EncodeToString(pub))

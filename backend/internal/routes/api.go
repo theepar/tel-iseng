@@ -15,22 +15,23 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/controllers"
 	"github.com/theepar/tel-iseng/backend/internal/forum"
-	"github.com/theepar/tel-iseng/backend/internal/groups"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/ratelimit"
 	"github.com/theepar/tel-iseng/backend/internal/region"
+	"github.com/theepar/tel-iseng/backend/internal/routing"
 )
 
 const RegisterPerIPPerHour = 60
 
 type Deps struct {
-	DB      *sql.DB
-	Log     *slog.Logger
-	Regions *region.Store
-	Auth    *auth.Auth
-	Groups  *groups.Service
-	Forum   *forum.Store
+	DB                  *sql.DB
+	Log                 *slog.Logger
+	Regions             *region.Store
+	Auth                *auth.Auth
+	Forum               *forum.Store
+	Route               *routing.Advisor
+	SocketPing          time.Duration
 	Magma               *magma.Aggregator
 	MagmaAllowedDevices map[string]struct{}
 	Alerts              *alerts.Store
@@ -55,23 +56,21 @@ func New(d Deps) http.Handler {
 		Store: d.Forum, Log: d.Log, TrustProxy: d.TrustProxy,
 		PostDeviceLimit: ratelimit.New(20, time.Minute), PostIPLimit: ratelimit.New(120, time.Minute),
 		PostIPDayLimit: ratelimit.New(3000, 24*time.Hour),
+		ConnectLimit:   ratelimit.New(30, time.Minute), Sockets: &controllers.SocketGuard{},
+		PingEvery: d.SocketPing,
+	}
+	routeAPI := controllers.Routes{
+		Advisor: d.Route, Log: d.Log, TrustProxy: d.TrustProxy, IPLimit: ratelimit.New(20, time.Minute),
 	}
 	syncAPI := controllers.Sync{
 		Regions: d.Regions, Sites: sites, Closures: closureStore, Forums: d.Forum, Magma: d.Magma, Alerts: d.Alerts,
 		Log: d.Log,
 	}
 	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
-	groupAPI := controllers.Groups{
-		Svc: d.Groups, Log: d.Log, TrustProxy: d.TrustProxy,
-
-		JoinLimit:    ratelimit.New(10, 10*time.Minute),
-		JoinIPLim:    ratelimit.New(30, 10*time.Minute),
-		JoinGroupLim: ratelimit.New(200, 10*time.Minute),
-
-		ChangeDeviceLim: ratelimit.New(20, 10*time.Minute),
-		ChangeGroupLim:  ratelimit.New(10, 10*time.Minute),
+	communityAPI := controllers.Community{
+		Store: sites, Log: d.Log, TrustProxy: d.TrustProxy,
+		DeviceLimit: ratelimit.New(5, time.Hour), IPLimit: ratelimit.New(20, time.Hour),
 	}
-	communityAPI := controllers.Community{Store: sites, Log: d.Log}
 
 	mux := http.NewServeMux()
 	signed := func(pattern string, handler http.HandlerFunc) {
@@ -118,26 +117,17 @@ func New(d Deps) http.Handler {
 	signed("POST /api/regions/{slug}/closures", closureAPI.Report)
 	signed("POST /api/regions/{slug}/closures/{closure}/votes", closureAPI.Vote)
 
+	mux.HandleFunc("GET /api/regions/{slug}/route-advice", routeAPI.Advice)
 	mux.HandleFunc("GET /api/regions/{slug}/forums", forumAPI.Index)
 	mux.HandleFunc("GET /api/forums/{id}/messages", forumAPI.Messages)
+	mux.HandleFunc("GET /api/forums/{id}/ws", forumAPI.Socket)
 	signed("POST /api/forums/{id}/messages", forumAPI.Post)
 
-	signed("POST /api/groups", groupAPI.Create)
-	signed("GET /api/groups", groupAPI.Index)
-	signed("POST /api/groups/join", groupAPI.Join)
-	signed("GET /api/groups/{id}", groupAPI.Show)
-	signed("GET /api/groups/{id}/invite", groupAPI.Invite)
-	signed("PUT /api/groups/{id}/invites", groupAPI.SetInvites)
-	signed("PUT /api/groups/{id}/code", groupAPI.SetCode)
-	signed("PATCH /api/groups/{id}/me", groupAPI.Rename)
-	signed("POST /api/groups/{id}/kick/{device}", groupAPI.Kick)
-	signed("POST /api/groups/{id}/leave", groupAPI.Leave)
-	signed("GET /api/groups/{id}/events", groupAPI.Events)
-
-	signed("GET /api/groups/{id}/shelters", communityAPI.Shelters)
-	signed("POST /api/groups/{id}/shelters", communityAPI.Submit)
-	signed("PUT /api/groups/{id}/shelters/{site}", communityAPI.Update)
-	signed("POST /api/groups/{id}/shelters/{site}/archive", communityAPI.Archive)
+	mux.HandleFunc("GET /api/regions/{slug}/hazard-check", communityAPI.HazardCheck)
+	signed("POST /api/regions/{slug}/poskos", communityAPI.Create)
+	signed("GET /api/poskos/mine", communityAPI.Mine)
+	signed("PUT /api/poskos/{id}", communityAPI.Update)
+	signed("POST /api/poskos/{id}/archive", communityAPI.Archive)
 	signed("PUT /api/regions/{slug}/sos-summaries/{sos}", communityAPI.UploadSOSSummary)
 
 	return httpx.Middleware(d.Log, limitByIP(httpx.Gzip(mux, "/tiles/"), d.TrustProxy))
