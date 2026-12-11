@@ -1,8 +1,6 @@
 package httpx
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"net"
 	"net/http"
@@ -87,22 +85,4 @@ func ClientIP(r *http.Request, p Proxies) string {
 		return addr.String()
 	}
 	return r.RemoteAddr
-}
-
-func Fingerprint(r *http.Request, p Proxies) string {
-	network := r.RemoteAddr
-	if addr, ok := ClientAddr(r, p); ok {
-		bits := 48
-		if addr.Is4() {
-			bits = 24
-		}
-		prefix, _ := addr.Prefix(bits)
-		network = prefix.String()
-	}
-	sum := sha256.Sum256([]byte(strings.Join([]string{
-		network,
-		r.Header.Get("User-Agent"),
-		r.Header.Get("Accept-Language"),
-	}, "\x00")))
-	return hex.EncodeToString(sum[:16])
 }

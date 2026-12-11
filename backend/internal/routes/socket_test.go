@@ -187,7 +187,7 @@ func TestForumSocketRejectsBadRequests(t *testing.T) {
 }
 
 func TestForumSocketsArePerIPCapped(t *testing.T) {
-	ts, _ := forumServer(t)
+	ts, _ := forumServer(t, func(d *Deps) { d.SocketsPerIP = 8 })
 	for i := 0; i < 8; i++ {
 		if ws, code := dialSocket(t, ts, "/api/forums/"+officialPosko+"/ws"); ws == nil {
 			t.Fatalf("connection %d: %d", i, code)

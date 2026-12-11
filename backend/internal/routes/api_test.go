@@ -367,3 +367,29 @@ func TestSignedRequestsAreLimitedPerDevice(t *testing.T) {
 		t.Fatalf("another device must have its own budget: HTTP %d", code)
 	}
 }
+
+func TestCriticalReadsSkipFloodGuard(t *testing.T) {
+	for _, tc := range []struct {
+		method, path string
+		want         bool
+	}{
+		{"GET", "/api/regions/magelang-sleman/sync", true},
+		{"GET", "/api/regions/magelang-sleman/hazard-check", true},
+		{"GET", "/api/alerts", true},
+		{"GET", "/api/alerts/public-key", true},
+		{"GET", "/api/pack/magelang-sleman", true},
+		{"GET", "/tiles/magelang-sleman.mbtiles", true},
+		{"GET", "/api/magma/status", true},
+		{"GET", "/healthz", true},
+		{"GET", "/api/regions", true},
+		{"GET", "/api/regions/magelang-sleman/route-advice", false},
+		{"GET", "/api/alertsx", false},
+		{"POST", "/api/regions/magelang-sleman/sync", false},
+		{"POST", "/api/devices/register", false},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if got := isCriticalRead(req); got != tc.want {
+			t.Errorf("%s %s: critical=%v, want %v", tc.method, tc.path, got, tc.want)
+		}
+	}
+}

@@ -23,11 +23,27 @@ import (
 )
 
 const (
-	RegisterPerIPPerHour          = 60
-	RegisterPerFingerprintPerHour = 300
-	DevicesPerIPPerDay            = 500
-	SignedPerDevicePerMinute      = 120
+	RegisterPerIPPerHour      = 1000
+	SignedPerDevicePerMinute  = 120
+	FloodPerIPPerMinute       = 6000
+	RouteAdvicePerIPPerMinute = 600
 )
+
+func isCriticalRead(r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	path := r.URL.Path
+	switch {
+	case path == "/healthz", path == "/api/regions", path == "/api/magma/status", path == "/api/alerts":
+		return true
+	case strings.HasPrefix(path, "/tiles/"), strings.HasPrefix(path, "/api/pack/"), strings.HasPrefix(path, "/api/alerts/"):
+		return true
+	case strings.HasPrefix(path, "/api/regions/"):
+		return strings.HasSuffix(path, "/sync") || strings.HasSuffix(path, "/hazard-check")
+	}
+	return false
+}
 
 type Deps struct {
 	DB                  *sql.DB
@@ -41,6 +57,7 @@ type Deps struct {
 	MagmaAllowedDevices map[string]struct{}
 	Alerts              *alerts.Store
 	TrustProxy          httpx.Proxies
+	SocketsPerIP        int
 	Version             string
 }
 
@@ -52,20 +69,19 @@ func New(d Deps) http.Handler {
 	closureStore := closures.NewStore(d.DB, d.Regions)
 	closureAPI := controllers.Closures{
 		Store: closureStore, Log: d.Log, TrustProxy: d.TrustProxy,
-		DeviceLimit: ratelimit.New(20, time.Hour), IPLimit: ratelimit.New(60, time.Hour),
+		DeviceLimit: ratelimit.New(20, time.Hour), IPLimit: ratelimit.New(1000, time.Hour),
 	}
 	if d.Forum == nil {
 		d.Forum = forum.NewStore(d.DB, d.Regions, PoskoSource(sites))
 	}
 	forumAPI := controllers.Forums{
 		Store: d.Forum, Log: d.Log, TrustProxy: d.TrustProxy,
-		PostDeviceLimit: ratelimit.New(20, time.Minute), PostIPLimit: ratelimit.New(120, time.Minute),
-		PostIPDayLimit: ratelimit.New(3000, 24*time.Hour),
-		ConnectLimit:   ratelimit.New(30, time.Minute), Sockets: &controllers.SocketGuard{},
+		PostDeviceLimit: ratelimit.New(20, time.Minute), PostIPLimit: ratelimit.New(2000, time.Minute),
+		ConnectLimit: ratelimit.New(2000, time.Minute), Sockets: &controllers.SocketGuard{Max: d.SocketsPerIP},
 		PingEvery: d.SocketPing,
 	}
 	routeAPI := controllers.Routes{
-		Advisor: d.Route, Log: d.Log, TrustProxy: d.TrustProxy, IPLimit: ratelimit.New(20, time.Minute),
+		Advisor: d.Route, Log: d.Log, TrustProxy: d.TrustProxy, IPLimit: ratelimit.New(RouteAdvicePerIPPerMinute, time.Minute),
 	}
 	syncAPI := controllers.Sync{
 		Regions: d.Regions, Sites: sites, Closures: closureStore, Forums: d.Forum, Magma: d.Magma, Alerts: d.Alerts,
@@ -74,7 +90,7 @@ func New(d Deps) http.Handler {
 	health := controllers.Health{Version: d.Version, MagmaEnabled: d.Magma != nil}
 	communityAPI := controllers.Community{
 		Store: sites, Forums: d.Forum, Log: d.Log, TrustProxy: d.TrustProxy,
-		DeviceLimit: ratelimit.New(5, time.Hour), IPLimit: ratelimit.New(20, time.Hour),
+		DeviceLimit: ratelimit.New(5, time.Hour), IPLimit: ratelimit.New(300, time.Hour),
 	}
 
 	mux := http.NewServeMux()
@@ -116,27 +132,11 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/alerts", alertAPI.Index)
 	mux.HandleFunc("GET /api/alerts/public-key", alertAPI.PublicKey)
 	registerIP := ratelimit.New(RegisterPerIPPerHour, time.Hour)
-	registerFingerprint := ratelimit.New(RegisterPerFingerprintPerHour, time.Hour)
-	registerIPDay := ratelimit.New(DevicesPerIPPerDay, 24*time.Hour)
 	mux.HandleFunc("POST /api/devices/register", func(w http.ResponseWriter, r *http.Request) {
-		ip := httpx.ClientIP(r, d.TrustProxy)
-		fingerprint := httpx.Fingerprint(r, d.TrustProxy)
-		for _, check := range []struct {
-			l   *ratelimit.Limiter
-			key string
-		}{
-			{registerIP, ip},
-			{registerIPDay, ip},
-			{registerFingerprint, fingerprint},
-		} {
-			if blocked, retry := check.l.Blocked(check.key); blocked {
-				tooMany(w, retry)
-				return
-			}
+		if ok, retry := registerIP.Allow(httpx.ClientIP(r, d.TrustProxy)); !ok {
+			tooMany(w, retry)
+			return
 		}
-		registerIP.Hit(ip)
-		registerIPDay.Hit(ip)
-		registerFingerprint.Hit(fingerprint)
 		d.Auth.Register(w, r)
 	})
 	mux.HandleFunc("GET /api/regions/{slug}/sos-summary", communityAPI.SOSSummary)
@@ -161,10 +161,9 @@ func New(d Deps) http.Handler {
 }
 
 func limitByIP(next http.Handler, trustProxy httpx.Proxies) http.Handler {
-	limiter := ratelimit.New(240, time.Minute)
+	limiter := ratelimit.New(FloodPerIPPerMinute, time.Minute)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-
-		if !strings.HasPrefix(r.URL.Path, "/tiles/") {
+		if !isCriticalRead(r) {
 			if ok, retry := limiter.Allow(httpx.ClientIP(r, trustProxy)); !ok {
 				tooMany(w, retry)
 				return

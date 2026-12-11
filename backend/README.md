@@ -40,7 +40,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 | HTTP | Default port `8090`. Produksi melayani HTTPS di `https://tel-iseng.my.id` lewat Cloudflare. |
 | Autentikasi perangkat | Identitas anonim dari kunci P-256. Permintaan privat memakai tanda tangan dan proteksi replay. |
 | Peringatan | Payload JSON bertanda tangan Ed25519. |
-| Batas API | Body maksimal 64 KiB (lebih dari itu `400 bad_body`). Batas umum 240 permintaan/menit/IP. Pendaftaran perangkat 60 per jam per IP. Unduhan tile dikecualikan dari batas umum. |
+| Batas API | Body maksimal 64 KiB (lebih dari itu `400 bad_body`). Batas umum 6000 permintaan/menit/IP sebagai penahan banjir. Pendaftaran perangkat 1000 per jam per IP. Bacaan penting (tile, paket, sync, peringatan, status MAGMA, cek zona bahaya, daftar wilayah, healthz) dikecualikan dari batas umum. |
 | Paket rilis | Linux `amd64` atau `arm64`. Arsip memuat binary dan data wilayah. |
 | Dokumentasi | Swagger UI di `/swagger`. Spesifikasi OpenAPI 3.0.3 di `/swagger/openapi.json`. |
 
@@ -96,7 +96,7 @@ HP hanya memanggil backend ini, tidak pernah MAGMA atau sumber lain secara langs
 - Penutupan baru tampil setelah 2 perangkat berbeda mengonfirmasi. Laporan yang belum terkonfirmasi hilang setelah 2 jam.
 - `POST /api/regions/{slug}/closures/{closure}/votes` dengan `{"blocked":true}` memperpanjang penutupan 12 jam. Dengan `{"blocked":false}`, penutupan dihapus setelah 2 perangkat menyatakan jalan sudah dibuka.
 - Penutupan yang tidak dikonfirmasi ulang kedaluwarsa setelah 12 jam. Server membersihkannya saat ada permintaan, tanpa job latar belakang.
-- Batas laporan dan suara: 20 per jam per perangkat dan 60 per jam per IP.
+- Batas laporan dan suara: 20 per jam per perangkat dan 1000 per jam per IP.
 - `GET /api/regions/{slug}/closures?since=<cursor>` dan bagian `closures` di sync mengirim `items` (aktif, baru atau berubah) dan `removed` (ID yang dihapus). Dengan `reset: true`, ganti seluruh daftar lokal. Ini terjadi pada cursor kosong atau cursor yang lebih lama dari 3 hari.
 
 Batasan: perangkat didaftarkan sendiri, jadi satu orang bisa membuat beberapa perangkat untuk memalsukan konfirmasi. Batas per IP mengurangi risiko ini, tetapi tidak menghapusnya. Tampilkan penutupan sebagai laporan warga, bukan informasi resmi.
@@ -115,7 +115,7 @@ Tidak ada kelompok keluarga dan tidak ada persetujuan operator. Perangkat terdaf
 
 **Peringatan zona bahaya.** Zona yang dicek: KRB III, KRB II, lahar, longsor, dan tsunami. Bila titik berada di dalam salah satunya, `POST` dijawab `409` dengan `{"error":"inside_hazard_zone","message","hazards":[{"kind","name"}]}` dan **tidak membuat apa pun**. Aplikasi menampilkan `message` dan bertanya apakah pengguna yakin. Bila ya, kirim ulang dengan `"confirm_hazard": true`. Di luar zona bahaya, posko langsung dibuat tanpa pertanyaan. Pemeriksaan ini hanya geometri zona resmi dan tidak mengubah atau memprediksi status gunung api.
 
-Wajib: `request_id` (UUID buatan klien, aman diulang dan tidak membuat duplikat), `name`, `type` (`posko` atau `assembly_point`), `lat`, `lng` di dalam wilayah. Opsional: `address`, `description`, `needs`, `capacity`. Satu perangkat paling banyak punya 10 posko aktif (`409 posko_limit`). Batas buat: 5 per jam per perangkat dan 20 per jam per IP.
+Wajib: `request_id` (UUID buatan klien, aman diulang dan tidak membuat duplikat), `name`, `type` (`posko` atau `assembly_point`), `lat`, `lng` di dalam wilayah. Opsional: `address`, `description`, `needs`, `capacity`. Satu perangkat paling banyak punya 10 posko aktif (`409 posko_limit`). Batas buat: 5 per jam per perangkat dan 300 per jam per IP.
 
 Respons pembuatan, ubah, tutup, dan `mine` memuat `forum_id` untuk posko bertipe `posko`. Forum langsung bisa dibaca, ditulis, dan dibuka lewat WebSocket begitu posko dibuat, tanpa menunggu sinkron. Penutupan juga langsung menutup forum.
 
@@ -136,7 +136,7 @@ Setiap posko otomatis punya satu forum terbuka. Tidak ada forum keluarga atau fo
 
 **Objek forum:** `id` (`<slug wilayah>:<posko_id>`), `region`, `posko_id`, `name`, `address`, `description`, `needs`, `lat`, `lng`, `status` (`open` atau `closed`), `created_at`, `updated_at` (berubah saat posko berubah atau forum ditutup, tidak karena pesan), dan `message_count`.
 
-**Realtime lewat WebSocket.** Buka `wss://<host>/api/forums/{id}/ws?after=<id pesan terakhir>`. Tanpa tanda tangan, karena forum bisa dibaca siapa saja. Server mengirim teks JSON: pesan lama setelah `after` (paling banyak 300), lalu `{"type":"ready","more":false}`, lalu `{"type":"message","message":{...}}` untuk tiap pesan baru. `more: true` berarti masih ada pesan lama, ambil lewat `GET /messages?after=`. Saat posko ditutup server mengirim `{"type":"closed"}` lalu menutup koneksi. Server mengirim ping tiap 25 detik. Bila koneksi putus atau server menutup dengan kode 1013 (klien terlalu lambat), sambung lagi dengan `after` terbaru. Menulis tetap lewat `POST /messages`. Batas: 8 koneksi per IP, 30 sambungan baru per menit per IP, 3000 koneksi di seluruh server (`503 realtime_busy`). Permintaan biasa ke URL ini dijawab `426 upgrade_required`.
+**Realtime lewat WebSocket.** Buka `wss://<host>/api/forums/{id}/ws?after=<id pesan terakhir>`. Tanpa tanda tangan, karena forum bisa dibaca siapa saja. Server mengirim teks JSON: pesan lama setelah `after` (paling banyak 300), lalu `{"type":"ready","more":false}`, lalu `{"type":"message","message":{...}}` untuk tiap pesan baru. `more: true` berarti masih ada pesan lama, ambil lewat `GET /messages?after=`. Saat posko ditutup server mengirim `{"type":"closed"}` lalu menutup koneksi. Server mengirim ping tiap 25 detik. Bila koneksi putus atau server menutup dengan kode 1013 (klien terlalu lambat), sambung lagi dengan `after` terbaru. Menulis tetap lewat `POST /messages`. Batas: 2000 koneksi per IP, 2000 sambungan baru per menit per IP, 3000 koneksi di seluruh server (`503 realtime_busy`). Permintaan biasa ke URL ini dijawab `426 upgrade_required`.
 
 **Tanpa sinyal.** Server tidak membawa Bluetooth atau WiFi. Aplikasi menyimpan pesan di HP, meneruskannya ke HP terdekat lewat Nearby, lalu mengunggahnya dengan `client_id` yang sama saat ada internet. Karena `client_id` idempoten, pesan yang diunggah dua kali hanya tercatat sekali.
 
@@ -157,10 +157,10 @@ Setiap posko otomatis punya satu forum terbuka. Tidak ada forum keluarga atau fo
 
 | Batas | Nilai |
 | --- | --- |
-| Kirim pesan | 20 per menit per perangkat, 120 per menit per IP, 3000 per hari per IP |
+| Kirim pesan | 20 per menit per perangkat, 2000 per menit per IP |
 | Pesan per forum, pesan di seluruh server | 1000 dan 100000. Pesan terlama dihapus lebih dulu. |
-| Daftarkan perangkat | 60 per jam per IP (`429 rate_limited`) |
-| Baca pesan dan daftar | Hanya batas umum 240 per menit per IP |
+| Daftarkan perangkat | 1000 per jam per IP (`429 rate_limited`) |
+| Baca pesan dan daftar | Hanya batas umum 6000 per menit per IP |
 | Halaman pesan | 50 bawaan, 100 maksimal |
 | Halaman perubahan, daftar lengkap | 200 baris, 500 forum |
 
@@ -172,14 +172,14 @@ Setiap percobaan menghitung ke batas kirim, termasuk yang tidak valid dan pengul
 
 - **Tidak ada moderasi.** Tidak ada peran admin atau relawan. Isi yang menyesatkan atau kasar tidak bisa dihapus.
 - **Tidak ada enkripsi.** Pesan terlihat oleh siapa pun beserta 4 karakter ID perangkat pengirimnya, dan server dapat membacanya. Jangan menulis data sensitif di forum.
-- Perangkat didaftarkan sendiri. Seseorang dengan banyak perangkat bisa mengirim spam lewat batas per perangkat, dan batas per IP (termasuk 60 pendaftaran per jam per IP) hanya mengurangi risikonya. Tidak ada jalur laporan penyalahgunaan.
+- Perangkat didaftarkan sendiri. Seseorang dengan banyak perangkat bisa mengirim spam lewat batas per perangkat, dan batas per IP (termasuk 1000 pendaftaran per jam per IP) hanya mengurangi risikonya. Tidak ada jalur laporan penyalahgunaan.
 - Batas laju dan penyaring teks kembar disimpan di memori. Batas reset saat server restart dan hanya berlaku untuk satu instance. Batas per IP bergantung pada `TRUST_PROXY` atau `TRUSTED_PROXIES` yang benar di belakang Cloudflare atau reverse proxy. Bila salah, server hanya melihat IP proxy dan batas per IP berlaku untuk semua pengguna sekaligus.
-- Pendaftaran perangkat dibatasi per IP (60 per jam, 500 per hari) dan per sidik jari (300 per jam). Sidik jari adalah hash dari jaringan /24 (IPv4) atau /48 (IPv6), `User-Agent`, dan `Accept-Language`. Setiap perangkat terdaftar dibatasi 120 permintaan bertanda tangan per menit.
+- Batas utama dihitung per perangkat (setiap perangkat terdaftar paling banyak 120 permintaan bertanda tangan per menit, ditambah batas per fitur). Batas per IP sengaja longgar karena operator seluler memakai CGNAT: satu IP publik bisa dipakai ratusan ponsel sekaligus saat bencana. Tidak ada batas per sidik jari, karena sidik jari jaringan dan header membuat satu kawasan berbagi satu kuota.
 - Obrolan keluarga tidak ada. Satu-satunya obrolan adalah forum publik per posko. Status anggota keluarga (aman, menuju posko, lapor) tidak punya endpoint dan tetap di perangkat.
 
 ### Saran rute
 
-`GET /api/regions/{slug}/route-advice?lat=&lng=&mode=&limit=&people=&needs=&heading=` (publik, 20 per menit per IP) menghitung rute dari posisi pengguna ke tujuan yang aman. `mode` adalah `auto` (bawaan), `motorcycle`, atau `pedestrian`. `limit` 1-5, bawaannya 3. `people`, `needs`, dan `heading` opsional (lihat di bawah). Fitur ini aktif bila `VALHALLA_URL` diisi, bila tidak dijawab `503 routing_unavailable`.
+`GET /api/regions/{slug}/route-advice?lat=&lng=&mode=&limit=&people=&needs=&heading=` (publik, 600 per menit per IP) menghitung rute dari posisi pengguna ke tujuan yang aman. `mode` adalah `auto` (bawaan), `motorcycle`, atau `pedestrian`. `limit` 1-5, bawaannya 3. `people`, `needs`, dan `heading` opsional (lihat di bawah). Fitur ini aktif bila `VALHALLA_URL` diisi, bila tidak dijawab `503 routing_unavailable`.
 
 Cara kerja, tanpa AI:
 
@@ -293,7 +293,7 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
 | Penutupan jalan | `GET /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures/{closure}/votes` | Baca publik. Lapor dan suara memakai tanda tangan perangkat. |
 | Bahaya | `GET /api/magma/status`, `GET /api/alerts`, `GET /api/magma/var/{code}` | Status dan peringatan publik. VAR untuk perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
-| Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. Dibatasi 60 per jam per IP. |
+| Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. Dibatasi 1000 per jam per IP. |
 | Saran rute | `GET /api/regions/{slug}/route-advice` | Publik |
 | Forum posko | `GET /api/regions/{slug}/forums`, `GET/POST /api/forums/{id}/messages`, `GET /api/forums/{id}/ws` | Baca publik. Kirim pesan memakai tanda tangan perangkat. Forum dibuat server per posko. |
 | Posko | `GET /api/regions/{slug}/hazard-check` (publik), `POST /api/regions/{slug}/poskos`, `GET /api/poskos/mine`, `PUT /api/poskos/{id}`, `POST /api/poskos/{id}/archive` | Cek bahaya publik. Lainnya tanda tangan perangkat. |

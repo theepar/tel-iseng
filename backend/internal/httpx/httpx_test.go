@@ -51,26 +51,6 @@ func TestClientIPFromTunnelPeer(t *testing.T) {
 	}
 }
 
-func TestFingerprint(t *testing.T) {
-	req := func(remote, ua string) *http.Request {
-		r := httptest.NewRequest(http.MethodGet, "/", nil)
-		r.RemoteAddr = remote
-		r.Header.Set("User-Agent", ua)
-		r.Header.Set("Accept-Language", "id-ID")
-		return r
-	}
-	a := Fingerprint(req("198.51.100.7:1", "Dart/3.9"), nil)
-	if b := Fingerprint(req("198.51.100.200:2", "Dart/3.9"), nil); a != b {
-		t.Fatal("same /24 and headers must share a fingerprint")
-	}
-	if b := Fingerprint(req("198.51.101.7:1", "Dart/3.9"), nil); a == b {
-		t.Fatal("different /24 must change the fingerprint")
-	}
-	if b := Fingerprint(req("198.51.100.7:1", "curl/8"), nil); a == b {
-		t.Fatal("different user agent must change the fingerprint")
-	}
-}
-
 func TestDecodeUsesRequestBodyLimit(t *testing.T) {
 	body := strings.NewReader(`{"value":"x"}` + strings.Repeat(" ", MaxBodyBytes))
 	req := httptest.NewRequest(http.MethodPost, "/", body)

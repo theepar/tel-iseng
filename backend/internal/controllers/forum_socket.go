@@ -14,7 +14,7 @@ import (
 
 const (
 	DefaultPingEvery    = 25 * time.Second
-	DefaultSocketsPerIP = 8
+	DefaultSocketsPerIP = 2000
 	backlogPages        = 3
 )
 

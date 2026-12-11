@@ -57,14 +57,14 @@ type errJSON struct {
 	Error string `json:"error"`
 }
 
-func forumServer(t *testing.T) (*testServer, *forumClock) {
+func forumServer(t *testing.T, configure ...func(*Deps)) (*testServer, *forumClock) {
 	t.Helper()
 	clock := &forumClock{}
 	clock.unix.Store(time.Now().Unix())
-	ts := newTestServer(t, false, func(d *Deps) {
+	ts := newTestServer(t, false, append([]func(*Deps){func(d *Deps) {
 		d.Forum = forum.NewStore(d.DB, d.Regions, PoskoSource(community.NewStore(d.DB, d.Regions)))
 		d.Forum.Now = clock.now
-	})
+	}}, configure...)...)
 	return ts, clock
 }
 

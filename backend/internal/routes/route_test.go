@@ -147,11 +147,11 @@ func TestRouteAdviceUnavailableWithoutValhalla(t *testing.T) {
 func TestRouteAdviceIsRateLimitedPerIP(t *testing.T) {
 	ts := routeServer(t)
 	var last int
-	for range 21 {
+	for range RouteAdvicePerIPPerMinute + 1 {
 		last = ts.call("GET", routeBase+"?lat=-7.62&lng=110.42&limit=1", nil, nil, nil)
 	}
 	if last != http.StatusTooManyRequests {
-		t.Fatalf("the 21st request within a minute: HTTP %d", last)
+		t.Fatalf("request over the per-IP limit: HTTP %d", last)
 	}
 }
 
