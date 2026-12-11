@@ -59,21 +59,13 @@ class TelIsengBottomNav extends StatelessWidget {
                 ),
                 const SizedBox(width: 72),
                 Expanded(
-                  child: _NavItem(
-                    icon: Icons.people_outline,
-                    activeIcon: Icons.people,
-                    label: AppStrings.navFamily,
-                    selected: currentIndex == 2,
-                    onTap: () => onTabSelected(2),
-                  ),
-                ),
-                Expanded(
+                  flex: 2,
                   child: _NavItem(
                     icon: Icons.verified_user_outlined,
                     activeIcon: Icons.verified_user,
                     label: AppStrings.navVolunteer,
-                    selected: currentIndex == 3,
-                    onTap: () => onTabSelected(3),
+                    selected: currentIndex == 2,
+                    onTap: () => onTabSelected(2),
                   ),
                 ),
               ],
@@ -89,7 +81,7 @@ class TelIsengBottomNav extends StatelessWidget {
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: currentIndex == 4
+                color: currentIndex == 3
                     ? AppColors.primaryBlue.withValues(alpha: 0.22)
                     : Colors.transparent,
               ),

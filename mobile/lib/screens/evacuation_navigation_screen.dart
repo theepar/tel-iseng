@@ -4,7 +4,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../data/app_data.dart';
 import '../data/format.dart';
-import '../data/services/family_service.dart';
 import '../l10n/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
@@ -172,8 +171,6 @@ class _EvacuationNavigationScreenState
   }
 
   void _markSafeAtShelter() {
-    final data = AppData.instance;
-    if (data.isLive) data.family.setMyStatus(MemberStatus.safe);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(AppStrings.activeNavMarkedSafeMsg),

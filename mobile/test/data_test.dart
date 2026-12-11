@@ -4,19 +4,9 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tel_iseng/data/format.dart';
 import 'package:tel_iseng/data/identity/device_identity.dart';
-import 'package:tel_iseng/data/services/family_service.dart';
 import 'package:tel_iseng/data/sync/alert_verifier.dart';
 
 void main() {
-  test('invite token round trip', () {
-    final t = FamilyInviteToken.parse(' abcde23456-k7m2p9 ')!;
-    expect(t.groupId, 'abcde23456');
-    expect(t.code, 'K7M2P9');
-    expect(t.display, 'ABCDE23456-K7M2P9');
-    expect(FamilyInviteToken.parse('K7M2P9'), isNull);
-    expect(FamilyInviteToken.parse('abc-K7M2P9'), isNull);
-  });
-
   test('device id is 16 lowercase base32 chars', () {
     final id = DeviceIdentity.ephemeral().deviceId;
     expect(id, matches(RegExp(r'^[a-z2-7]{16}$')));

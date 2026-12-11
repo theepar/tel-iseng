@@ -57,7 +57,6 @@ void main() {
 
     expect(find.text(AppStrings.navHome), findsOneWidget);
     expect(find.text(AppStrings.navEvacuation), findsOneWidget);
-    expect(find.text(AppStrings.navFamily), findsOneWidget);
     expect(find.text(AppStrings.navVolunteer), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel(AppStrings.layersLabel));
@@ -110,25 +109,6 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text(AppStrings.navFamily));
-    await tester.pump();
-    expect(find.text(AppStrings.familyTitle), findsOneWidget);
-    expect(find.text(AppStrings.familyBroadcastSafe), findsOneWidget);
-    expect(find.text(AppStrings.familyMembersTitle), findsOneWidget);
-
-    await tester.tap(find.bySemanticsLabel(AppStrings.familyInfoSemanticLabel));
-    await tester.pumpAndSettle();
-    expect(find.text(AppStrings.familyInfoTitle), findsOneWidget);
-    await tester.tap(find.text(AppStrings.close));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text(AppStrings.familyAddButton));
-    await tester.pumpAndSettle();
-    expect(find.text(AppStrings.familyCodeSheetTitle), findsOneWidget);
-    expect(find.text(AppStrings.familyJoinButton), findsOneWidget);
-    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(AppStrings.navVolunteer));

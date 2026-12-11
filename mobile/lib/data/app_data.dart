@@ -12,7 +12,6 @@ import 'config.dart';
 import 'format.dart';
 import 'identity/device_identity.dart';
 import 'models/models.dart';
-import 'services/family_service.dart';
 import 'services/forum_service.dart';
 import 'services/location_service.dart';
 import 'services/notification_service.dart';
@@ -49,7 +48,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     required this.api,
     required this.identity,
     required this.sync,
-    required this.family,
     required this.sos,
     required this.forums,
     required this.location,
@@ -64,7 +62,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   late final ApiClient api;
   late final DeviceIdentity identity;
   late final SyncService sync;
-  late final FamilyService family;
   late final SosService sos;
   late final ForumService forums;
   late final LocationService location;
@@ -88,7 +85,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       api: api,
       identity: identity,
       sync: SyncService(api, store),
-      family: FamilyService(api, store, identity.deviceId),
       sos: SosService(api, store),
       forums: ForumService(api),
       location: LocationService(),
@@ -123,7 +119,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       api: api,
       identity: identity,
       sync: SyncService(api, store),
-      family: FamilyService(api, store, identity.deviceId),
       sos: SosService(api, store),
       forums: ForumService(api),
       location: LocationService(),
@@ -147,7 +142,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   void _start() {
     location.addListener(_onLocation);
     tiles.addListener(notifyListeners);
-    family.addListener(notifyListeners);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_bootstrap());
     _timer = Timer.periodic(AppConfig.syncInterval, (_) => refresh());
@@ -173,7 +167,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     await refresh();
-    await family.refresh();
   }
 
   @override

@@ -5,7 +5,6 @@ import 'data/app_data.dart';
 import 'l10n/app_strings.dart';
 import 'screens/disaster_history_screen.dart';
 import 'screens/evacuation_screen.dart';
-import 'screens/family_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/volunteer_screen.dart';
 import 'theme/app_theme.dart';
@@ -56,7 +55,6 @@ class _AppShellState extends State<AppShell> {
         children: const [
           HomeScreen(),
           EvacuationScreen(),
-          FamilyScreen(),
           VolunteerScreen(),
           DisasterHistoryScreen(),
         ],
@@ -64,7 +62,7 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: TelIsengBottomNav(
         currentIndex: _currentIndex,
         onTabSelected: (index) => setState(() => _currentIndex = index),
-        onCenterPressed: () => setState(() => _currentIndex = 4),
+        onCenterPressed: () => setState(() => _currentIndex = 3),
       ),
     );
   }

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../data/app_data.dart';
 import '../data/models/models.dart';
-import '../data/services/family_service.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 
@@ -258,18 +257,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     return confirmed ?? false;
-  }
-
-  Future<void> _confirmBroadcastSafe() async {
-    final ok = await _confirmAction(
-      title: 'Konfirmasi Status "Saya Aman"',
-      message:
-          'Status aman beserta posisi terakhir Anda akan dikirim ke seluruh anggota Lingkar Keluarga.',
-    );
-    if (!mounted || !ok) return;
-    if (_live) await AppData.instance.family.setMyStatus(MemberStatus.safe);
-    if (!mounted) return;
-    _showSnack(AppStrings.familyBroadcastSent);
   }
 
   Future<void> _confirmTestAlarm() async {
@@ -775,13 +762,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: 'Konfigurasi Bypass Sirine',
           subtitle: 'Pastikan notifikasi darurat tidak terlewat',
           onTap: _openBypassSirenSheet,
-        ),
-        const SizedBox(height: 10),
-        _QuickActionTile(
-          icon: Icons.verified_user,
-          title: 'Laporkan Kondisi "Saya Aman"',
-          subtitle: 'Kirim status aman ke kontak keluarga',
-          onTap: _confirmBroadcastSafe,
         ),
         const SizedBox(height: 10),
         _QuickActionTile(

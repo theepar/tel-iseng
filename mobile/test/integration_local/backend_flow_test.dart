@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tel_iseng/data/api/api_client.dart';
 import 'package:tel_iseng/data/identity/device_identity.dart';
-import 'package:tel_iseng/data/services/family_service.dart';
 import 'package:tel_iseng/data/services/forum_service.dart';
 import 'package:tel_iseng/data/services/sos_service.dart';
 import 'package:tel_iseng/data/store/local_store.dart';
@@ -49,9 +48,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final store = await LocalStore.open();
     final a = await DeviceIdentity.loadOrCreate(_MemStorage());
-    final b = await DeviceIdentity.loadOrCreate(_MemStorage());
     final apiA = ApiClient(identity: a, baseUrl: base);
-    final apiB = ApiClient(identity: b, baseUrl: base);
 
     final sync = SyncService(apiA, store);
     final r = await sync.sync();
@@ -59,30 +56,6 @@ void main() {
     expect(sync.pack, isNotNull);
     expect(sync.pack!.shelters, isNotEmpty);
     expect((await sync.sync()).changed, isFalse);
-
-    final famA = FamilyService(apiA, store, a.deviceId);
-    expect(
-      await famA.create(familyName: 'Keluarga Uji', displayName: 'Ayah'),
-      isTrue,
-      reason: famA.lastError,
-    );
-    final token = famA.shareToken;
-    expect(token, isNotNull);
-
-    SharedPreferences.setMockInitialValues({});
-    final storeB = await LocalStore.open();
-    final famB = FamilyService(apiB, storeB, b.deviceId);
-    expect(
-      await famB.join(token: token!, displayName: 'Ibu'),
-      isTrue,
-      reason: famB.lastError,
-    );
-    expect(famB.group!.members.length, 2);
-    await famA.refresh();
-    expect(famA.otherMembers.single.displayName, 'Ibu');
-    expect(await famB.rename('Bunda'), isTrue, reason: famB.lastError);
-    expect((await famA.events()).isNotEmpty, isTrue);
-    expect(await famB.leave(), isTrue, reason: famB.lastError);
 
     expect(await SosService(apiA, store).report(), isTrue);
     expect(await sync.sosCountLast24h(), greaterThanOrEqualTo(1));
