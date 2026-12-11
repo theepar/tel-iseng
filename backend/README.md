@@ -87,7 +87,9 @@ Proxy menyajikan status gunung api, kejadian letusan, gempa dan potensi tsunami,
 
 Backend menyimpan token di SQLite agar bisa dipakai lagi setelah restart. Login ulang dibatasi dan mengikuti `Retry-After` saat MAGMA mengembalikan HTTP `429`. Retensi status dan VAR paling lama 24 jam. Peringatan juga kedaluwarsa setelah 24 jam. Hapus cache MAGMA dan peringatan dengan `server purge-magma`.
 
-Klien MAGMA mengirim kredensial login lewat body JSON. Koleksi resmi menetapkan query parameter. Uji dengan query parameter mendapat HTTP `401`. Kredensial, integrasi live, dan pemetaan field masih perlu diverifikasi dengan respons MAGMA. Sumber data PVMBG / MAGMA Indonesia. [Koleksi MAGMA](https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW)
+Login MAGMA memakai query parameter sesuai dokumentasi. Backend hanya mengirim kredensial lewat HTTPS dan menolak redirect. Uji live terakhir mendapat HTTP `401`. Kredensial dan pemetaan field masih perlu diverifikasi dengan respons MAGMA. Sumber data PVMBG / MAGMA Indonesia. [Koleksi MAGMA](https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW)
+
+Status, VAR, dan daftar peringatan memakai tanda tangan perangkat. Daftarkan ID perangkat tim di `MAGMA_ALLOWED_DEVICE_IDS`. Daftar kosong menolak semua perangkat. Kunci publik verifikasi peringatan tetap tersedia di `/api/alerts/public-key`.
 
 ## Menjalankan lokal
 
@@ -119,10 +121,11 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `DATA_DIR` | `data` | Direktori paket wilayah dan tile. |
 | `DATA_KEY` | Wajib | Kunci enkripsi rahasia kelompok. |
 | `SIGNING_KEY` | Wajib | Seed Ed25519 untuk menandatangani peringatan. |
-| `MAGMA_BASE_URL`, `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Konfigurasi upstream MAGMA di backend. Bila belum lengkap, endpoint MAGMA mengembalikan HTTP `503`. |
+| `MAGMA_BASE_URL`, `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Konfigurasi upstream MAGMA di backend. URL harus HTTPS. Bila belum lengkap, status dan VAR mengembalikan HTTP `503`. |
+| `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca data MAGMA dan peringatan. Pisahkan dengan koma. |
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
 | `VOLUNTEER_PINS` | Kosong | Entri `slug=hash` yang dipisahkan koma. Buat hash dengan `go run ./cmd/server pinhash <pin>`. |
-| `TRUST_PROXY` | `false` | Pakai `true` jika reverse proxy tepercaya mengganti header `X-Forwarded-For`. |
+| `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. |
 
 Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binary pada instalasi yang sudah berjalan.
 
@@ -134,7 +137,8 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
 | --- | --- | --- |
 | Server | `GET /healthz` | Publik |
 | Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /tiles/{file}` | Publik |
-| Bahaya | `GET /api/magma/status`, `GET /api/magma/var/{code}`, `GET /api/alerts`, `GET /api/alerts/public-key` | Publik |
+| Bahaya | `GET /api/magma/status`, `GET /api/magma/var/{code}`, `GET /api/alerts` | Perangkat terdaftar dalam daftar akses MAGMA |
+| Kunci peringatan | `GET /api/alerts/public-key` | Publik |
 | Relawan | `POST /api/volunteer/verify` | PIN wilayah. Maksimal 5 kali/menit/IP. PIN salah menghasilkan HTTP `200` dengan `{"ok":false}`. |
 | Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. |
 | Kelompok | `/api/groups` dan subroute bergabung, undangan, anggota, serta riwayat | Tanda tangan perangkat |
@@ -147,7 +151,7 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
 | `200`, `201`, `204` | Berhasil. `201` untuk kelompok baru. `204` tanpa body. |
 | `206` | Sebagian file MBTiles berhasil dikirim sesuai `Range`. |
 | `400`, `413` | Masukan tidak valid atau body terlalu besar. |
-| `401`, `403` | Tanda tangan atau identitas ditolak. `403` dipakai untuk kode undangan atau voucher yang tidak valid. |
+| `401`, `403` | `401` untuk tanda tangan atau identitas yang ditolak. `403` untuk akses MAGMA yang ditolak atau undangan dan voucher yang tidak valid. |
 | `404` | Wilayah, file, kelompok, atau posko tidak ditemukan atau tidak dapat diakses. |
 | `409` | Konflik seperti tanda tangan terulang, batas kelompok, atau UUID SOS milik wilayah lain. |
 | `429` | Batas permintaan tercapai. Ikuti header `Retry-After`. |
@@ -228,7 +232,7 @@ Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum m
 
 ### Alternatif Docker
 
-Image akhir dibangun dari binary dan data wilayah. Direktori `/app/var` menampung SQLite. Jika memakai volume yang dibuat manual, pastikan proses nonroot di container punya izin tulis ke direktori tersebut.
+Docker membangun Go pada tahap pertama. Image distroless nonroot hanya menambahkan binary dan data wilayah. Direktori `/app/var` menampung SQLite. Beri proses nonroot izin tulis ke volume tersebut.
 
 ```sh
 docker build -t tel-iseng-backend .

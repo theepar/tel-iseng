@@ -23,6 +23,7 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/groups"
+	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/seal"
 	"github.com/theepar/tel-iseng/backend/internal/store"
@@ -35,7 +36,7 @@ type testServer struct {
 	sites  *community.Store
 }
 
-func newTestServer(t *testing.T, withTiles bool) *testServer {
+func newTestServer(t *testing.T, withTiles bool, configure ...func(*Deps)) *testServer {
 	t.Helper()
 	dataDir := "../../data"
 	if withTiles {
@@ -58,7 +59,7 @@ func newTestServer(t *testing.T, withTiles bool) *testServer {
 	pinHash, _ := auth.HashPIN("482913")
 	as := alerts.NewStore(db, sk)
 
-	h := New(Deps{
+	deps := Deps{
 		DB:            db,
 		Log:           slog.New(slog.DiscardHandler),
 		Regions:       regions,
@@ -67,8 +68,11 @@ func newTestServer(t *testing.T, withTiles bool) *testServer {
 		Alerts:        as,
 		VolunteerPins: map[string]string{"magelang-sleman": pinHash},
 		Version:       "test",
-	})
-	ts := &testServer{Server: httptest.NewServer(h), t: t, alerts: as, sites: community.NewStore(db, regions)}
+	}
+	for _, apply := range configure {
+		apply(&deps)
+	}
+	ts := &testServer{Server: httptest.NewServer(New(deps)), t: t, alerts: as, sites: community.NewStore(db, regions)}
 	t.Cleanup(ts.Close)
 	return ts
 }
@@ -126,6 +130,11 @@ func (ts *testServer) call(method, path string, body any, key *ecdsa.PrivateKey,
 func (ts *testServer) newDevice() (*ecdsa.PrivateKey, string) {
 	ts.t.Helper()
 	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	return k, ts.registerDevice(k)
+}
+
+func (ts *testServer) registerDevice(k *ecdsa.PrivateKey) string {
+	ts.t.Helper()
 	spki, _ := x509.MarshalPKIXPublicKey(&k.PublicKey)
 	var out struct {
 		DeviceID string `json:"device_id"`
@@ -135,7 +144,7 @@ func (ts *testServer) newDevice() (*ecdsa.PrivateKey, string) {
 	if code != 200 || out.DeviceID == "" {
 		ts.t.Fatalf("register: %d", code)
 	}
-	return k, out.DeviceID
+	return out.DeviceID
 }
 
 func TestHealthAndRegions(t *testing.T) {
@@ -205,7 +214,14 @@ func TestMagmaDisabled(t *testing.T) {
 }
 
 func TestAlertsEndpoints(t *testing.T) {
-	ts := newTestServer(t, false)
+	reader, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := newTestServer(t, false, func(d *Deps) {
+		d.MagmaAllowedDevices = map[string]struct{}{auth.DeviceID(&reader.PublicKey): {}}
+	})
+	ts.registerDevice(reader)
 	ts.alerts.Add(context.Background(), alerts.Alert{Kind: "volcano_level", Code: "MER", From: 3, To: 4})
 
 	var key struct {
@@ -215,16 +231,29 @@ func TestAlertsEndpoints(t *testing.T) {
 	var list struct {
 		Alerts []alerts.Signed `json:"alerts"`
 	}
-	ts.call("GET", "/api/alerts?after=0", nil, nil, &list)
+	ts.call("GET", "/api/alerts?after=0", nil, reader, &list)
 	if len(list.Alerts) != 1 {
 		t.Fatalf("alerts = %+v", list)
 	}
 	if a, ok := alerts.Verify(key.PublicKey, list.Alerts[0]); !ok || a.To != 4 {
 		t.Fatal("alert must verify with the published key")
 	}
-	ts.call("GET", "/api/alerts?after=1", nil, nil, &list)
+	ts.call("GET", "/api/alerts?after=1", nil, reader, &list)
 	if len(list.Alerts) != 0 {
 		t.Fatal("after=last must be empty")
+	}
+}
+
+func TestMagmaReadsRequireApprovedDevice(t *testing.T) {
+	ts := newTestServer(t, false, func(d *Deps) { d.Magma = &magma.Aggregator{} })
+	unapproved, _ := ts.newDevice()
+	for _, path := range []string{"/api/magma/status", "/api/magma/var/MER", "/api/alerts"} {
+		if code := ts.call(http.MethodGet, path, nil, nil, nil); code != http.StatusUnauthorized {
+			t.Errorf("%s: unsigned request returned %d", path, code)
+		}
+		if code := ts.call(http.MethodGet, path, nil, unapproved, nil); code != http.StatusForbidden {
+			t.Errorf("%s: unapproved device returned %d", path, code)
+		}
 	}
 }
 

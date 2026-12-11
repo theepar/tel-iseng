@@ -183,10 +183,28 @@
       "get": {
         "tags": ["MAGMA & Peringatan"],
         "summary": "Status bahaya dari MAGMA",
+        "description": "Jika MAGMA dikonfigurasi, akses memerlukan perangkat yang disetujui.",
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
         "responses": {
           "200": {
             "description": "Status bahaya, termasuk penanda stale dan partial.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HazardStatus"}}}
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}}
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}}
+          },
+          "403": {
+            "description": "Perangkat tidak ada di daftar akses MAGMA.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "magma_access_denied"}}}
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}}
           },
           "429": {
             "description": "Batas permintaan tercapai Kode error: rate_limited.",
@@ -217,16 +235,30 @@
         "parameters": [
           {"name": "code", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Z]{3}$"}}
         ],
+        "description": "Jika MAGMA dikonfigurasi, akses memerlukan perangkat yang disetujui.",
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
         "responses": {
           "200": {
             "description": "Laporan VAR ringkas.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VolcanicActivityReport"}}}
           },
           "400": {
-            "description": "Format kode gunung harus tiga huruf Kode error: bad_code.",
+            "description": "Kode gunung harus tiga huruf atau body tidak terbaca. Kode error: bad_code, bad_body.",
             "content": {
               "application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_code"}}
             }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}}
+          },
+          "403": {
+            "description": "Perangkat tidak ada di daftar akses MAGMA.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "magma_access_denied"}}}
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}}
           },
           "429": {
             "description": "Batas permintaan tercapai Kode error: rate_limited.",
@@ -263,6 +295,8 @@
             "description": "Nomor urut terakhir yang sudah diterima."
           }
         ],
+        "description": "Daftar peringatan memerlukan perangkat yang disetujui.",
+        "security": [{"DeviceID": [], "Timestamp": [], "Signature": []}],
         "responses": {
           "200": {
             "description": "Daftar peringatan.",
@@ -275,6 +309,22 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Body JSON tidak valid Kode error: bad_body.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "bad_body"}}}
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "unsigned"}}}
+          },
+          "403": {
+            "description": "Perangkat tidak ada di daftar akses MAGMA.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "magma_access_denied"}}}
+          },
+          "409": {
+            "description": "Tanda tangan telah dipakai Kode error: replayed.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}, "example": {"error": "replayed"}}}
           },
           "429": {
             "description": "Batas permintaan tercapai Kode error: rate_limited.",

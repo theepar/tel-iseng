@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -16,10 +18,11 @@ type Config struct {
 	DBPath  string
 	DataDir string
 
-	MagmaBaseURL   string
-	MagmaAppID     string
-	MagmaSecretKey string
-	MagmaPollEvery time.Duration
+	MagmaBaseURL        string
+	MagmaAppID          string
+	MagmaSecretKey      string
+	MagmaPollEvery      time.Duration
+	MagmaAllowedDevices map[string]struct{}
 
 	DataKey []byte
 
@@ -29,6 +32,8 @@ type Config struct {
 
 	TrustProxy bool
 }
+
+var deviceIDPattern = regexp.MustCompile(`^[a-z2-7]{16}$`)
 
 func (c Config) MagmaEnabled() bool {
 	return c.MagmaBaseURL != "" && c.MagmaAppID != "" && c.MagmaSecretKey != ""
@@ -40,14 +45,33 @@ func Load(envFile string) (Config, error) {
 	}
 
 	cfg := Config{
-		Addr:           getenv("ADDR", ":8090"),
-		DBPath:         getenv("DB_PATH", "var/app.db"),
-		DataDir:        getenv("DATA_DIR", "data"),
-		MagmaBaseURL:   strings.TrimRight(os.Getenv("MAGMA_BASE_URL"), "/"),
-		MagmaAppID:     os.Getenv("MAGMA_APP_ID"),
-		MagmaSecretKey: os.Getenv("MAGMA_SECRET_KEY"),
-		TrustProxy:     os.Getenv("TRUST_PROXY") == "true",
-		VolunteerPins:  map[string]string{},
+		Addr:                getenv("ADDR", ":8090"),
+		DBPath:              getenv("DB_PATH", "var/app.db"),
+		DataDir:             getenv("DATA_DIR", "data"),
+		MagmaBaseURL:        strings.TrimRight(os.Getenv("MAGMA_BASE_URL"), "/"),
+		MagmaAppID:          os.Getenv("MAGMA_APP_ID"),
+		MagmaSecretKey:      os.Getenv("MAGMA_SECRET_KEY"),
+		TrustProxy:          os.Getenv("TRUST_PROXY") == "true",
+		VolunteerPins:       map[string]string{},
+		MagmaAllowedDevices: map[string]struct{}{},
+	}
+
+	if cfg.MagmaBaseURL != "" {
+		upstream, err := url.Parse(cfg.MagmaBaseURL)
+		if err != nil || upstream.Scheme != "https" || upstream.Hostname() == "" ||
+			upstream.User != nil || upstream.ForceQuery || upstream.RawQuery != "" || upstream.Fragment != "" {
+			return Config{}, errors.New("MAGMA_BASE_URL must be a valid HTTPS base URL")
+		}
+	}
+	for entry := range strings.SplitSeq(os.Getenv("MAGMA_ALLOWED_DEVICE_IDS"), ",") {
+		id := strings.TrimSpace(entry)
+		if id == "" {
+			continue
+		}
+		if !deviceIDPattern.MatchString(id) {
+			return Config{}, errors.New("MAGMA_ALLOWED_DEVICE_IDS must contain comma-separated device IDs")
+		}
+		cfg.MagmaAllowedDevices[id] = struct{}{}
 	}
 
 	poll, err := time.ParseDuration(getenv("MAGMA_POLL_EVERY", "3m"))

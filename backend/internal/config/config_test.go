@@ -68,3 +68,21 @@ func TestVolunteerPins(t *testing.T) {
 		t.Fatal("bad entry must fail")
 	}
 }
+
+func TestMagmaConfiguration(t *testing.T) {
+	setEnv(t)
+	t.Setenv("MAGMA_BASE_URL", "https://magma.example.test/data/")
+	t.Setenv("MAGMA_ALLOWED_DEVICE_IDS", "abcdefghijklmnop, bcdefghijklmnopq")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MagmaBaseURL != "https://magma.example.test/data" || len(cfg.MagmaAllowedDevices) != 2 {
+		t.Fatal("unexpected MAGMA configuration")
+	}
+
+	t.Setenv("MAGMA_BASE_URL", "http://magma.example.test/data")
+	if _, err := Load(""); err == nil {
+		t.Fatal("MAGMA upstream must require HTTPS")
+	}
+}

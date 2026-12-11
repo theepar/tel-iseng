@@ -95,22 +95,24 @@ func serve(log *slog.Logger) error {
 	go cleanupLoop(ctx, log, cache, alertStore, groupSvc)
 
 	handler := routes.New(routes.Deps{
-		DB:            db,
-		Log:           log,
-		Regions:       regions,
-		Auth:          auth.New(db),
-		Groups:        groupSvc,
-		Magma:         agg,
-		Alerts:        alertStore,
-		VolunteerPins: cfg.VolunteerPins,
-		TrustProxy:    cfg.TrustProxy,
-		Version:       version,
+		DB:                  db,
+		Log:                 log,
+		Regions:             regions,
+		Auth:                auth.New(db),
+		Groups:              groupSvc,
+		Magma:               agg,
+		Alerts:              alertStore,
+		VolunteerPins:       cfg.VolunteerPins,
+		MagmaAllowedDevices: cfg.MagmaAllowedDevices,
+		TrustProxy:          cfg.TrustProxy,
+		Version:             version,
 	})
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       20 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 	errc := make(chan error, 1)

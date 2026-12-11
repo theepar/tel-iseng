@@ -20,16 +20,17 @@ import (
 )
 
 type Deps struct {
-	DB            *sql.DB
-	Log           *slog.Logger
-	Regions       *region.Store
-	Auth          *auth.Auth
-	Groups        *groups.Service
-	Magma         *magma.Aggregator
-	Alerts        *alerts.Store
-	VolunteerPins map[string]string
-	TrustProxy    bool
-	Version       string
+	DB                  *sql.DB
+	Log                 *slog.Logger
+	Regions             *region.Store
+	Auth                *auth.Auth
+	Groups              *groups.Service
+	Magma               *magma.Aggregator
+	MagmaAllowedDevices map[string]struct{}
+	Alerts              *alerts.Store
+	VolunteerPins       map[string]string
+	TrustProxy          bool
+	Version             string
 }
 
 func New(d Deps) http.Handler {
@@ -51,6 +52,15 @@ func New(d Deps) http.Handler {
 	signed := func(pattern string, handler http.HandlerFunc) {
 		mux.Handle(pattern, d.Auth.Require(handler))
 	}
+	magmaReader := func(pattern string, handler http.HandlerFunc) {
+		signed(pattern, func(w http.ResponseWriter, r *http.Request) {
+			if _, ok := d.MagmaAllowedDevices[auth.DeviceFrom(r.Context())]; !ok {
+				httpx.Error(w, http.StatusForbidden, "magma_access_denied", "")
+				return
+			}
+			handler(w, r)
+		})
+	}
 
 	mux.HandleFunc("GET /healthz", health.Show)
 	mux.HandleFunc("GET /swagger", controllers.Swagger)
@@ -59,9 +69,14 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/regions", regions.Index)
 	mux.HandleFunc("GET /api/pack/{slug}", regions.Pack)
 	mux.HandleFunc("GET /tiles/{file}", regions.Tiles)
-	mux.HandleFunc("GET /api/magma/status", magmaAPI.Status)
-	mux.HandleFunc("GET /api/magma/var/{code}", magmaAPI.VAR)
-	mux.HandleFunc("GET /api/alerts", alertAPI.Index)
+	if d.Magma == nil {
+		mux.HandleFunc("GET /api/magma/status", magmaAPI.Status)
+		mux.HandleFunc("GET /api/magma/var/{code}", magmaAPI.VAR)
+	} else {
+		magmaReader("GET /api/magma/status", magmaAPI.Status)
+		magmaReader("GET /api/magma/var/{code}", magmaAPI.VAR)
+	}
+	magmaReader("GET /api/alerts", alertAPI.Index)
 	mux.HandleFunc("GET /api/alerts/public-key", alertAPI.PublicKey)
 	mux.HandleFunc("POST /api/volunteer/verify", volunteers.Verify)
 	mux.HandleFunc("POST /api/devices/register", d.Auth.Register)

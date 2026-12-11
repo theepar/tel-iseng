@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 )
@@ -29,29 +30,37 @@ func Error(w http.ResponseWriter, status int, code, msg string) {
 }
 
 func Decode(r *http.Request, dst any) error {
-	dec := json.NewDecoder(io.LimitReader(r.Body, MaxBodyBytes))
+	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return err
 	}
-	if dec.More() {
+	var extra json.RawMessage
+	if err := dec.Decode(&extra); err == nil {
 		return errors.New("trailing data after JSON body")
+	} else if !errors.Is(err, io.EOF) {
+		return err
 	}
 	return nil
 }
 
 func ClientIP(r *http.Request, trustProxy bool) string {
-	if trustProxy {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			first, _, _ := strings.Cut(xff, ",")
-			return strings.TrimSpace(first)
-		}
-	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
 	}
-	return host
+	peer, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	peer = peer.Unmap()
+	if trustProxy && peer.IsLoopback() {
+		forwarded := strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
+		if ip, err := netip.ParseAddr(forwarded); err == nil && ip.Zone() == "" {
+			return ip.Unmap().String()
+		}
+	}
+	return peer.String()
 }
 
 type statusRecorder struct {
@@ -73,14 +82,15 @@ func Middleware(log *slog.Logger, h http.Handler) http.Handler {
 
 		defer func() {
 			if p := recover(); p != nil {
-				log.Error("panic", "path", r.URL.Path, "panic", p)
+				log.Error("panic", "route", r.Pattern, "panic", p)
 				Error(rec, http.StatusInternalServerError, "internal", "")
 			}
-			log.Info("http", "method", r.Method, "path", r.URL.Path, "status", rec.status,
+			log.Info("http", "method", r.Method, "route", r.Pattern, "status", rec.status,
 				"ms", time.Since(start).Milliseconds())
 		}()
 
 		rec.Header().Set("X-Content-Type-Options", "nosniff")
+		rec.Header().Set("Referrer-Policy", "no-referrer")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			rec.Header().Set("Cache-Control", "no-store")
 		}

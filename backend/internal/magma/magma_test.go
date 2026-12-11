@@ -34,14 +34,13 @@ func (f *fakeMagma) handler() http.Handler {
 	mux.HandleFunc("POST /api/login/stakeholder", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		var body map[string]string
-		json.NewDecoder(r.Body).Decode(&body)
+		query := r.URL.Query()
 		if f.loginCode == http.StatusTooManyRequests {
 			w.Header().Set("Retry-After", "3600")
 			w.WriteHeader(429)
 			return
 		}
-		if body["app_id"] != "app" || body["secret_key"] != "secret" {
+		if query.Get("app_id") != "app" || query.Get("secret_key") != "secret" {
 			w.WriteHeader(401)
 			return
 		}

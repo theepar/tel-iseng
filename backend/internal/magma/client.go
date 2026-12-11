@@ -1,7 +1,6 @@
 package magma
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,9 +45,14 @@ func NewClient(baseURL, appID, secret string, cache *Cache) *Client {
 		BaseURL:   baseURL,
 		AppID:     appID,
 		SecretKey: secret,
-		HTTP:      &http.Client{Timeout: 20 * time.Second},
-		Cache:     cache,
-		Now:       time.Now,
+		HTTP: &http.Client{
+			Timeout: 20 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+		Cache: cache,
+		Now:   time.Now,
 	}
 }
 
@@ -83,17 +87,19 @@ func (c *Client) block(ctx context.Context, until time.Time) {
 }
 
 func (c *Client) login(ctx context.Context) (string, error) {
-	body, _ := json.Marshal(map[string]string{"app_id": c.AppID, "secret_key": c.SecretKey})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+loginPath, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+loginPath, nil)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.URL.RawQuery = url.Values{"app_id": {c.AppID}, "secret_key": {c.SecretKey}}.Encode()
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("magma login: %w", err)
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		return "", errors.New("magma login: request failed")
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
