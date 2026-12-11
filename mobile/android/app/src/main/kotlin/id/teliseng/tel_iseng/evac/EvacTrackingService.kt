@@ -61,6 +61,7 @@ class EvacTrackingService : Service(), LocationListener {
         lastNotifyRemaining = -1.0
         lastNotifyStage = null
         EvacNotifier.ensureChannels(this)
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(EvacNotifier.ID_ARRIVE)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         gpsOn = isGpsEnabled()
         if (!tryStartForeground(EvacNotifier.trip(this, parsed.first, null, gpsOn))) {

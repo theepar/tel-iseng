@@ -164,7 +164,7 @@ class TripEngine(
     }
 
     private fun updateSpeed(fix: Fix) {
-        val measured = fix.speedMps ?: prev?.let {
+        val measured = fix.speedMps?.takeIf { it > 0.0 } ?: prev?.let {
             val dt = (fix.timeMs - it.timeMs) / 1000.0
             if (dt > 0.5) Geo.distance(it.lat, it.lng, fix.lat, fix.lng) / dt else null
         }

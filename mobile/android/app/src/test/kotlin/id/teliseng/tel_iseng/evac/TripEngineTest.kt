@@ -162,6 +162,14 @@ class TripEngineTest {
     }
 
     @Test
+    fun zeroReportedSpeedFallsBackToMeasuredMovement() {
+        val engine = TripEngine(spec(speed = 1.25), route())
+        engine.onFix(fix(latAt(0.0), speed = 0.0))
+        val f = engine.onFix(fix(latAt(0.1), t = 60_000, speed = 0.0))!!
+        assertTrue(f.etaS < f.remainingM / 1.25)
+    }
+
+    @Test
     fun backtrackingIsDiscouragedWhenTheRouteLoopsBack() {
         val lats = doubleArrayOf(-7.600, -7.610, -7.610, -7.600)
         val lngs = doubleArrayOf(110.400, 110.400, 110.4004, 110.4004)

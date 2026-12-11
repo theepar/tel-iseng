@@ -64,7 +64,6 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
   void initState() {
     super.initState();
     _advice = _data.isLive ? _data.routes.last : null;
-    _cached = _advice != null;
     _data.addListener(_onData);
     unawaited(_load());
   }
