@@ -6,7 +6,6 @@ import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hazard_info_card.dart';
 import '../widgets/map_controls.dart';
-import '../widgets/swipe_felt_button.dart';
 
 enum HazardLayerFilter { all, earthquake, volcano, landslide }
 
@@ -195,15 +194,8 @@ class _HomeScreenState extends State<HomeScreen> {
         Positioned(
           left: 16,
           right: 16,
-          bottom: 16,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              HazardInfoCard(summary: summary),
-              SizedBox(height: 10),
-              SwipeFeltButton(),
-            ],
-          ),
+          bottom: 18,
+          child: const HazardInfoCard(summary: summary),
         ),
       ],
     );

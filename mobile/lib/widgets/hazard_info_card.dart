@@ -6,7 +6,7 @@ import '../l10n/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../theme/app_theme.dart';
 
-class HazardInfoCard extends StatefulWidget {
+class HazardInfoCard extends StatelessWidget {
   const HazardInfoCard({
     super.key,
     required this.summary,
@@ -15,178 +15,138 @@ class HazardInfoCard extends StatefulWidget {
   final HazardSummary summary;
 
   @override
-  State<HazardInfoCard> createState() => _HazardInfoCardState();
-}
-
-class _HazardInfoCardState extends State<HazardInfoCard> {
-  bool _isExpanded = false;
-
-  void _setExpanded(bool expanded) {
-    if (_isExpanded == expanded) return;
-    setState(() => _isExpanded = expanded);
-  }
-
-  void _handleVerticalDragEnd(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
-    if (velocity < -150) {
-      _setExpanded(true);
-    } else if (velocity > 150) {
-      _setExpanded(false);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final summary = widget.summary;
-
-    return GestureDetector(
-      onVerticalDragEnd: _handleVerticalDragEnd,
-      onTap: () => _setExpanded(!_isExpanded),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceWhite,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadow,
-              blurRadius: 18,
-              offset: Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 44,
-                height: 3.5,
-                decoration: BoxDecoration(
-                  color: AppColors.dragHandle,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              width: 44,
+              height: 3.5,
+              decoration: BoxDecoration(
+                color: AppColors.dragHandle,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: IntrinsicHeight(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _MetricSlot(
-                        label: AppStrings.metricTimeLabel,
-                        icon: const Icon(
-                          Icons.access_time,
-                          color: AppColors.iconBlue,
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _MetricSlot(
+                      label: AppStrings.metricTimeLabel,
+                      icon: const Icon(
+                        Icons.access_time,
+                        color: AppColors.iconBlue,
+                        size: 24,
+                      ),
+                      value: summary.timeValue,
+                    ),
+                  ),
+                  const VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: AppColors.divider,
+                  ),
+                  Expanded(
+                    child: _MetricSlot(
+                      label: AppStrings.metricScaleLabel,
+                      icon: const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CustomPaint(
+                          painter: _SeismicPulsePainter(
+                            color: AppColors.iconRed,
+                          ),
+                        ),
+                      ),
+                      value: summary.scaleValue,
+                    ),
+                  ),
+                  const VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: AppColors.divider,
+                  ),
+                  Expanded(
+                    child: _MetricSlot(
+                      label: AppStrings.metricDistanceLabel,
+                      icon: Transform.rotate(
+                        angle: -math.pi / 4,
+                        child: const Icon(
+                          Icons.straighten,
+                          color: AppColors.iconAmber,
                           size: 24,
                         ),
-                        value: summary.timeValue,
                       ),
+                      value: summary.distanceValue,
                     ),
-                    const VerticalDivider(
-                      width: 1,
-                      thickness: 1,
-                      color: AppColors.divider,
-                    ),
-                    Expanded(
-                      child: _MetricSlot(
-                        label: AppStrings.metricScaleLabel,
-                        icon: const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CustomPaint(
-                            painter: _SeismicPulsePainter(
-                              color: AppColors.iconRed,
-                            ),
-                          ),
-                        ),
-                        value: summary.scaleValue,
-                      ),
-                    ),
-                    const VerticalDivider(
-                      width: 1,
-                      thickness: 1,
-                      color: AppColors.divider,
-                    ),
-                    Expanded(
-                      child: _MetricSlot(
-                        label: AppStrings.metricDistanceLabel,
-                        icon: Transform.rotate(
-                          angle: -math.pi / 4,
-                          child: const Icon(
-                            Icons.straighten,
-                            color: AppColors.iconAmber,
-                            size: 24,
-                          ),
-                        ),
-                        value: summary.distanceValue,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 12),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: _isExpanded
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
-                          child: Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: AppColors.divider,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                summary.name,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              _DetailRow(
-                                icon: Icons.location_on_outlined,
-                                iconColor: AppColors.iconAmber,
-                                text: summary.regionLabel,
-                              ),
-                              const SizedBox(height: 4),
-                              _DetailRow(
-                                icon: Icons.language,
-                                iconColor: AppColors.iconBlue,
-                                text: summary.coordsAndUpdated,
-                              ),
-                              const SizedBox(height: 4),
-                              _DetailRow(
-                                icon: Icons.error_outline,
-                                iconColor: AppColors.iconRed,
-                                text: summary.advisoryText,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    )
-                  : const SizedBox(width: double.infinity, height: 0),
+          ),
+          const SizedBox(height: 12),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColors.divider,
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  summary.name,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                _DetailRow(
+                  icon: Icons.location_on_outlined,
+                  iconColor: AppColors.iconAmber,
+                  text: summary.regionLabel,
+                ),
+                const SizedBox(height: 4),
+                _DetailRow(
+                  icon: Icons.language,
+                  iconColor: AppColors.iconBlue,
+                  text: summary.coordsAndUpdated,
+                ),
+                const SizedBox(height: 4),
+                _DetailRow(
+                  icon: Icons.error_outline,
+                  iconColor: AppColors.iconRed,
+                  text: summary.advisoryText,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

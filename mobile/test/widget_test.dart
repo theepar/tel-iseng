@@ -8,18 +8,12 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(const TelIsengApp());
 
+    expect(find.text(AppStrings.merapiName), findsOneWidget);
+    expect(find.text(AppStrings.merapiLocation), findsOneWidget);
     expect(find.text(AppStrings.osmAttribution), findsOneWidget);
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
     expect(find.text(AppStrings.metricScaleLabel), findsOneWidget);
     expect(find.text(AppStrings.metricDistanceLabel), findsOneWidget);
-    expect(find.text(AppStrings.feltButtonLabel), findsOneWidget);
-
-    // Collapsed by default: details are hidden until pulled/tapped open
-    expect(find.text(AppStrings.merapiName), findsNothing);
-    await tester.tap(find.text(AppStrings.metricTimeLabel));
-    await tester.pumpAndSettle();
-    expect(find.text(AppStrings.merapiName), findsOneWidget);
-    expect(find.text(AppStrings.merapiLocation), findsOneWidget);
 
     expect(find.text(AppStrings.navHome), findsOneWidget);
     expect(find.text(AppStrings.navEvacuation), findsOneWidget);
