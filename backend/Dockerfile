@@ -8,12 +8,15 @@ COPY internal ./internal
 COPY data ./data
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/server ./cmd/server \
- && /out/server check-data
+ && /out/server check-data \
+ && mkdir -p /out/var \
+ && chmod 0750 /out/var
 
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=build /out/server /app/server
 COPY --from=build /src/data /app/data
+COPY --from=build --chown=65532:65532 /out/var/ /app/var/
 ENV DB_PATH=/app/var/app.db DATA_DIR=/app/data
 VOLUME ["/app/var"]
 EXPOSE 8090

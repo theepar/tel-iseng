@@ -232,7 +232,7 @@ Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum m
 
 ### Alternatif Docker
 
-Docker membangun Go pada tahap pertama. Image distroless nonroot hanya menambahkan binary dan data wilayah. Direktori `/app/var` menampung SQLite. Beri proses nonroot izin tulis ke volume tersebut.
+Docker membangun Go pada tahap pertama. Image distroless nonroot membawa binary dan data wilayah. SQLite memakai `/app/var`, yang bisa ditulis UID `65532` pada volume baru. Jika memakai bind mount atau volume lama, beri UID tersebut izin tulis.
 
 ```sh
 docker build -t tel-iseng-backend .
