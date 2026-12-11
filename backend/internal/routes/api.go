@@ -130,7 +130,7 @@ func New(d Deps) http.Handler {
 	signed("POST /api/poskos/{id}/archive", communityAPI.Archive)
 	signed("PUT /api/regions/{slug}/sos-summaries/{sos}", communityAPI.UploadSOSSummary)
 
-	return httpx.Middleware(d.Log, limitByIP(httpx.Gzip(mux, "/tiles/"), d.TrustProxy))
+	return httpx.Middleware(d.Log, httpx.CORS(limitByIP(httpx.Gzip(mux, "/tiles/"), d.TrustProxy)))
 }
 
 func limitByIP(next http.Handler, trustProxy bool) http.Handler {

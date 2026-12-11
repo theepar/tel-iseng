@@ -296,6 +296,8 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
 
 API mengirim kode seperti `{"error":"rate_limited"}`. Pakai nilai `error` untuk memilih pesan di klien.
 
+**CORS.** Semua jalur menjawab `Access-Control-Allow-Origin: *`, dan preflight `OPTIONS` dijawab `204` dengan header tanda tangan (`X-Device-Id`, `X-Timestamp`, `X-Signature`) diizinkan. Tidak ada cookie atau kredensial, jadi `*` aman. Ini membuat Flutter web dan Swagger dari origin lain bisa memanggil API. WebSocket tidak terkena CORS.
+
 ### Tanda tangan perangkat
 
 Di Android, buat kunci EC P-256 di Android Keystore. Saat registrasi, kirim `{"public_key":"<base64>"}` yang berisi public key SPKI DER atau SEC1. Sertakan tiga header berikut pada permintaan bertanda tangan.
