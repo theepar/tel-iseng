@@ -8,10 +8,15 @@ enum LocationAccess { unknown, granted, denied, deniedForever, serviceOff }
 
 class LocationService extends ChangeNotifier {
   LatLng? _position;
+  double? _heading;
+
+  static const double minSpeedForHeading = 1.0;
   LocationAccess _access = LocationAccess.unknown;
   StreamSubscription<Position>? _sub;
 
   LatLng? get position => _position;
+
+  double? get heading => _heading;
   LocationAccess get access => _access;
   bool get granted => _access == LocationAccess.granted;
 
@@ -76,6 +81,10 @@ class LocationService extends ChangeNotifier {
 
   void _update(Position p) {
     _position = LatLng(p.latitude, p.longitude);
+    final moving = p.speed.isFinite && p.speed >= minSpeedForHeading;
+    _heading = moving && p.heading.isFinite && p.heading >= 0
+        ? p.heading % 360
+        : null;
     notifyListeners();
   }
 

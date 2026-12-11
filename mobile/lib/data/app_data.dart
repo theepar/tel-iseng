@@ -337,22 +337,32 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _fetchingAdvice = false;
 
-  Future<void> refreshRouteAdvice() async {
+  EvacProfile get evacProfile => isLive ? routes.profile : const EvacProfile();
+
+  Future<void> setEvacProfile(EvacProfile profile) async {
+    if (!isLive || profile == routes.profile) return;
+    await routes.saveProfile(profile);
+    notifyListeners();
+    await refreshRouteAdvice(force: true);
+  }
+
+  Future<void> refreshRouteAdvice({bool force = false}) async {
     if (!isLive || _fetchingAdvice) return;
     final from = userPosition;
     final last = routes.last;
-    if (last != null &&
+    if (!force &&
+        last != null &&
         DateTime.now().difference(last.fetchedAt) < _adviceRefreshAge &&
         _km(last.origin, from) < _adviceMaxDriftKm) {
       return;
     }
     _fetchingAdvice = true;
     try {
-      await routes.advice(from);
+      await routes.advice(from, heading: hasGpsFix ? location.heading : null);
       _rebuild();
       notifyListeners();
     } on ApiException catch (e) {
-      debugPrint('route advice unavailable: $e');
+      debugPrint('route advice unavailable: ${e.statusCode} ${e.code}');
     } finally {
       _fetchingAdvice = false;
     }
