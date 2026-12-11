@@ -1,4 +1,4 @@
-# Tel-Iseng — Offline Disaster Mitigation App
+# Tel-Iseng — Disaster Mitigation App
 
 Entry for **MAGMA API Hack 2026** (PVMBG / Badan Geologi, ESDM).
 
@@ -8,6 +8,8 @@ A mobile app for people in Indonesian geohazard areas (volcano, earthquake/tsuna
 - SOS and location sharing without internet (phone-to-phone mesh, SMS fallback)
 - Short offline status messages over the mesh
 - Volunteer mode: prioritize vulnerable groups, claim and close SOS
+- Groups can propose a shelter or assembly point with a location, description and supply needs. Published sites appear in the region pack until the group archives them.
+- A VPS synchronizes published sites and receives regional SOS summaries from phones with internet access.
 
 ## Structure
 

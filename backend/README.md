@@ -1,102 +1,169 @@
-# tel-iseng backend
+# Backend Tel-Iseng
 
-API-only Go service. One static binary plus SQLite. No JS, no admin dashboard and no user accounts.
+API Go untuk aplikasi mitigasi bencana Tel-Iseng. VPS menyinkronkan paket wilayah, kelompok, posko komunitas, ringkasan SOS, dan data bahaya dari PVMBG / MAGMA Indonesia.
 
-- **Region packs**: shelters, evacuation routes and emergency contacts, kept as files in git (`data/regions/<slug>/`).
-- **MAGMA proxy**: aggregated hazard status from PVMBG. The credentials and token stay on the server.
-- **Signed alerts**: hazard escalations are signed with Ed25519 so phones can relay them over the mesh and reject fakes.
-- **Anonymous devices**: each phone signs requests with its own P-256 key. The device id is derived from that key.
-- **Groups without admins**: invite codes rotate every 30 minutes, kicking a member takes 2 votes, and members can admit someone offline with a signed voucher.
+## Arsitektur
 
-## Run
+```mermaid
+flowchart LR
+    App["Aplikasi Android"] -->|"HTTPS saat online"| Routes
+    Peer["HP lain dengan Tel-Iseng"] <-->|"Nearby saat offline"| App
+    Operator["Operator VPS"] -->|"CLI publikasi posko"| Community
 
-```sh
-cp .env.example .env
-go run ./cmd/server keygen      # paste DATA_KEY and SIGNING_KEY into .env
-go run ./cmd/server pinhash 482913   # optional: volunteer PIN → VOLUNTEER_PINS
-go run ./cmd/server             # listens on :8090
+    subgraph VPS["VPS Tel-Iseng"]
+        Routes["Routes dan middleware"] --> Controllers["Controllers dan respons JSON"]
+        Controllers --> Features["Modul wilayah, kelompok, dan perangkat"]
+        Controllers --> Community["Modul posko dan ringkasan SOS"]
+        Controllers --> Magma["Proxy MAGMA dan peringatan"]
+        Features --> SQLite[("SQLite")]
+        Features --> RegionFiles["Data wilayah dan MBTiles"]
+        Community --> SQLite
+        Magma --> SQLite
+    end
+
+    Magma -->|"Permintaan dari backend"| PVMBG["API PVMBG / MAGMA Indonesia"]
 ```
 
-Other commands:
+API dan penyimpanan VPS sudah tersedia. Integrasi Nearby, pembacaan sinyal/BTS, dan sinkronisasi di Flutter masih menunggu implementasi klien.
 
-| Command | Purpose |
-|---|---|
-| `server check-data` | Validate region files (also runs during the Docker build) |
-| `server purge-magma` | Delete all cached MAGMA data and alerts now (NDA deletion request) |
+### Spesifikasi
 
-Docker:
+| Komponen | Implementasi |
+| --- | --- |
+| Runtime | Go 1.27.0, `net/http`, satu binary statis |
+| Database | SQLite via `modernc.org/sqlite`. Default `var/app.db`. Migrasi SQL tertanam dalam binary dan dijalankan saat database dibuka. |
+| HTTP | Default port `8090`. Untuk VPS, HTTPS dapat ditangani reverse proxy. |
+| Autentikasi perangkat | Identitas anonim dari kunci P-256. Permintaan privat memakai tanda tangan dan proteksi replay. |
+| Peringatan | Payload JSON bertanda tangan Ed25519. |
+| Batas API | Body maksimal 64 KiB. Batas umum 240 permintaan/menit/IP. Unduhan tile dikecualikan dari batas umum. |
+| Paket rilis | Linux `amd64` atau `arm64`. Arsip memuat binary dan data wilayah. |
+| Dokumentasi | Swagger UI di `/swagger`. Spesifikasi OpenAPI 3.0.3 di `/swagger/openapi.json`. |
 
-```sh
-docker build -t tel-iseng-backend .
-docker run -d --env-file .env -p 8090:8090 \
-  -v tel-iseng-db:/app/var \
-  -v /srv/tel-iseng/tiles:/app/data/tiles:ro \
-  tel-iseng-backend
+### Struktur kode
+
+| Lokasi | Tanggung jawab |
+| --- | --- |
+| [cmd/server/](cmd/server) | Menjalankan server dan perintah operator. |
+| [internal/routes/](internal/routes) | Pendaftaran route, middleware, dan tes integrasi HTTP. |
+| [internal/controllers/](internal/controllers) | Validasi permintaan HTTP, pemanggilan modul, dan respons JSON. |
+| [internal/groups/](internal/groups), [internal/region/](internal/region), [internal/community/](internal/community) | Model dan aturan bisnis kelompok, paket wilayah, posko, serta SOS. |
+| [internal/auth/](internal/auth), [internal/alerts/](internal/alerts), [internal/magma/](internal/magma) | Identitas perangkat, peringatan bertanda tangan, serta integrasi MAGMA. |
+| [internal/store/migrations/](internal/store/migrations) | Skema dan migrasi SQLite. |
+
+## Fitur
+
+### Paket wilayah
+
+`GET /api/pack/{slug}` mengirim metadata wilayah, posko, rute evakuasi, dan kontak darurat. Setelah menyimpan paket, klien dapat meminta versi terbaru dengan `?since=<data_version>`. Server mengembalikan HTTP `200` dengan `{"changed":false,"data_version":"..."}` ketika versinya sama.
+
+`GET /tiles/{slug}.mbtiles` mendukung header `Range` untuk melanjutkan unduhan. Wilayah contoh `magelang-sleman` memakai data simulasi.
+
+### Kelompok dan posko komunitas
+
+Perangkat terdaftar dapat membuat kelompok. Kode undangan berganti setiap 30 menit, dan kode dari periode sebelumnya masih berlaku. Mengeluarkan anggota perlu satu suara dalam kelompok berisi dua orang dan dua suara dalam kelompok yang lebih besar. Anggota yang bertemu langsung dapat membuat voucher saat offline, lalu perangkat baru mengirimkannya saat online.
+
+Anggota aktif dapat mengajukan posko atau titik kumpul dengan **judul, tipe, dan koordinat**. Alamat, kapasitas, deskripsi, dan daftar kebutuhan bersifat opsional. Koordinat harus berada di wilayah yang dipilih. Simpan `request_id` yang sama saat mengulang pengiriman usulan.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: Anggota mengajukan titik
+    Pending --> Published: Operator meninjau dan menerbitkan
+    Pending --> Archived: Anggota membatalkan usulan
+    Published --> Archived: Anggota menutup titik
+    Archived --> [*]
 ```
 
-## Tests
+Titik yang terbit muncul di paket publik dengan `source: "community"`. Anggota dapat memperbarui deskripsi, kapasitas, dan kebutuhan. Pengarsipan mengeluarkan titik dari paket publik pada sinkronisasi berikutnya. Arsip tetap terlihat di daftar kelompok. Titik memberi koordinat tujuan. Panduan evakuasi mengikuti data rute yang tersedia.
 
-```sh
-go test ./...
+### Ringkasan SOS
+
+Perangkat dapat meneruskan UUID SOS ke VPS saat mendapat internet. Unggahan dengan UUID yang sama dihitung sekali, termasuk jika beberapa HP menjadi perantara. Server menyimpan UUID, wilayah, dan waktu penerimaan. Koordinat persis warga dan data kelompok rentan tetap di perangkat dan paket SOS.
+
+Ringkasan publik menampilkan jumlah SOS yang diterima dalam 24 jam terakhir. Konfirmasi unggahan dan konfirmasi relawan perlu ditampilkan terpisah di klien.
+
+### MAGMA dan peringatan
+
+Proxy menyajikan status gunung api, kejadian letusan, gempa dan potensi tsunami, serta gerakan tanah. Status disimpan dalam cache selama 3 menit dan laporan VAR selama 10 menit. Saat satu sumber gagal, respons agregat dapat membawa `partial: true`. Data yang lebih lama dapat diberikan dengan `stale: true` sampai masa retensinya habis.
+
+Token disimpan di SQLite agar dapat dipakai lagi setelah restart. Backend membatasi login ulang dan mengikuti `Retry-After` saat MAGMA mengembalikan HTTP `429`. Data status dan VAR memiliki retensi paling lama 24 jam. Peringatan juga kedaluwarsa setelah 24 jam. Operator dapat menjalankan `server purge-magma` untuk menghapus data MAGMA dan peringatan.
+
+Pemetaan beberapa field masih perlu dicocokkan dengan respons live. Klien MAGMA saat ini mengirim kredensial login lewat body JSON. Koleksi resmi mendokumentasikan query parameter untuk endpoint tersebut. Uji langsung dengan query parameter sebelumnya mendapat HTTP `401`, sehingga kredensial dan integrasi live masih perlu diverifikasi. Sumber data **PVMBG / MAGMA Indonesia**. [Koleksi MAGMA](https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW)
+
+## Menjalankan lokal
+
+Dari direktori `backend/`, buat `.env` jika belum ada.
+
+```powershell
+if (-not (Test-Path -LiteralPath .env)) {
+    Copy-Item -LiteralPath .env.example -Destination .env
+}
+
+go run ./cmd/server keygen
 ```
 
-Covered: haversine and route length, danger-radius regex, region validation and version diff, request signatures (tampering, clock skew, replay), PIN hashing, invite codes, kick votes, secret rotation, offline vouchers, MAGMA login limits (token reuse, 429, no second login within an hour), status aggregation, stale fallback, signed alerts, and full HTTP flows.
+Salin nilai `DATA_KEY` dan `SIGNING_KEY` dari output ke `.env`. Lalu jalankan server.
 
-## Data
-
-Edit the files under `data/regions/<slug>/`, run `server check-data`, commit and redeploy. `data_version` is a hash of the files, so phones pick up changes automatically.
-
-- `region.json`: slug, name, bbox `[minLng, minLat, maxLng, maxLat]`, center `[lng, lat]`, volcano codes, zoom range, published.
-- `shelters.json`: `type` ∈ `assembly_point, shelter, posko, health`; `facilities` ⊆ `water, toilet, medical, power, kitchen, accessible`.
-- `routes.geojson`: a FeatureCollection of LineStrings (you can draw them in geojson.io). `to_shelter` must name an existing shelter id. Distance and walking time are computed on load.
-- `contacts.json`: `type` ∈ `bpbd, sar, police, health, posko`; `sms_sos` marks the SMS fallback numbers.
-
-Tiles go in `data/tiles/<slug>.mbtiles` on the server. They are never committed to git.
-
-The seed region contains **dummy data only**.
-
-## API
-
-Public, no auth:
-
-| Method & path | Notes |
-|---|---|
-| `GET /healthz` | |
-| `GET /api/regions?lat&lng` | Regions containing the point first, then the nearest |
-| `GET /api/pack/{slug}?since=<data_version>` | Returns `{"changed":false}` when the phone is up to date |
-| `GET /tiles/{slug}.mbtiles` | Supports Range, so downloads can resume |
-| `GET /api/magma/status` | Cached for 3 min. `stale: true` when MAGMA is down; `partial: true` when one source failed |
-| `GET /api/magma/var/{code}` | Cached for 10 min |
-| `GET /api/alerts?after=<seq>` | Signed alerts |
-| `GET /api/alerts/public-key` | Ed25519 key. Bundle it in the app; don't fetch it at runtime |
-| `POST /api/volunteer/verify` | `{slug, pin}` → `{ok}`, limited to 5 per minute per IP |
-| `POST /api/devices/register` | `{public_key}` (SPKI DER, base64), signed with that same key |
-
-Signed (device) requests:
-
-| Method & path | Notes |
-|---|---|
-| `POST /api/groups` | `{name, display_name}` |
-| `GET /api/groups` | The caller's groups |
-| `POST /api/groups/join` | `{group_id, code}` or `{group_id, voucher:{by,ts,sig}}`, plus an optional `display_name` |
-| `GET /api/groups/{id}` | Members and `secret` (used to derive invite codes offline) |
-| `GET /api/groups/{id}/invite` | Current code and `valid_until` |
-| `PATCH /api/groups/{id}/me` | `{display_name}` |
-| `POST /api/groups/{id}/kick/{device}` | Records a vote → `{kicked, votes, needed}` |
-| `POST /api/groups/{id}/leave` | |
-| `GET /api/groups/{id}/events?after=<id>` | Joins, leaves, kick votes, kicks, renames |
-
-Errors look like `{"error": "<code>"}`. The app maps each code to a message in Bahasa Indonesia.
-
-### Request signing (app side)
-
-Create an EC P-256 key in Android Keystore on first launch. Send these headers:
-
+```powershell
+go run ./cmd/server check-data
+go run ./cmd/server serve
 ```
-X-Device-Id: first 16 chars of lowercase base32(SHA-256(uncompressed public key))
-X-Timestamp: unix seconds (prefer GPS time when offline)
-X-Signature: base64(DER ECDSA-SHA256 over the string below)
-```
+
+Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](http://localhost:8090/healthz). Swagger memuat aset versi tetap dari jsDelivr. [Spesifikasi JSON](internal/controllers/swagger/openapi.json) tersedia di repo dan ikut tertanam di binary.
+
+### Konfigurasi
+
+| Variabel | Nilai awal | Fungsi |
+| --- | --- | --- |
+| `ADDR` | `:8090` | Alamat bind HTTP. Pakai `127.0.0.1:8090` bila reverse proxy berjalan di host yang sama. |
+| `DB_PATH` | `var/app.db` | File database. Arahkan ke penyimpanan persisten di VPS. |
+| `DATA_DIR` | `data` | Direktori paket wilayah dan tile. |
+| `DATA_KEY` | Wajib | Kunci enkripsi rahasia kelompok. |
+| `SIGNING_KEY` | Wajib | Seed Ed25519 untuk menandatangani peringatan. |
+| `MAGMA_BASE_URL`, `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Konfigurasi upstream MAGMA di backend. Bila belum lengkap, endpoint MAGMA mengembalikan HTTP `503`. |
+| `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
+| `VOLUNTEER_PINS` | Kosong | Entri `slug=hash` yang dipisahkan koma. Buat hash dengan `go run ./cmd/server pinhash <pin>`. |
+| `TRUST_PROXY` | `false` | Pakai `true` jika reverse proxy tepercaya mengganti header `X-Forwarded-For`. |
+
+Simpan `.env` di luar Git. Pertahankan kedua kunci aplikasi saat mengganti binary pada instalasi yang sudah berjalan.
+
+## Referensi API
+
+Swagger mendokumentasikan **25 operasi** dengan parameter, bentuk respons, dan kode HTTP per operasi. Tabel ini membantu menemukan route yang terkait.
+
+| Area | Endpoint utama | Akses |
+| --- | --- | --- |
+| Server | `GET /healthz` | Publik |
+| Wilayah | `GET /api/regions`, `GET /api/pack/{slug}`, `GET /tiles/{file}` | Publik |
+| Bahaya | `GET /api/magma/status`, `GET /api/magma/var/{code}`, `GET /api/alerts`, `GET /api/alerts/public-key` | Publik |
+| Relawan | `POST /api/volunteer/verify` | PIN wilayah. Maksimal 5 kali/menit/IP. PIN salah menghasilkan HTTP `200` dengan `{"ok":false}`. |
+| Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. |
+| Kelompok | `/api/groups` dan subroute bergabung, undangan, anggota, serta riwayat | Tanda tangan perangkat |
+| Posko | `GET/POST /api/groups/{id}/shelters`, `PUT /api/groups/{id}/shelters/{site}`, `POST /api/groups/{id}/shelters/{site}/archive` | Tanda tangan perangkat dan keanggotaan |
+| SOS | `PUT /api/regions/{slug}/sos-summaries/{sos}` | Tanda tangan perangkat. Body kosong. |
+| Ringkasan SOS | `GET /api/regions/{slug}/sos-summary` | Publik. Mengembalikan `received_last_24h`. |
+
+| HTTP | Arti umum |
+| --- | --- |
+| `200`, `201`, `204` | Berhasil. `201` untuk kelompok baru. `204` tanpa body. |
+| `206` | Sebagian file MBTiles berhasil dikirim sesuai `Range`. |
+| `400`, `413` | Masukan tidak valid atau body terlalu besar. |
+| `401`, `403` | Tanda tangan atau identitas ditolak. `403` dipakai untuk kode undangan atau voucher yang tidak valid. |
+| `404` | Wilayah, file, kelompok, atau posko tidak ditemukan atau tidak dapat diakses. |
+| `409` | Konflik seperti tanda tangan terulang, batas kelompok, atau UUID SOS milik wilayah lain. |
+| `429` | Batas permintaan tercapai. Ikuti header `Retry-After`. |
+| `500`, `503` | Gagal diproses oleh server atau integrasi MAGMA sedang tidak tersedia. |
+
+Kesalahan API berbentuk `{"error":"rate_limited"}`. Klien dapat menerjemahkan nilai `error` menjadi pesan yang sesuai.
+
+### Tanda tangan perangkat
+
+Di Android, buat kunci EC P-256 di Android Keystore. Saat registrasi, kirim `{"public_key":"<base64>"}` yang berisi public key SPKI DER atau SEC1. Sertakan tiga header berikut pada permintaan bertanda tangan.
+
+| Header | Nilai |
+| --- | --- |
+| `X-Device-Id` | 16 karakter pertama base32 lowercase dari SHA-256 public key uncompressed. |
+| `X-Timestamp` | UNIX timestamp dalam detik. Toleransi server ±5 menit. |
+| `X-Signature` | Base64 dari tanda tangan ASN.1 DER ECDSA-SHA256 atas pesan berikut. |
 
 ```
 tel-iseng-v1
@@ -107,20 +174,16 @@ tel-iseng-v1
 <hex SHA-256 of body>
 ```
 
-The server allows ±5 minutes of clock skew and rejects replayed signatures. The reference implementation is `auth.SignRequest`.
+Pisahkan baris dengan newline. Hash harus memakai byte body yang benar-benar dikirim. Untuk contoh implementasi lihat [auth.SignRequest](internal/auth/device.go).
 
-### Invite code (works offline on any member's phone)
+Kode undangan memakai rumus berikut. Ambil delapan karakter base32 yang dihasilkan dari lima byte pertama HMAC.
 
 ```
 window = floor(unix / 1800)
-code   = base32(HMAC-SHA256(secret, uint64_be(window))[0:5])   // 8 chars, A-Z2-7
+code   = base32(HMAC-SHA256(secret, uint64_be(window))[0:5])
 ```
 
-The code from the previous window is also accepted. The secret rotates whenever a member leaves or is kicked.
-
-### Offline voucher
-
-A member signs the following with their device key. The new member uploads it within 72 hours:
+Voucher offline memakai tanda tangan perangkat anggota atas pesan berikut. Perangkat baru harus mengunggah voucher dalam 72 jam. Voucher ditolak bila perangkat baru dikeluarkan dari kelompok setelah waktu `ts`.
 
 ```
 tel-iseng-v1
@@ -130,15 +193,68 @@ join
 <unix ts>
 ```
 
-The voucher is rejected if the new device was kicked after `ts`.
+Peringatan memakai `payload` berupa JSON dalam Base64 dan `sig` berupa tanda tangan Ed25519 atas byte JSON asli. Bundel public key Ed25519 yang tepercaya ke aplikasi dan verifikasi tanda tangan sebelum membaca isi peringatan. [Implementasi verifikasi](internal/alerts/alerts.go)
 
-### Alerts
+## Deployment VPS
 
-`payload` is base64-encoded JSON, and `sig` is an Ed25519 signature over exactly those bytes. Verify before parsing (see `alerts.Verify`). Payload plus signature is under 400 bytes, so it fits in a mesh packet.
+### Siapkan paket rilis
 
-## MAGMA notes
+Dari direktori `backend/` di Windows, sesuaikan arsitektur dengan VPS.
 
-- Login is limited to 1 per hour. The token is persisted in SQLite and reused across restarts. After a successful login, no new login is attempted for an hour, and the server honors `Retry-After` on 429.
-- **Field names in `internal/magma/mapping.go` are best guesses.** Check them against `MAGMA_API_reference.md` and add the real keys to the candidate lists there.
-- Retention: status and VAR data are served stale for at most 24 hours, alerts are kept 24 hours, and expired rows are deleted every hour. This is within the 7-day NDA limit.
-- Data source credit: **PVMBG / MAGMA Indonesia**.
+```powershell
+./scripts/build-release.ps1 -Architecture amd64
+```
+
+Pakai `arm64` jika VPS berbasis ARM. Salin hanya arsip `dist/tel-iseng-linux-amd64.tar.gz` dan file `.sha256` ke VPS. Arsip berisi binary `server` serta file data wilayah. Siapkan `.env` dan SQLite di VPS. Tile besar bisa diunggah terpisah ke `data/tiles/`.
+
+### Jalankan di VPS
+
+```sh
+sha256sum -c tel-iseng-linux-amd64.tar.gz.sha256
+tar -xzf tel-iseng-linux-amd64.tar.gz
+chmod +x server
+./server check-data
+./server serve
+```
+
+Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum menjalankan `serve`. Pakai `./server keygen` untuk instalasi baru. Gunakan HTTPS pada reverse proxy dan cek `GET /healthz` setelah proses aktif.
+
+| Perintah operator | Hasil |
+| --- | --- |
+| `./server check-data` | Validasi JSON wilayah, titik, kontak, dan GeoJSON rute. |
+| `./server shelters pending` | Lihat usulan posko beserta detail untuk ditinjau. |
+| `./server shelters publish <id>` | Terbitkan usulan ke paket wilayah. |
+| `./server purge-magma` | Hapus cache MAGMA dan peringatan yang tersimpan. |
+
+### Alternatif Docker
+
+Image akhir dibangun dari binary dan data wilayah. Direktori `/app/var` menampung SQLite. Jika memakai volume yang dibuat manual, pastikan proses nonroot di container punya izin tulis ke direktori tersebut.
+
+```sh
+docker build -t tel-iseng-backend .
+docker run -d --env-file .env -p 8090:8090 \
+  -v tel-iseng-db:/app/var \
+  -v /srv/tel-iseng/tiles:/app/data/tiles:ro \
+  tel-iseng-backend
+```
+
+## Data wilayah
+
+File dasar ada di `data/regions/<slug>/`. Jalankan `server check-data` setiap kali data berubah. Versi paket menghitung perubahan data dasar dan titik komunitas yang sudah terbit.
+
+| File | Isi |
+| --- | --- |
+| `region.json` | Slug, nama, bbox `[minLng, minLat, maxLng, maxLat]`, pusat `[lng, lat]`, kode gunung api, dan zoom. |
+| `shelters.json` | Titik tipe `assembly_point`, `shelter`, `posko`, atau `health`. Fasilitas mencakup `water`, `toilet`, `medical`, `power`, `kitchen`, dan `accessible`. |
+| `routes.geojson` | FeatureCollection berisi LineString. `to_shelter` harus merujuk titik yang sudah ada. Jarak dan estimasi waktu jalan dihitung saat data dimuat. |
+| `contacts.json` | Kontak tipe `bpbd`, `sar`, `police`, `health`, atau `posko`. `sms_sos` menandai nomor cadangan SMS. |
+
+## Pengujian
+
+```sh
+go test ./...
+go vet ./...
+go build ./...
+```
+
+Tes mencakup verifikasi tanda tangan, undangan dan voucher, publikasi dan pengarsipan posko, deduplikasi SOS, pembaruan versi paket, unduhan parsial MBTiles, respons sesuai OpenAPI, dan cache MAGMA dengan server tiruan.
