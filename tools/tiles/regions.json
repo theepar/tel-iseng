@@ -1,0 +1,27 @@
+{
+  "_comment": "bbox = [minLng, minLat, maxLng, maxLat] (WGS84). avg_tile_kb is the size-estimate constant; max_size_mb is the warning threshold (PocketBase tiles_file limit is ~100 MB).",
+  "regions": [
+    {
+      "slug": "magelang-sleman",
+      "name": "Magelang + Sleman (Merapi)",
+      "bbox": [110.20, -7.82, 110.52, -7.42],
+      "min_zoom": 10,
+      "max_zoom": 16,
+      "avg_tile_kb": 15,
+      "max_size_mb": 100,
+      "volcano_codes": ["MER"],
+      "description": "Kota/Kabupaten Magelang, Kabupaten Sleman and the Merapi summit area"
+    },
+    {
+      "slug": "indonesia-basemap",
+      "name": "Indonesia low-zoom basemap (bundled asset)",
+      "bbox": [94.5, -11.5, 141.5, 6.5],
+      "min_zoom": 0,
+      "max_zoom": 8,
+      "avg_tile_kb": 4,
+      "max_size_mb": 6,
+      "volcano_codes": [],
+      "description": "Bundled in the Flutter app assets; shown before a region pack is downloaded"
+    }
+  ]
+}

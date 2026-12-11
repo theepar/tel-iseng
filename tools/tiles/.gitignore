@@ -1,0 +1,4 @@
+work/
+out/
+*.part
+__pycache__/
