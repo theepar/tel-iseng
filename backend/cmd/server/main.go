@@ -1,0 +1,229 @@
+// Command server runs the tel-iseng API.
+//
+//	server [serve]        run the HTTP API (default)
+//	server keygen         print fresh DATA_KEY and SIGNING_KEY values
+//	server pinhash <pin>  print a volunteer PIN hash for VOLUNTEER_PINS
+//	server check-data     validate region data files and exit
+//	server purge-magma    delete all cached MAGMA data and alerts now
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/theepar/tel-iseng/backend/internal/alerts"
+	"github.com/theepar/tel-iseng/backend/internal/auth"
+	"github.com/theepar/tel-iseng/backend/internal/config"
+	"github.com/theepar/tel-iseng/backend/internal/groups"
+	"github.com/theepar/tel-iseng/backend/internal/magma"
+	"github.com/theepar/tel-iseng/backend/internal/region"
+	"github.com/theepar/tel-iseng/backend/internal/seal"
+	"github.com/theepar/tel-iseng/backend/internal/server"
+	"github.com/theepar/tel-iseng/backend/internal/store"
+)
+
+var version = "dev"
+
+func main() {
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	cmd := "serve"
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
+	}
+
+	var err error
+	switch cmd {
+	case "serve":
+		err = serve(log)
+	case "keygen":
+		err = keygen()
+	case "pinhash":
+		err = pinhash()
+	case "check-data":
+		err = checkData()
+	case "purge-magma":
+		err = purgeMagma(log)
+	default:
+		err = fmt.Errorf("unknown command %q", cmd)
+	}
+	if err != nil {
+		log.Error(cmd, "err", err)
+		os.Exit(1)
+	}
+}
+
+func serve(log *slog.Logger) error {
+	cfg, err := config.Load(".env")
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	regions, err := region.Load(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	db, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	sealer, err := seal.New(cfg.DataKey)
+	if err != nil {
+		return err
+	}
+	groupSvc := groups.NewService(db, sealer)
+	alertStore := alerts.NewStore(db, cfg.SigningKey)
+	cache := magma.NewCache(db)
+
+	var agg *magma.Aggregator
+	if cfg.MagmaEnabled() {
+		client := magma.NewClient(cfg.MagmaBaseURL, cfg.MagmaAppID, cfg.MagmaSecretKey, cache)
+		agg = &magma.Aggregator{API: client, Cache: cache, Log: log, Now: time.Now, RegionCodes: regions.VolcanoCodes()}
+		go agg.Poll(ctx, cfg.MagmaPollEvery, alertStore)
+	} else {
+		log.Warn("MAGMA credentials not set: /api/magma/* disabled")
+	}
+
+	go cleanupLoop(ctx, log, cache, alertStore, groupSvc)
+
+	handler := server.New(server.Deps{
+		DB:            db,
+		Log:           log,
+		Regions:       regions,
+		Auth:          auth.New(db),
+		Groups:        groupSvc,
+		Magma:         agg,
+		Alerts:        alertStore,
+		VolunteerPins: cfg.VolunteerPins,
+		TrustProxy:    cfg.TrustProxy,
+		Version:       version,
+	})
+
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	errc := make(chan error, 1)
+	go func() {
+		log.Info("listening", "addr", cfg.Addr, "regions", len(regions.Regions()), "version", version)
+		errc <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-errc:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
+}
+
+// cleanupLoop enforces retention hourly: expired MAGMA cache rows and alerts
+// (NDA), expired kick votes and old group events.
+func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *alerts.Store, gs *groups.Service) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if n, err := cache.PurgeExpired(ctx); err != nil {
+			log.Warn("purge magma cache", "err", err)
+		} else if n > 0 {
+			log.Info("purged magma cache", "rows", n)
+		}
+		if _, err := as.PurgeExpired(ctx); err != nil {
+			log.Warn("purge alerts", "err", err)
+		}
+		if err := gs.Cleanup(ctx); err != nil {
+			log.Warn("groups cleanup", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func keygen() error {
+	dataKey := make([]byte, 32)
+	rand.Read(dataKey)
+	seed := make([]byte, ed25519.SeedSize)
+	rand.Read(seed)
+	pub := ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)
+
+	fmt.Printf("DATA_KEY=%s\n", base64.StdEncoding.EncodeToString(dataKey))
+	fmt.Printf("SIGNING_KEY=%s\n", base64.StdEncoding.EncodeToString(seed))
+	fmt.Printf("# Bundle this public key in the app to verify alerts:\n")
+	fmt.Printf("# ALERT_PUBLIC_KEY=%s\n", base64.StdEncoding.EncodeToString(pub))
+	return nil
+}
+
+func pinhash() error {
+	if len(os.Args) != 3 || len(os.Args[2]) < 4 {
+		return errors.New("usage: server pinhash <pin of 4+ digits>")
+	}
+	h, err := auth.HashPIN(os.Args[2])
+	if err != nil {
+		return err
+	}
+	fmt.Println(h)
+	return nil
+}
+
+func checkData() error {
+	dir := os.Getenv("DATA_DIR")
+	if dir == "" {
+		dir = "data"
+	}
+	s, err := region.Load(dir)
+	if err != nil {
+		return err
+	}
+	for _, r := range s.Regions() {
+		p := s.Get(r.Slug)
+		fmt.Printf("%s  version=%s shelters=%d routes=%d contacts=%d tiles=%.1fMB\n",
+			r.Slug, r.DataVersion, len(p.Shelters), len(p.Routes), len(p.Contacts), r.TilesSizeMB)
+	}
+	return nil
+}
+
+func purgeMagma(log *slog.Logger) error {
+	cfg, err := config.Load(".env")
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	db, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	n1, err := magma.NewCache(db).PurgeData(ctx)
+	if err != nil {
+		return err
+	}
+	n2, err := alerts.NewStore(db, cfg.SigningKey).PurgeAll(ctx)
+	if err != nil {
+		return err
+	}
+	log.Info("purged MAGMA data", "cache_rows", n1, "alerts", n2)
+	return nil
+}

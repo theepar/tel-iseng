@@ -1,0 +1,5 @@
+[
+  { "id": "ct-bpbd", "name": "BPBD Kabupaten (dummy)", "type": "bpbd", "phone": "0800-0000-0001", "sms_sos": true },
+  { "id": "ct-sar", "name": "Basarnas Pos SAR (dummy)", "type": "sar", "phone": "0800-0000-0002", "sms_sos": true },
+  { "id": "ct-police", "name": "Polsek (dummy)", "type": "police", "phone": "0800-0000-0003", "sms_sos": false }
+]

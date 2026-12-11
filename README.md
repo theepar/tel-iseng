@@ -13,7 +13,7 @@ A mobile app for people in Indonesian geohazard areas (volcano, earthquake/tsuna
 
 ```
 tel-iseng/
-├── backend/   # PocketBase (Go binary + SQLite), JS hooks, MAGMA proxy
+├── backend/   # Go API (single binary + SQLite), MAGMA proxy — see backend/README.md
 └── mobile/    # Flutter app (Android first)
 ```
 

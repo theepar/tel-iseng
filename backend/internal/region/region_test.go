@@ -1,0 +1,150 @@
+package region
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const seedDir = "../../data"
+
+func TestLoadSeedData(t *testing.T) {
+	s, err := Load(seedDir)
+	if err != nil {
+		t.Fatalf("seed data must load: %v", err)
+	}
+	p := s.Get("magelang-sleman")
+	if p == nil {
+		t.Fatal("magelang-sleman missing")
+	}
+	if len(p.Shelters) == 0 || len(p.Routes) == 0 || len(p.Contacts) == 0 {
+		t.Fatal("seed region must have shelters, routes and contacts")
+	}
+	for _, r := range p.Routes {
+		if r.DistanceM <= 0 || r.EstWalkMin <= 0 {
+			t.Errorf("route %s: distance/walk not computed", r.ID)
+		}
+	}
+	if len(p.DataVersion) != 12 {
+		t.Errorf("data_version = %q, want 12 hex chars", p.DataVersion)
+	}
+	if got := s.VolcanoCodes(); len(got) != 1 || got[0] != "MER" {
+		t.Errorf("VolcanoCodes = %v", got)
+	}
+}
+
+// copySeed copies the seed region into a temp data dir so tests can mutate it.
+func copySeed(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	src := filepath.Join(seedDir, "regions", "magelang-sleman")
+	dst := filepath.Join(dir, "regions", "magelang-sleman")
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range packFiles {
+		b, err := os.ReadFile(filepath.Join(src, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestSinceAndVersionChange(t *testing.T) {
+	dir := copySeed(t)
+	s1, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1 := s1.Get("magelang-sleman").DataVersion
+
+	if p := s1.Since("magelang-sleman", v1); p.Changed || p.Region != nil {
+		t.Fatal("same version must return changed=false without data")
+	}
+	if p := s1.Since("magelang-sleman", "old"); !p.Changed || p.Region == nil {
+		t.Fatal("old version must return the full pack")
+	}
+	if p := s1.Since("nope", ""); p != nil {
+		t.Fatal("unknown region must be nil")
+	}
+
+	// Same files → same version.
+	s2, _ := Load(dir)
+	if v := s2.Get("magelang-sleman").DataVersion; v != v1 {
+		t.Fatalf("version not stable: %s vs %s", v, v1)
+	}
+
+	// Edit a contact → new version.
+	path := filepath.Join(dir, "regions", "magelang-sleman", "contacts.json")
+	b, _ := os.ReadFile(path)
+	os.WriteFile(path, []byte(strings.Replace(string(b), "0800-0000-0003", "0800-0000-0009", 1)), 0o644)
+	s3, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := s3.Get("magelang-sleman").DataVersion; v == v1 {
+		t.Fatal("version must change after data edit")
+	}
+}
+
+func TestTilesDetected(t *testing.T) {
+	dir := copySeed(t)
+	os.MkdirAll(filepath.Join(dir, "tiles"), 0o755)
+	os.WriteFile(filepath.Join(dir, "tiles", "magelang-sleman.mbtiles"), make([]byte, 3<<20), 0o644)
+
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := s.Get("magelang-sleman").Region
+	if r.TilesURL != "/tiles/magelang-sleman.mbtiles" || r.TilesSizeMB != 3 {
+		t.Fatalf("tiles = %q %.1f MB", r.TilesURL, r.TilesSizeMB)
+	}
+	if !s.HasTiles("magelang-sleman") {
+		t.Fatal("HasTiles must be true")
+	}
+}
+
+func TestValidationRejectsBadData(t *testing.T) {
+	cases := map[string]struct{ file, old, new string }{
+		"bad shelter type":     {"shelters.json", `"type": "assembly_point"`, `"type": "hotel"`},
+		"shelter outside bbox": {"shelters.json", `"lat": -7.6012`, `"lat": -6.2`},
+		"unknown field":        {"contacts.json", `"sms_sos": true }`, `"sms_sos": true, "x": 1 }`},
+		"route to missing":     {"routes.geojson", `"to_shelter": "shl-barak-1"`, `"to_shelter": "nope"`},
+		"bad hazard":           {"routes.geojson", `"hazard_types": ["volcano"]`, `"hazard_types": ["fire"]`},
+		"slug mismatch":        {"region.json", `"slug": "magelang-sleman"`, `"slug": "other"`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := copySeed(t)
+			path := filepath.Join(dir, "regions", "magelang-sleman", c.file)
+			b, _ := os.ReadFile(path)
+			if !strings.Contains(string(b), c.old) {
+				t.Fatalf("fixture text %q not found", c.old)
+			}
+			os.WriteFile(path, []byte(strings.Replace(string(b), c.old, c.new, 1)), 0o644)
+			if _, err := Load(dir); err == nil {
+				t.Fatal("expected load error")
+			}
+		})
+	}
+}
+
+func TestUnpublishedHidden(t *testing.T) {
+	dir := copySeed(t)
+	path := filepath.Join(dir, "regions", "magelang-sleman", "region.json")
+	b, _ := os.ReadFile(path)
+	os.WriteFile(path, []byte(strings.Replace(string(b), `"published": true`, `"published": false`, 1)), 0o644)
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Get("magelang-sleman") != nil || len(s.Regions()) != 0 {
+		t.Fatal("unpublished region must be hidden")
+	}
+}
