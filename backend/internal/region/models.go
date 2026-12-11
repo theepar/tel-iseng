@@ -15,6 +15,8 @@ type Region struct {
 	DataVersion string  `json:"data_version"`
 	TilesURL    string  `json:"tiles_url,omitempty"`
 	TilesSizeMB float64 `json:"tiles_size_mb"`
+	// TilesSizeBytes is exact so the app can check free storage before downloading.
+	TilesSizeBytes int64 `json:"tiles_size_bytes"`
 }
 
 type Shelter struct {

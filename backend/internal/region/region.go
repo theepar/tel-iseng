@@ -56,6 +56,7 @@ func Load(dataDir string) (*Store, error) {
 		if fi, err := os.Stat(s.TilesPath(pack.Region.Slug)); err == nil && !fi.IsDir() {
 			pack.Region.TilesURL = "/tiles/" + pack.Region.Slug + ".mbtiles"
 			pack.Region.TilesSizeMB = math.Round(float64(fi.Size())/(1<<20)*10) / 10
+			pack.Region.TilesSizeBytes = fi.Size()
 		}
 		s.regions[pack.Region.Slug] = pack
 		s.order = append(s.order, pack.Region.Slug)
@@ -129,7 +130,7 @@ func loadRegion(dir string) (*Pack, error) {
 		return nil, fmt.Errorf("region.json: %w", err)
 	}
 	reg.DataVersion = hex.EncodeToString(h.Sum(nil))[:12]
-	reg.TilesURL, reg.TilesSizeMB = "", 0
+	reg.TilesURL, reg.TilesSizeMB, reg.TilesSizeBytes = "", 0, 0
 	if err := validateRegion(&reg); err != nil {
 		return nil, fmt.Errorf("region.json: %w", err)
 	}

@@ -7,3 +7,4 @@ data/tiles/*.mbtiles
 dist/
 README.md
 scripts/
+compose.yaml

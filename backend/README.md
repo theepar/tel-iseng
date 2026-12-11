@@ -93,22 +93,37 @@ Status, VAR, dan daftar peringatan memakai tanda tangan perangkat. Daftarkan ID 
 
 ## Menjalankan lokal
 
-Dari direktori `backend/`, buat `.env` jika belum ada.
+Cara utama memakai Docker Compose, jadi Go tidak perlu terpasang. Dari direktori `backend/`, buat `.env` jika belum ada.
 
 ```powershell
 if (-not (Test-Path -LiteralPath .env)) {
     Copy-Item -LiteralPath .env.example -Destination .env
 }
 
-go run ./cmd/server keygen
+docker compose run --rm api keygen
 ```
 
 Salin nilai `DATA_KEY` dan `SIGNING_KEY` dari output ke `.env`. Lalu jalankan server.
 
 ```powershell
-go run ./cmd/server check-data
-go run ./cmd/server serve
+docker compose up -d --build
+docker compose logs -f api
 ```
+
+| Perintah | Hasil |
+| --- | --- |
+| `docker compose run --rm api check-data` | Validasi data wilayah. |
+| `docker compose run --rm api pinhash <pin>` | Hash PIN relawan untuk `VOLUNTEER_PINS`. |
+| `docker compose run --rm api shelters pending` | Lihat usulan posko. |
+| `docker compose run --rm api purge-magma` | Hapus cache MAGMA dan peringatan. |
+| `docker compose --profile test run --rm test` | Jalankan `go vet` dan `go test` di dalam container. |
+| `docker compose down` | Hentikan server. Data SQLite tetap ada di volume `db`. |
+
+Container berjalan read-only sebagai user nonroot, dengan batas memori 128 MB. SQLite tersimpan di volume `db`. MBTiles dibaca dari `data/tiles/` secara read-only. Pemeriksaan kesehatan memakai `server healthcheck`, karena image distroless tidak punya shell atau curl.
+
+Jika Docker terpasang di WSL, jalankan perintah `docker compose` dari shell WSL, misalnya `cd /mnt/c/Users/<user>/Downloads/tel-iseng/backend`. API tetap bisa dibuka dari Windows di `http://localhost:8090`.
+
+Tanpa Docker, jalankan perintah yang sama dengan Go 1.27, misalnya `go run ./cmd/server keygen` lalu `go run ./cmd/server serve`.
 
 Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](http://localhost:8090/healthz). Swagger memuat aset versi tetap dari jsDelivr. [Spesifikasi JSON](internal/controllers/swagger/openapi.json) tersedia di repo dan ikut tertanam di binary.
 
@@ -230,17 +245,15 @@ Buat `.env` VPS dengan mengacu pada [daftar konfigurasi](#konfigurasi) sebelum m
 | `./server shelters publish <id>` | Terbitkan usulan ke paket wilayah. |
 | `./server purge-magma` | Hapus cache MAGMA dan peringatan yang tersimpan. |
 
-### Alternatif Docker
+### Docker di VPS
 
-Docker membangun Go pada tahap pertama. Image distroless nonroot membawa binary dan data wilayah. SQLite memakai `/app/var`, yang bisa ditulis UID `65532` pada volume baru. Jika memakai bind mount atau volume lama, beri UID tersebut izin tulis.
+Caranya sama seperti di lokal. Salin folder `backend/` dan `.env` ke VPS, taruh MBTiles di `data/tiles/`, lalu jalankan:
 
 ```sh
-docker build -t tel-iseng-backend .
-docker run -d --env-file .env -p 8090:8090 \
-  -v tel-iseng-db:/app/var \
-  -v /srv/tel-iseng/tiles:/app/data/tiles:ro \
-  tel-iseng-backend
+docker compose up -d --build
 ```
+
+Port bisa diganti, misalnya `PORT=9000 docker compose up -d`. Image distroless nonroot (UID `65532`) membawa binary dan data wilayah. Volume `db` baru otomatis bisa ditulis. Jika memakai bind mount atau volume lama, beri UID tersebut izin tulis.
 
 ## Data wilayah
 
@@ -254,6 +267,12 @@ File dasar ada di `data/regions/<slug>/`. Jalankan `server check-data` setiap ka
 | `contacts.json` | Kontak tipe `bpbd`, `sar`, `police`, `health`, atau `posko`. `sms_sos` menandai nomor cadangan SMS. |
 
 ## Pengujian
+
+```sh
+docker compose --profile test run --rm test
+```
+
+Tanpa Docker:
 
 ```sh
 go test ./...

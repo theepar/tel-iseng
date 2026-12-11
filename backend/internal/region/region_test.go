@@ -99,7 +99,7 @@ func TestTilesDetected(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := s.Get("magelang-sleman").Region
-	if r.TilesURL != "/tiles/magelang-sleman.mbtiles" || r.TilesSizeMB != 3 {
+	if r.TilesURL != "/tiles/magelang-sleman.mbtiles" || r.TilesSizeMB != 3 || r.TilesSizeBytes != 3<<20 {
 		t.Fatalf("tiles = %q %.1f MB", r.TilesURL, r.TilesSizeMB)
 	}
 	if !s.HasTiles("magelang-sleman") {
