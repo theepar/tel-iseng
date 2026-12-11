@@ -9,7 +9,7 @@ import '../widgets/hazard_info_card.dart';
 import '../widgets/map_controls.dart';
 import 'settings_screen.dart';
 
-enum _HistoryFilter { recent, all, volcano, earthquake, landslide }
+enum _HistoryFilter { recent, nearest, all, volcano, earthquake, landslide }
 
 class _DisasterEvent {
   const _DisasterEvent({
@@ -27,6 +27,8 @@ class _DisasterEvent {
     required this.timeValue,
     required this.scaleValue,
     required this.distanceValue,
+    required this.distanceKm,
+    required this.occurredMinutesAgo,
   });
 
   final _HistoryFilter category;
@@ -43,6 +45,8 @@ class _DisasterEvent {
   final String timeValue;
   final String scaleValue;
   final String distanceValue;
+  final double distanceKm;
+  final int occurredMinutesAgo;
 
   HazardSummary toHazardSummary() {
     final lat = center.latitude.abs().toStringAsFixed(4);
@@ -91,6 +95,8 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
       timeValue: '5 hari lalu',
       scaleValue: 'Waspada',
       distanceValue: '4.8 km',
+      distanceKm: 4.8,
+      occurredMinutesAgo: 7200,
     ),
     _DisasterEvent(
       category: _HistoryFilter.volcano,
@@ -108,6 +114,8 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
       timeValue: '13:45 WIB',
       scaleValue: 'Level III',
       distanceValue: '6.2 km',
+      distanceKm: 6.2,
+      occurredMinutesAgo: 15,
     ),
     _DisasterEvent(
       category: _HistoryFilter.landslide,
@@ -125,6 +133,8 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
       timeValue: '08:10 WIB',
       scaleValue: 'Tinggi',
       distanceValue: '12.1 km',
+      distanceKm: 12.1,
+      occurredMinutesAgo: 350,
     ),
     _DisasterEvent(
       category: _HistoryFilter.earthquake,
@@ -142,6 +152,8 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
       timeValue: '11:20 WIB',
       scaleValue: 'M 5.2',
       distanceValue: '18.4 km',
+      distanceKm: 18.4,
+      occurredMinutesAgo: 160,
     ),
     _DisasterEvent(
       category: _HistoryFilter.landslide,
@@ -159,20 +171,30 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
       timeValue: '2 hari lalu',
       scaleValue: 'Zona Merah',
       distanceValue: '92.5 km',
+      distanceKm: 92.5,
+      occurredMinutesAgo: 2880,
     ),
   ];
 
+  static const double _idealNearestRadiusKm = 15.0;
+
   List<_DisasterEvent> get _filteredEvents {
-    switch (_selectedFilter) {
-      case _HistoryFilter.all:
-        return _events;
-      case _HistoryFilter.recent:
-        return _events.where((e) => e.isRecent24h).toList();
-      case _HistoryFilter.volcano:
-      case _HistoryFilter.earthquake:
-      case _HistoryFilter.landslide:
-        return _events.where((e) => e.category == _selectedFilter).toList();
+    final list = switch (_selectedFilter) {
+      _HistoryFilter.all => [..._events],
+      _HistoryFilter.recent => _events.where((e) => e.isRecent24h).toList(),
+      _HistoryFilter.nearest =>
+        _events.where((e) => e.distanceKm <= _idealNearestRadiusKm).toList()
+          ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm)),
+      _HistoryFilter.volcano ||
+      _HistoryFilter.earthquake ||
+      _HistoryFilter.landslide =>
+        _events.where((e) => e.category == _selectedFilter).toList(),
+    };
+
+    if (_selectedFilter != _HistoryFilter.nearest) {
+      list.sort((a, b) => a.occurredMinutesAgo.compareTo(b.occurredMinutesAgo));
     }
+    return list;
   }
 
   void _openSettingsScreen() {
@@ -251,6 +273,15 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
                     selected: _selectedFilter == _HistoryFilter.recent,
                     onTap: () =>
                         setState(() => _selectedFilter = _HistoryFilter.recent),
+                  ),
+                  const SizedBox(width: 8),
+                  _HistoryFilterChip(
+                    icon: Icons.near_me_outlined,
+                    label: AppStrings.historyFilterNearest,
+                    selected: _selectedFilter == _HistoryFilter.nearest,
+                    onTap: () => setState(
+                      () => _selectedFilter = _HistoryFilter.nearest,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   _HistoryFilterChip(

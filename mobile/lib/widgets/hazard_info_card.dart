@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
@@ -22,6 +23,7 @@ class HazardInfoCard extends StatefulWidget {
 
 class _HazardInfoCardState extends State<HazardInfoCard> {
   double _dragOffsetY = 0;
+  bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
@@ -29,28 +31,35 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onVerticalDragUpdate: widget.onSwipeDown == null
-          ? null
-          : (details) {
-              setState(() {
-                _dragOffsetY =
-                    (_dragOffsetY + details.delta.dy).clamp(0.0, 220.0);
-              });
-            },
-      onVerticalDragEnd: widget.onSwipeDown == null
-          ? null
-          : (details) {
-              final velocity = details.primaryVelocity ?? 0;
-              if (_dragOffsetY > 48 || velocity > 150) {
-                setState(() => _dragOffsetY = 0);
-                widget.onSwipeDown!();
-              } else {
-                setState(() => _dragOffsetY = 0);
-              }
-            },
+      onVerticalDragUpdate: (details) {
+        setState(() {
+          _dragOffsetY = (_dragOffsetY + details.delta.dy).clamp(-120.0, 220.0);
+        });
+      },
+      onVerticalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (_dragOffsetY < -36 || velocity < -150) {
+          setState(() {
+            _isExpanded = true;
+            _dragOffsetY = 0;
+          });
+        } else if (_dragOffsetY > 48 || velocity > 150) {
+          if (_isExpanded) {
+            setState(() {
+              _isExpanded = false;
+              _dragOffsetY = 0;
+            });
+          } else {
+            setState(() => _dragOffsetY = 0);
+            widget.onSwipeDown?.call();
+          }
+        } else {
+          setState(() => _dragOffsetY = 0);
+        }
+      },
       onVerticalDragCancel: () => setState(() => _dragOffsetY = 0),
       child: Transform.translate(
-        offset: Offset(0, _dragOffsetY),
+        offset: Offset(0, _dragOffsetY.clamp(0.0, 220.0)),
         child: Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -165,6 +174,16 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                   icon: Icons.error_outline,
                   iconColor: AppColors.iconRed,
                   text: summary.advisoryText,
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: _isExpanded
+                      ? const Padding(
+                          padding: EdgeInsets.only(top: 14),
+                          child: _SwipeFeltButton(),
+                        )
+                      : const SizedBox(width: double.infinity, height: 0),
                 ),
               ],
             ),
@@ -292,5 +311,132 @@ class _SeismicPulsePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SeismicPulsePainter oldDelegate) {
     return oldDelegate.color != color;
+  }
+}
+
+class _SwipeFeltButton extends StatefulWidget {
+  const _SwipeFeltButton();
+
+  @override
+  State<_SwipeFeltButton> createState() => _SwipeFeltButtonState();
+}
+
+class _SwipeFeltButtonState extends State<_SwipeFeltButton> {
+  double _dragOffset = 0;
+  bool _confirmed = false;
+
+  static const double _trackHeight = 48;
+  static const double _thumbSize = 38;
+  static const double _horizontalPadding = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxOffset =
+            (constraints.maxWidth - _thumbSize - (_horizontalPadding * 2))
+                .clamp(0.0, double.infinity);
+        final progress =
+            maxOffset == 0 ? 0.0 : (_dragOffset / maxOffset).clamp(0.0, 1.0);
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Container(
+              height: _trackHeight,
+              decoration: BoxDecoration(
+                color: _confirmed
+                    ? AppColors.primaryBlue.withValues(alpha: 0.85)
+                    : AppColors.primaryBlue.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: _confirmed
+                      ? AppColors.primaryBlue
+                      : AppColors.primaryBlue.withValues(alpha: 0.32),
+                  width: 1.2,
+                ),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(
+                    opacity: _confirmed ? 1.0 : (1.0 - progress * 0.65),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 48),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_confirmed) ...[
+                            const Icon(
+                              Icons.check_circle_outline,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              _confirmed
+                                  ? AppStrings.feltButtonConfirmed
+                                  : AppStrings.feltButtonLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: _confirmed
+                                    ? Colors.white
+                                    : AppColors.primaryBlue,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (!_confirmed)
+                    Positioned(
+                      left: _horizontalPadding + _dragOffset,
+                      child: GestureDetector(
+                        onHorizontalDragUpdate: (details) {
+                          setState(() {
+                            _dragOffset = (_dragOffset + details.delta.dx)
+                                .clamp(0.0, maxOffset);
+                          });
+                        },
+                        onHorizontalDragEnd: (_) {
+                          if (_dragOffset >= maxOffset * 0.7) {
+                            setState(() {
+                              _dragOffset = maxOffset;
+                              _confirmed = true;
+                            });
+                          } else {
+                            setState(() => _dragOffset = 0);
+                          }
+                        },
+                        child: Container(
+                          width: _thumbSize,
+                          height: _thumbSize,
+                          decoration: const BoxDecoration(
+                            color: AppColors.primaryBlue,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.double_arrow_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }

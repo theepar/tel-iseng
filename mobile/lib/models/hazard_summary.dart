@@ -15,6 +15,7 @@ class HazardSummary {
     required this.scaleValue,
     required this.distanceValue,
     this.kind = HazardKind.volcano,
+    this.occurredMinutesAgo = 0,
     this.requiresEvacuation = false,
     this.safeRadiusKm = 7.0,
     this.shelterPoint,
@@ -35,6 +36,7 @@ class HazardSummary {
   final String scaleValue;
   final String distanceValue;
   final HazardKind kind;
+  final int occurredMinutesAgo;
   final bool requiresEvacuation;
   final double safeRadiusKm;
   final LatLng? shelterPoint;
@@ -55,6 +57,7 @@ class HazardSummary {
     scaleValue: AppStrings.sampleScaleValue,
     distanceValue: AppStrings.sampleDistanceValue,
     kind: HazardKind.volcano,
+    occurredMinutesAgo: 3,
     requiresEvacuation: true,
     safeRadiusKm: 7.0,
     shelterPoint: LatLng(-7.6267, 110.4567),
@@ -84,6 +87,7 @@ class HazardSummary {
       scaleValue: 'M 5.2',
       distanceValue: '18.4 km',
       kind: HazardKind.earthquake,
+      occurredMinutesAgo: 180,
       requiresEvacuation: false,
       safeRadiusKm: 0,
     ),
@@ -98,6 +102,7 @@ class HazardSummary {
       scaleValue: 'Tinggi',
       distanceValue: '12.1 km',
       kind: HazardKind.landslide,
+      occurredMinutesAgo: 360,
       requiresEvacuation: true,
       safeRadiusKm: 2.0,
       shelterPoint: LatLng(-7.6820, 110.1620),
@@ -113,4 +118,10 @@ class HazardSummary {
       routeNote: 'Jalur alternatif menghindari tebing rawan longsor.',
     ),
   ];
+
+  static HazardSummary get latestHazard {
+    final sorted = [...sampleHazards]
+      ..sort((a, b) => a.occurredMinutesAgo.compareTo(b.occurredMinutesAgo));
+    return sorted.first;
+  }
 }

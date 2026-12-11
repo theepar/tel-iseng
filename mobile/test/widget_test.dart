@@ -18,8 +18,27 @@ void main() {
     expect(find.text(AppStrings.metricDistanceLabel), findsOneWidget);
     expect(find.text(AppStrings.merapiName), findsOneWidget);
     expect(find.text(AppStrings.merapiLocation), findsOneWidget);
+    expect(find.text(AppStrings.feltButtonLabel), findsNothing);
 
-    // Swipe down on the card to dismiss it back to the full map view
+    // Swipe up on the card to reveal "Saya juga merasakannya"
+    await tester.fling(
+      find.text(AppStrings.merapiName),
+      const Offset(0, -160),
+      800,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.feltButtonLabel), findsOneWidget);
+
+    // Swipe down once to collapse, swipe down again to dismiss
+    await tester.fling(
+      find.text(AppStrings.merapiName),
+      const Offset(0, 200),
+      800,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.feltButtonLabel), findsNothing);
+    expect(find.text(AppStrings.merapiName), findsOneWidget);
+
     await tester.fling(
       find.text(AppStrings.merapiName),
       const Offset(0, 200),
@@ -128,7 +147,16 @@ void main() {
     await tester.pump();
     expect(find.text(AppStrings.historyTitle), findsOneWidget);
     expect(find.text(AppStrings.historySettingsButton), findsOneWidget);
+    expect(find.text(AppStrings.historyFilterNearest), findsOneWidget);
+    expect(
+      find.text('Peringatan Guguran Lava Pijar Gunung Merapi'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text(AppStrings.historyFilterNearest));
+    await tester.pump();
     expect(find.text('Peringatan Banjir Lahar Hujan'), findsOneWidget);
+    expect(find.text('Longsoran Tebing Jalan Lintas'), findsNothing);
 
     await tester.tap(find.text('Peringatan Banjir Lahar Hujan'));
     await tester.pumpAndSettle();

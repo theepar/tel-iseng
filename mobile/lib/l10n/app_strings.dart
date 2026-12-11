@@ -34,6 +34,8 @@ abstract final class AppStrings {
   static const String sampleTimeValue = '3 mnt lalu';
   static const String sampleScaleValue = 'Level III';
   static const String sampleDistanceValue = '7 km';
+  static const String feltButtonLabel = 'Saya juga merasakannya';
+  static const String feltButtonConfirmed = 'Tercatat • Saya juga merasakannya';
 
   static const String sosTitle = 'Sinyal Darurat SOS';
   static const String sosInstruction =
@@ -130,6 +132,7 @@ abstract final class AppStrings {
   static const String historyTitle = 'Riwayat Bencana';
   static const String historySettingsButton = 'Pengaturan';
   static const String historyFilterRecent = 'Terkini (24 Jam)';
+  static const String historyFilterNearest = 'Terdekat (≤ 15 km)';
   static const String historyFilterAll = 'Semua';
   static const String historyFilterVolcano = 'Gunung Api';
   static const String historyFilterEarthquake = 'Gempa';

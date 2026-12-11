@@ -19,7 +19,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final MapController _mapController = MapController();
 
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
-  HazardSummary? _selectedHazard = HazardSummary.sampleHazards.first;
+  HazardSummary? _selectedHazard = HazardSummary.latestHazard;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
