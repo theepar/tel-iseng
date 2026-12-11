@@ -3,14 +3,8 @@
   "info": {
     "title": "Tel-Iseng API",
     "version": "1.0.0",
-    "description": "API backend **Tel-Iseng**, aplikasi siaga bencana (gunung api, gempa, tsunami, gerakan tanah) untuk wilayah `magelang-sleman`. HP menyimpan data untuk dipakai offline dan hanya mengambil perubahan saat ada sinyal.\n\n## Cara pakai\n1. `GET /api/regions`, lalu pilih `slug` wilayah.\n2. `GET /api/regions/{slug}/sync`, lalu simpan semua versi dan cursor di respons. Panggil lagi dengan nilai itu. Balasan `204` berarti tidak ada perubahan.\n3. Unduh peta offline dari `tiles.url`.\n4. Untuk menulis data, daftarkan HP dengan `POST /api/devices/register`, lalu tanda tangani setiap permintaan.\n\n## Tanda tangan\nEndpoint bergembok butuh header `X-Device-Id`, `X-Timestamp` dan `X-Signature`. Tanda tangani enam baris ini dengan ECDSA P-256:\n\n```\ntel-iseng-v1\nPOST\n/api/groups/zhc7gvblwq/messages?after=0\n1797000000\n5se37le5puaqsqvd\n<hex SHA-256 body>\n```\n\nJam HP boleh selisih paling banyak ±5 menit. Satu tanda tangan hanya bisa dipakai sekali.\n\n## Error dan batas\n- Error berbentuk `{\"error\": \"kode\"}`. Pakai `error` untuk logika aplikasi.\n- Terlalu sering mengirim permintaan dibalas `429 rate_limited` dengan header `Retry-After`. Batas umum 240 permintaan per menit per IP. Batas khusus ada di deskripsi endpoint.\n",
-    "contact": {"name": "Tel-Iseng", "url": "https://tel-iseng.my.id"}
+    "description": "API backend **Tel-Iseng**, aplikasi siaga bencana (gunung api, gempa, tsunami, gerakan tanah) untuk wilayah `magelang-sleman`. HP menyimpan data untuk dipakai offline dan hanya mengambil perubahan saat ada sinyal.\n\n## Cara pakai\n1. `GET /api/regions`, lalu pilih `slug` wilayah.\n2. `GET /api/regions/{slug}/sync`, lalu simpan semua versi dan cursor di respons. Panggil lagi dengan nilai itu. Balasan `204` berarti tidak ada perubahan.\n3. Unduh peta offline dari `tiles.url`.\n4. Untuk menulis data, daftarkan HP dengan `POST /api/devices/register`, lalu tanda tangani setiap permintaan.\n\n## Tanda tangan\nEndpoint bergembok butuh header `X-Device-Id`, `X-Timestamp` dan `X-Signature`. Tanda tangani enam baris ini dengan ECDSA P-256:\n\n```\ntel-iseng-v1\nPOST\n/api/groups/zhc7gvblwq/messages?after=0\n1797000000\n5se37le5puaqsqvd\n<hex SHA-256 body>\n```\n\nJam HP boleh selisih paling banyak ±5 menit. Satu tanda tangan hanya bisa dipakai sekali.\n\n## Error dan batas\n- Error berbentuk `{\"error\": \"kode\"}`. Pakai `error` untuk logika aplikasi.\n- Terlalu sering mengirim permintaan dibalas `429 rate_limited` dengan header `Retry-After`. Batas umum 240 permintaan per menit per IP. Batas khusus ada di deskripsi endpoint.\n"
   },
-  "servers": [
-    {"url": "/", "description": "Server yang sedang menampilkan halaman ini"},
-    {"url": "https://tel-iseng.my.id", "description": "Produksi"},
-    {"url": "http://localhost:8090", "description": "Pengembangan lokal"}
-  ],
   "tags": [
     {"name": "Server", "description": "Status proses server dan versi build yang sedang berjalan."},
     {
