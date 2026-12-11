@@ -2,6 +2,7 @@ package magma
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,24 +10,26 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"sync"
+	"strings"
 	"time"
 )
 
 const (
 	keyToken      = "token"
 	keyLoginBlock = "login_block"
+	keyDataSlot   = "data_slot"
+	keyDataBlock  = "data_block"
 
 	loginPath     = "/api/login/stakeholder"
 	loginInterval = time.Hour
-	failBackoff   = 5 * time.Minute
-	tokenMargin   = 2 * time.Minute
-	defaultTTL    = 55 * time.Minute
+	dataInterval  = 5 * time.Second
+	dataBackoff   = time.Minute
 )
 
 var (
 	ErrLoginBlocked = errors.New("magma: login blocked by rate limit")
 	ErrUnauthorized = errors.New("magma: unauthorized")
+	ErrDataBlocked  = errors.New("magma: data requests blocked by rate limit")
 )
 
 type Client struct {
@@ -37,7 +40,8 @@ type Client struct {
 	Cache     *Cache
 	Now       func() time.Time
 
-	mu sync.Mutex
+	wait func(context.Context, time.Duration) error
+	slot chan struct{}
 }
 
 func NewClient(baseURL, appID, secret string, cache *Cache) *Client {
@@ -53,6 +57,8 @@ func NewClient(baseURL, appID, secret string, cache *Cache) *Client {
 		},
 		Cache: cache,
 		Now:   time.Now,
+		wait:  waitFor,
+		slot:  make(chan struct{}, 1),
 	}
 }
 
@@ -62,28 +68,30 @@ type tokenRecord struct {
 }
 
 func (c *Client) token(ctx context.Context) (string, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	now := c.Now()
 	if e, err := c.Cache.Get(ctx, keyToken); err != nil {
 		return "", err
 	} else if e != nil {
 		var rec tokenRecord
-		if json.Unmarshal(e.Value, &rec) == nil && rec.Token != "" && now.Add(tokenMargin).Before(rec.ExpiredAt) {
+		if json.Unmarshal(e.Value, &rec) == nil && rec.Token != "" && c.Now().Before(rec.ExpiredAt) {
 			return rec.Token, nil
 		}
 	}
-	if e, err := c.Cache.Get(ctx, keyLoginBlock); err != nil {
+	if c.AppID == "" || c.SecretKey == "" {
+		return "", ErrUnauthorized
+	}
+	if allowed, err := c.Cache.reserve(ctx, keyLoginBlock, loginInterval); err != nil {
 		return "", err
-	} else if e != nil && now.Before(e.FreshUntil) {
+	} else if !allowed {
 		return "", ErrLoginBlocked
 	}
 	return c.login(ctx)
 }
 
-func (c *Client) block(ctx context.Context, until time.Time) {
-	c.Cache.Put(ctx, keyLoginBlock, []byte("{}"), until, until.Add(time.Minute))
+func (c *Client) block(ctx context.Context, key, retryHeader string, fallback time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	now := c.Now()
+	return c.Cache.extend(ctx, key, now.Add(retryAfter(retryHeader, now, fallback)))
 }
 
 func (c *Client) login(ctx context.Context) (string, error) {
@@ -102,42 +110,112 @@ func (c *Client) login(ctx context.Context) (string, error) {
 		return "", errors.New("magma login: request failed")
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
-	now := c.Now()
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
-		c.block(ctx, now.Add(retryAfter(resp.Header.Get("Retry-After"), loginInterval)))
+		if err := c.block(ctx, keyLoginBlock, resp.Header.Get("Retry-After"), loginInterval); err != nil {
+			return "", err
+		}
 		return "", ErrLoginBlocked
 	case resp.StatusCode >= 300:
-
-		c.block(ctx, now.Add(failBackoff))
 		return "", fmt.Errorf("magma login: HTTP %d", resp.StatusCode)
 	}
 
 	var doc any
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return "", fmt.Errorf("magma login: bad JSON: %w", err)
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&doc); err != nil {
+		return "", errors.New("magma login: invalid JSON")
 	}
 	tok := findString(doc, "token", "access_token")
 	if tok == "" {
-		c.block(ctx, now.Add(failBackoff))
 		return "", errors.New("magma login: no token in response")
 	}
-	exp, ok := parseTime(findString(doc, "expired_at", "expires_at", "expire_at"))
-	if !ok || !exp.After(now) {
-		exp = now.Add(defaultTTL)
-	}
 
-	rec, _ := json.Marshal(tokenRecord{Token: tok, ExpiredAt: exp})
-	if err := c.Cache.Put(ctx, keyToken, rec, exp, exp); err != nil {
-		return "", err
+	claims := readTokenTimes(tok)
+	exp := time.Unix(claims.Expires, 0)
+	if claims.Expires == 0 {
+		exp = loginExpiry(findString(doc, "expired_at", "expires_at", "expire_at"))
 	}
-	c.block(ctx, now.Add(loginInterval))
-	return tok, nil
+	if !exp.After(c.Now()) {
+		return "", errors.New("magma login: missing or expired token expiry")
+	}
+	return tok, c.Cache.storeToken(ctx, tok, exp)
+}
+
+func loginExpiry(date string) time.Time {
+	if exp, err := time.Parse(time.RFC3339, date); err == nil {
+		return exp
+	}
+	for _, layout := range []string{time.DateTime, time.DateOnly} {
+		if day, err := time.Parse(layout, date); err == nil {
+			// A MAGMA expiry date without timezone includes that full UTC day.
+			return day.Truncate(24*time.Hour).AddDate(0, 0, 1)
+		}
+	}
+	return time.Time{}
+}
+
+type tokenTimes struct {
+	Expires int64 `json:"exp"`
+	Issued  int64 `json:"iat"`
+}
+
+func readTokenTimes(token string) tokenTimes {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 || parts[0] == "" || parts[2] == "" {
+		return tokenTimes{}
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return tokenTimes{}
+	}
+	var times tokenTimes
+	if json.Unmarshal(payload, &times) != nil {
+		return tokenTimes{}
+	}
+	return times
+}
+
+func (c *Cache) storeToken(ctx context.Context, token string, expires time.Time) error {
+	rec, err := json.Marshal(tokenRecord{Token: token, ExpiredAt: expires})
+	if err != nil {
+		return err
+	}
+	return c.Put(ctx, keyToken, rec, expires, expires)
+}
+
+func (c *Cache) ImportToken(ctx context.Context, token string) error {
+	token = strings.TrimSpace(token)
+	times := readTokenTimes(token)
+	now := c.Now()
+	expires := time.Unix(times.Expires, 0)
+	if strings.ContainsAny(token, " \t\r\n") || !expires.After(now) {
+		return errors.New("expected an unexpired MAGMA bearer token")
+	}
+	issued := time.Unix(times.Issued, 0)
+	if times.Issued <= 0 || issued.After(now) {
+		issued = now
+	}
+	if until := issued.Add(loginInterval); until.After(now) {
+		if err := c.extend(ctx, keyLoginBlock, until); err != nil {
+			return err
+		}
+	}
+	return c.storeToken(ctx, token, expires)
 }
 
 func (c *Client) Get(ctx context.Context, path string, query url.Values) (any, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case c.slot <- struct{}{}:
+		defer func() { <-c.slot }()
+	}
+
+	if blocked, err := c.Cache.Get(ctx, keyDataBlock); err != nil {
+		return nil, err
+	} else if blocked != nil {
+		return nil, ErrDataBlocked
+	}
 	tok, err := c.token(ctx)
 	if err != nil {
 		return nil, err
@@ -152,7 +230,9 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values) (any, e
 	}
 	req.Header.Set("Authorization", "Bearer "+tok)
 	req.Header.Set("Accept", "application/json")
-
+	if err := c.waitForDataSlot(ctx); err != nil {
+		return nil, err
+	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("magma %s: %w", path, err)
@@ -161,9 +241,15 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values) (any, e
 
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
-
-		c.Cache.Delete(ctx, keyToken)
+		if err := c.Cache.Delete(ctx, keyToken); err != nil {
+			return nil, err
+		}
 		return nil, ErrUnauthorized
+	case resp.StatusCode == http.StatusTooManyRequests:
+		if err := c.block(ctx, keyDataBlock, resp.Header.Get("Retry-After"), dataBackoff); err != nil {
+			return nil, err
+		}
+		return nil, ErrDataBlocked
 	case resp.StatusCode >= 300:
 		return nil, fmt.Errorf("magma %s: HTTP %d", path, resp.StatusCode)
 	}
@@ -177,12 +263,46 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values) (any, e
 	return doc, nil
 }
 
-func retryAfter(h string, fallback time.Duration) time.Duration {
-	if s, err := strconv.Atoi(h); err == nil && s > 0 {
+func (c *Client) waitForDataSlot(ctx context.Context) error {
+	for {
+		if blocked, err := c.Cache.Get(ctx, keyDataBlock); err != nil {
+			return err
+		} else if blocked != nil {
+			return ErrDataBlocked
+		}
+		allowed, err := c.Cache.reserve(ctx, keyDataSlot, dataInterval)
+		if err != nil || allowed {
+			return err
+		}
+		entry, err := c.Cache.Get(ctx, keyDataSlot)
+		if err != nil {
+			return err
+		}
+		if entry != nil {
+			if err := c.wait(ctx, entry.FreshUntil.Sub(c.Now())); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func waitFor(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func retryAfter(h string, now time.Time, fallback time.Duration) time.Duration {
+	if s, err := strconv.ParseInt(h, 10, 32); err == nil && s > 0 {
 		return time.Duration(s) * time.Second
 	}
 	if t, err := http.ParseTime(h); err == nil {
-		if d := time.Until(t); d > 0 {
+		if d := t.Sub(now); d > 0 {
 			return d
 		}
 	}

@@ -5,18 +5,17 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 )
 
 var (
-	keysCode        = []string{"code", "ga_code", "kode", "volcano_code"}
-	keysName        = []string{"name", "nama", "ga_nama_gapi", "volcano_name", "gunung_api"}
-	keysLevel       = []string{"level", "status_level", "activity_level", "cu_status", "status"}
+	keysCode        = []string{"code", "ga_code", "code_ga", "kode", "volcano_code"}
+	keysName        = []string{"name", "nama", "ga_nama_gapi", "nama_gunung_api", "volcano_name", "gunung_api"}
+	keysLevel       = []string{"level", "ga_status", "status_level", "activity_level", "cu_status", "status"}
 	keysSince       = []string{"since", "status_date", "date", "tanggal", "updated_at"}
 	keysLat         = []string{"latitude", "lat", "ga_lat_gapi"}
 	keysLng         = []string{"longitude", "lng", "lon", "ga_lon_gapi"}
 	keysID          = []string{"id", "uuid", "noticenumber", "notice_number"}
-	keysDatetime    = []string{"datetime", "date_time", "waktu", "date", "tanggal", "created_at"}
+	keysDatetime    = []string{"iso_datetime", "local_datetime", "datetime", "date_time", "waktu", "date", "tanggal", "created_at"}
 	keysRekomendasi = []string{"rekomendasi", "recommendation", "rekomendasi_text"}
 	keysMagnitude   = []string{"magnitude", "magnitudo", "mag"}
 	keysDepth       = []string{"kedalaman", "depth"}
@@ -149,21 +148,18 @@ func findString(v any, keys ...string) string {
 	return ""
 }
 
-var jakarta = time.FixedZone("WIB", 7*3600)
-
-func parseTime(s string) (time.Time, bool) {
-	if s == "" {
-		return time.Time{}, false
-	}
-	if t, err := time.Parse(time.RFC3339, s); err == nil {
-		return t, true
-	}
-	for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02"} {
-		if t, err := time.ParseInLocation(layout, s, jakarta); err == nil {
-			return t, true
+func recommendations(m map[string]any) string {
+	v, _ := lookup(m, keysRekomendasi)
+	if items, ok := v.([]any); ok {
+		var lines []string
+		for _, item := range items {
+			if line, ok := item.(string); ok && strings.TrimSpace(line) != "" {
+				lines = append(lines, strings.TrimSpace(line))
+			}
 		}
+		return strings.Join(lines, "\n")
 	}
-	return time.Time{}, false
+	return str(m, keysRekomendasi)
 }
 
 var (

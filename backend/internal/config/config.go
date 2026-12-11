@@ -34,7 +34,7 @@ type Config struct {
 var deviceIDPattern = regexp.MustCompile(`^[a-z2-7]{16}$`)
 
 func (c Config) MagmaEnabled() bool {
-	return c.MagmaBaseURL != "" && c.MagmaAppID != "" && c.MagmaSecretKey != ""
+	return c.MagmaBaseURL != ""
 }
 
 func Load(envFile string) (Config, error) {

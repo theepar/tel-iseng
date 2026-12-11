@@ -134,11 +134,19 @@ Ringkasan publik menghitung SOS yang masuk dalam 24 jam terakhir. Di klien, tamp
 
 ### MAGMA dan peringatan
 
-Proxy menyajikan status gunung api, kejadian letusan, gempa dan potensi tsunami, serta gerakan tanah. Cache status berlaku 3 menit dan cache VAR 10 menit. Saat salah satu sumber gagal, respons bisa memuat `partial: true`. Cache lama dapat dikirim dengan `stale: true` hingga masa retensinya habis.
+Backend mengambil status gunung api, kejadian letusan, gempa dan potensi tsunami, serta gerakan tanah. Poll status berjalan tiap 3 menit secara bawaan. Permintaan status membaca snapshot SQLite. Cache VAR per gunung berlaku 10 menit. Respons dapat memuat `partial: true` saat salah satu sumber gagal atau `stale: true` saat snapshot sudah melewati masa segar. Data cache dan peringatan disimpan hingga 24 jam.
 
-Backend menyimpan token di SQLite agar bisa dipakai lagi setelah restart. Login ulang dibatasi dan mengikuti `Retry-After` saat MAGMA mengembalikan HTTP `429`. Retensi status dan VAR paling lama 24 jam. Peringatan juga kedaluwarsa setelah 24 jam. Hapus cache MAGMA dan peringatan dengan `server purge-magma`.
+Set `MAGMA_BASE_URL=https://vsi.esdm.go.id/data` di environment backend. Jika sudah memiliki token, impor nilainya lewat stdin ke database yang dipakai backend. Dari direktori `backend/` di PowerShell:
 
-Login MAGMA memakai query parameter sesuai dokumentasi. Backend hanya mengirim kredensial lewat HTTPS dan menolak redirect. Uji live terakhir mendapat HTTP `401`. Kredensial dan pemetaan field masih perlu diverifikasi dengan respons MAGMA. Sumber data PVMBG / MAGMA Indonesia. [Koleksi MAGMA](https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW)
+```powershell
+$magmaToken = Read-Host 'MAGMA bearer token' -AsSecureString
+[System.Net.NetworkCredential]::new('', $magmaToken).Password | go run ./cmd/server magma-import-token
+Remove-Variable magmaToken
+```
+
+Jika menjalankan backend dengan Docker, ganti `go run ./cmd/server magma-import-token` dengan `docker compose run --rm -T api magma-import-token` agar token masuk ke volume SQLite yang sama. SQLite menyimpan token sampai kedaluwarsa. Isi `MAGMA_APP_ID` dan `MAGMA_SECRET_KEY` di environment backend bila backend perlu login otomatis.
+
+Backend memberi jarak minimal 5 detik antar-GET dan membatasi satu percobaan login per jam, termasuk saat percobaan gagal. Batas tersimpan di SQLite dan diperpanjang sesuai `Retry-After` saat menerima HTTP `429`. Gunakan satu backend aktif dan satu database persisten per kredensial. `server purge-magma` menghapus snapshot, VAR, dan peringatan. Token dan batas login tetap ada. [Koleksi MAGMA](https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW)
 
 Status, VAR, dan daftar peringatan memakai tanda tangan perangkat. Daftarkan ID perangkat tim di `MAGMA_ALLOWED_DEVICE_IDS`. Daftar kosong menolak semua perangkat. Kunci publik verifikasi peringatan tetap tersedia di `/api/alerts/public-key`.
 
@@ -186,7 +194,8 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `DATA_DIR` | `data` | Direktori paket wilayah dan tile. |
 | `DATA_KEY` | Wajib | Kunci enkripsi rahasia kelompok. |
 | `SIGNING_KEY` | Wajib | Seed Ed25519 untuk menandatangani peringatan. |
-| `MAGMA_BASE_URL`, `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Konfigurasi upstream MAGMA di backend. URL harus HTTPS. Bila belum lengkap, status dan VAR mengembalikan HTTP `503`. |
+| `MAGMA_BASE_URL` | Kosong | URL HTTPS upstream MAGMA. Isi `https://vsi.esdm.go.id/data` untuk mengaktifkan integrasi. |
+| `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Kredensial untuk login otomatis setelah token tidak tersedia. Backend dapat memakai token yang diimpor tanpa kedua nilai ini. |
 | `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca data MAGMA dan peringatan. Pisahkan dengan koma. |
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
 | `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. |

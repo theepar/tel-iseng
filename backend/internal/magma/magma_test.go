@@ -6,11 +6,13 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,13 +22,15 @@ import (
 )
 
 type fakeMagma struct {
-	mu         sync.Mutex
-	logins     int
-	loginCode  int
-	down       bool
-	merLevel   int
-	quakeID    string
-	tokenCalls map[string]int
+	mu        sync.Mutex
+	logins    int
+	loginCode int
+	dataCode  int
+	dataCalls []time.Time
+	now       func() time.Time
+	down      bool
+	merLevel  int
+	quakeID   string
 }
 
 func (f *fakeMagma) handler() http.Handler {
@@ -35,16 +39,18 @@ func (f *fakeMagma) handler() http.Handler {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		query := r.URL.Query()
+		f.logins++
 		if f.loginCode == http.StatusTooManyRequests {
-			w.Header().Set("Retry-After", "3600")
-			w.WriteHeader(429)
+			w.Header().Set("Retry-After", "7200")
+		}
+		if f.loginCode != 0 {
+			w.WriteHeader(f.loginCode)
 			return
 		}
 		if query.Get("app_id") != "app" || query.Get("secret_key") != "secret" {
 			w.WriteHeader(401)
 			return
 		}
-		f.logins++
 		json.NewEncoder(w).Encode(map[string]any{
 			"success": true,
 			"data":    map[string]any{"token": "tok-1", "expired_at": "2099-01-01T00:00:00Z"},
@@ -53,61 +59,61 @@ func (f *fakeMagma) handler() http.Handler {
 	auth := func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			f.mu.Lock()
-			down := f.down
+			f.dataCalls = append(f.dataCalls, f.now())
+			down, dataCode := f.down, f.dataCode
 			f.mu.Unlock()
+			if dataCode == http.StatusTooManyRequests {
+				w.Header().Set("Retry-After", "90")
+				w.WriteHeader(dataCode)
+				return
+			}
 			if down {
 				w.WriteHeader(503)
 				return
 			}
-			if r.Header.Get("Authorization") != "Bearer tok-1" {
+			if token := r.Header.Get("Authorization"); token != "Bearer tok-1" && !strings.HasSuffix(token, ".test") {
 				w.WriteHeader(401)
 				return
 			}
 			next(w, r)
 		}
 	}
-	mux.HandleFunc("GET /api/v2/volcano/list/status-date", auth(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/v2/volcano/list", auth(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		lvl := f.merLevel
 		f.mu.Unlock()
-		io.WriteString(w, `{"data":[
-			{"code":"MER","name":"Merapi","level":`+itoa(lvl)+`,"date":"2026-12-10"},
-			{"code":"SEM","name":"Semeru","level":"Level III (Siaga)","date":"2026-11-01"},
-			{"code":"TAN","name":"Tangkuban Parahu","level":1,"date":"2020-01-01"}
-		]}`)
-	}))
-	mux.HandleFunc("GET /api/v2/volcano/list", auth(func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"data":[
-			{"code":"MER","latitude":-7.5407,"longitude":110.4457},
-			{"code":"SEM","latitude":-8.1077,"longitude":112.9224}
-		]}`)
+		fmt.Fprintf(w, `[
+			{"ga_code":"MER","ga_nama_gapi":"Merapi","ga_status":%d,"since":{"date":"2026-12-10"},"ga_lat_gapi":-7.5407,"ga_lon_gapi":110.4457},
+			{"ga_code":"SEM","ga_nama_gapi":"Semeru","ga_status":3,"ga_lat_gapi":-8.1077,"ga_lon_gapi":112.9224},
+			{"ga_code":"TAN","ga_nama_gapi":"Tangkuban Parahu","ga_status":1}
+		]`, lvl)
 	}))
 	mux.HandleFunc("GET /api/v2/volcano/var/{code}", auth(func(w http.ResponseWriter, r *http.Request) {
 		rek := map[string]string{
 			"MER": "Masyarakat agar tidak beraktivitas dalam radius 3 km dan sektor selatan radius 7 km dari puncak.",
 			"SEM": "Tidak beraktivitas dalam radius 5 km dari kawah.",
 		}[r.PathValue("code")]
-		json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{
-			"name": "X", "laporan_terakhir": map[string]any{"rekomendasi": rek},
-		}})
+		json.NewEncoder(w).Encode(map[string]any{"data": []any{map[string]any{
+			"gunung_api":       map[string]any{"nama": r.PathValue("code"), "status": 3},
+			"laporan_terakhir": map[string]any{"rekomendasi": rek},
+		}}})
 	}))
 	mux.HandleFunc("GET /api/v2/volcano/ven/latest", auth(func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"data":{"id":"ven-1","code":"SEM","datetime":"2026-12-11 06:00:00","rekomendasi":"r"}}`)
+		io.WriteString(w, `{"data":{"id":"ven-1","code_ga":"SEM","iso_datetime":"2026-12-11T06:00:00+07:00","rekomendasi":"r"}}`)
 	}))
 	mux.HandleFunc("GET /api/v2/earthquake-tsunami/latest", auth(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		id := f.quakeID
 		f.mu.Unlock()
-		io.WriteString(w, `{"data":[{"id":"`+id+`","datetime":"2026-12-11 05:00:00","magnitudo":"5,2","kedalaman":"10 km",
-			"latitude":-8.2,"longitude":110.1,"berpotensi_tsunami":"Tidak berpotensi tsunami"}]}`)
+		io.WriteString(w, `{"data":{"id":"`+id+`","local_datetime":"2026-12-11 05:00:00","magnitude":5.2,"kedalaman":10,
+			"latitude":-8.2,"longitude":110.1,"berpotensi_tsunami":false}}`)
 	}))
 	mux.HandleFunc("GET /api/v2/ground-movement/latest", auth(func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"data":{"id":"gm-1","datetime":"2026-12-09","kabupaten_kota":"Kab. Magelang","lat":-7.5,"lng":110.2}}`)
+		io.WriteString(w, `{"data":{"laporan":{"id":"gm-1","iso_datetime":"2026-12-09T00:00:00+07:00"},
+			"rekomendasi":["First recommendation","Second recommendation"]}}`)
 	}))
 	return mux
 }
-
-func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
 type env struct {
 	db   *sql.DB
@@ -124,6 +130,7 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(func() { db.Close() })
 	e := &env{db: db, fake: &fakeMagma{merLevel: 2, quakeID: "eq-1"}, now: time.Unix(1_765_436_400, 0)}
+	e.fake.now = e.clock
 	e.srv = httptest.NewServer(e.fake.handler())
 	t.Cleanup(e.srv.Close)
 	return e
@@ -136,6 +143,10 @@ func (e *env) client() *Client {
 	cache.Now = e.clock
 	c := NewClient(e.srv.URL, "app", "secret", cache)
 	c.Now = e.clock
+	c.wait = func(ctx context.Context, delay time.Duration) error {
+		e.now = e.now.Add(delay)
+		return ctx.Err()
+	}
 	return c
 }
 
@@ -173,10 +184,10 @@ func TestLoginRateLimitRespected(t *testing.T) {
 	if _, err := c.Get(ctx, pathVolcanoList, nil); err != ErrLoginBlocked {
 		t.Fatalf("still blocked: %v", err)
 	}
-	if e.fake.logins != 0 {
+	if e.fake.logins != 1 {
 		t.Fatal("must not login while blocked")
 	}
-	e.now = e.now.Add(31 * time.Minute)
+	e.now = e.now.Add(91 * time.Minute)
 	if _, err := c.Get(ctx, pathVolcanoList, nil); err != nil {
 		t.Fatalf("after Retry-After: %v", err)
 	}
@@ -196,9 +207,61 @@ func TestNoSecondLoginWithinHour(t *testing.T) {
 	}
 }
 
+func TestFailedLoginReservesHourAcrossRestart(t *testing.T) {
+	e := newEnv(t)
+	e.fake.loginCode = http.StatusUnauthorized
+	if _, err := e.client().Get(ctx, pathVolcanoList, nil); err == nil {
+		t.Fatal("expected login failure")
+	}
+	e.now = e.now.Add(59 * time.Minute)
+	if _, err := e.client().Get(ctx, pathVolcanoList, nil); err != ErrLoginBlocked {
+		t.Fatalf("want ErrLoginBlocked, got %v", err)
+	}
+	if e.fake.logins != 1 {
+		t.Fatalf("logins = %d, want 1", e.fake.logins)
+	}
+}
+
+func TestImportedTokenAndDataCooldownAcrossRestart(t *testing.T) {
+	e := newEnv(t)
+	c := e.client()
+	payload := fmt.Sprintf(`{"iat":%d,"exp":%d}`, e.now.Unix(), e.now.Add(2*time.Hour).Unix())
+	token := "header." + base64.RawURLEncoding.EncodeToString([]byte(payload)) + ".test"
+	if err := c.Cache.ImportToken(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	c.AppID, c.SecretKey = "", ""
+	if _, err := c.Get(ctx, pathVolcanoList, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.fake.dataCode = http.StatusTooManyRequests
+	if _, err := e.client().Get(ctx, pathVenLatest, nil); err != ErrDataBlocked {
+		t.Fatalf("want ErrDataBlocked, got %v", err)
+	}
+	if len(e.fake.dataCalls) != 2 || e.fake.dataCalls[1].Sub(e.fake.dataCalls[0]) < dataInterval {
+		t.Fatalf("data requests issued too close together: %v", e.fake.dataCalls)
+	}
+	e.fake.dataCode = 0
+	e.now = e.now.Add(89 * time.Second)
+	if _, err := e.client().Get(ctx, pathVenLatest, nil); err != ErrDataBlocked {
+		t.Fatalf("want persisted data cooldown, got %v", err)
+	}
+	e.now = e.now.Add(time.Second)
+	if _, err := e.client().Get(ctx, pathVenLatest, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.fake.dataCalls) != 3 || e.fake.logins != 0 {
+		t.Fatalf("data calls = %d, logins = %d", len(e.fake.dataCalls), e.fake.logins)
+	}
+}
+
 func TestStatusAggregation(t *testing.T) {
 	e := newEnv(t)
-	st, err := e.aggregator().Status(ctx)
+	a := e.aggregator()
+	if _, err := a.refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	st, err := a.Status(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,25 +275,32 @@ func TestStatusAggregation(t *testing.T) {
 	if sem.Code != "SEM" || sem.Level != 3 || sem.Status != "Siaga" || *sem.DangerRadiusKm != 5 {
 		t.Fatalf("SEM = %+v", sem)
 	}
-	if mer.Code != "MER" || mer.Level != 2 || *mer.DangerRadiusKm != 7 || mer.Lat == nil || *mer.Lat != -7.5407 {
+	if mer.Code != "MER" || mer.Level != 2 || mer.DangerRadiusKm == nil || *mer.DangerRadiusKm != 7 || mer.Lat == nil || *mer.Lat != -7.5407 || mer.Since != "2026-12-10" {
 		t.Fatalf("MER = %+v", mer)
 	}
 	q := st.LatestEarthquake
 	if q == nil || q.ID != "eq-1" || *q.Magnitude != 5.2 || q.BerpotensiTsunami {
 		t.Fatalf("quake = %+v", q)
 	}
-	if st.LatestEruption == nil || st.LatestEruption.ID != "ven-1" {
+	if st.LatestEruption == nil || st.LatestEruption.ID != "ven-1" || st.LatestEruption.Code != "SEM" {
 		t.Fatalf("eruption = %+v", st.LatestEruption)
 	}
-	if g := st.LatestGroundMovement; g == nil || g.KabupatenKota != "Kab. Magelang" {
+	if g := st.LatestGroundMovement; g == nil || g.ID != "gm-1" || g.Rekomendasi != "First recommendation\nSecond recommendation" {
 		t.Fatalf("ground movement = %+v", g)
+	}
+	before := len(e.fake.dataCalls)
+	if _, err := e.aggregator().refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Status(ctx); err != nil || len(e.fake.dataCalls) != before {
+		t.Fatal("reads and restarts must reuse the saved snapshot")
 	}
 }
 
 func TestStatusServesStaleWhenMagmaDown(t *testing.T) {
 	e := newEnv(t)
 	a := e.aggregator()
-	if _, err := a.Status(ctx); err != nil {
+	if _, err := a.refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
 	e.fake.down = true
@@ -322,7 +392,9 @@ func TestParseLevel(t *testing.T) {
 func TestPurgeKeepsToken(t *testing.T) {
 	e := newEnv(t)
 	a := e.aggregator()
-	a.Status(ctx)
+	if _, err := a.refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
 	n, err := a.Cache.PurgeData(ctx)
 	if err != nil || n == 0 {
 		t.Fatalf("purge: %d %v", n, err)

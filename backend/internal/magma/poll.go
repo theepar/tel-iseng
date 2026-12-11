@@ -44,8 +44,8 @@ func DiffAlerts(prev, next *Status) []alerts.Alert {
 
 func (a *Aggregator) PollOnce(ctx context.Context, store *alerts.Store) error {
 	prev := a.Previous(ctx)
-	next, err := a.refresh(ctx, true)
-	if err != nil {
+	next, err := a.refresh(ctx)
+	if err != nil || next == nil {
 		return err
 	}
 	for _, al := range DiffAlerts(prev, next) {

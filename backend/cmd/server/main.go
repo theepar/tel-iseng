@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -46,6 +47,8 @@ func main() {
 		err = checkData()
 	case "purge-magma":
 		err = purgeMagma(log)
+	case "magma-import-token":
+		err = importMagmaToken(os.Stdin)
 	case "shelters":
 		err = shelterCommand(os.Args[2:])
 	case "healthcheck":
@@ -89,10 +92,13 @@ func serve(log *slog.Logger) error {
 	var agg *magma.Aggregator
 	if cfg.MagmaEnabled() {
 		client := magma.NewClient(cfg.MagmaBaseURL, cfg.MagmaAppID, cfg.MagmaSecretKey, cache)
-		agg = &magma.Aggregator{API: client, Cache: cache, Log: log, Now: time.Now, RegionCodes: regions.VolcanoCodes()}
+		agg = &magma.Aggregator{
+			API: client, Cache: cache, Log: log, Now: time.Now,
+			RegionCodes: regions.VolcanoCodes(), PollEvery: cfg.MagmaPollEvery,
+		}
 		go agg.Poll(ctx, cfg.MagmaPollEvery, alertStore)
 	} else {
-		log.Warn("MAGMA credentials not set: /api/magma/* disabled")
+		log.Warn("MAGMA base URL not set: /api/magma/* disabled")
 	}
 
 	go cleanupLoop(ctx, log, cache, alertStore, groupSvc, chatSvc)
@@ -215,6 +221,31 @@ func purgeMagma(log *slog.Logger) error {
 	}
 	log.Info("purged MAGMA data", "cache_rows", n1, "alerts", n2)
 	return nil
+}
+
+func importMagmaToken(input io.Reader) error {
+	const maxTokenSize = 8192
+	token, err := io.ReadAll(io.LimitReader(input, maxTokenSize+1))
+	if err != nil {
+		return err
+	}
+	if len(token) > maxTokenSize {
+		return errors.New("MAGMA bearer token exceeds maximum length")
+	}
+	cfg, err := config.Load(".env")
+	if err != nil {
+		return err
+	}
+	if !cfg.MagmaEnabled() {
+		return errors.New("set MAGMA_BASE_URL before importing a token")
+	}
+	ctx := context.Background()
+	db, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return magma.NewCache(db).ImportToken(ctx, string(token))
 }
 
 // healthcheck exits non-zero unless the local server answers /healthz. The

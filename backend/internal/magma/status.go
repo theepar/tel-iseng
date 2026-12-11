@@ -17,16 +17,17 @@ import (
 const (
 	Source = "PVMBG / MAGMA Indonesia"
 
-	keyStatus   = "status"
-	keyVarPref  = "var:"
-	StatusFresh = 3 * time.Minute
-	VarFresh    = 10 * time.Minute
+	keyStatus        = "status"
+	keyStatusAttempt = "status_attempt"
+	keyVarPref       = "var:"
+	keyVarAttempt    = "var_attempt:"
+	StatusFresh      = 3 * time.Minute
+	VarFresh         = 10 * time.Minute
 
 	Retain = 24 * time.Hour
 
 	maxVarCalls = 12
 
-	pathStatusDate     = "/api/v2/volcano/list/status-date"
 	pathVolcanoList    = "/api/v2/volcano/list"
 	pathVar            = "/api/v2/volcano/var/"
 	pathVenLatest      = "/api/v2/volcano/ven/latest"
@@ -45,54 +46,54 @@ type Aggregator struct {
 	Now   func() time.Time
 
 	RegionCodes []string
+	PollEvery   time.Duration
 
-	mu sync.Mutex
+	mu    sync.Mutex
+	varMu sync.Mutex
 }
 
 var ErrNoData = errors.New("magma: no data available")
 
 func (a *Aggregator) Status(ctx context.Context) (*Status, error) {
-	if st, fresh := a.cachedStatus(ctx); st != nil && fresh {
+	if st, fresh := a.cachedStatus(ctx); st != nil {
+		st.Stale = !fresh
 		return st, nil
 	}
-	st, err := a.Refresh(ctx)
-	if err == nil {
-		return st, nil
-	}
-	if cached, _ := a.cachedStatus(ctx); cached != nil {
-		cached.Stale = true
-		return cached, nil
-	}
-	return nil, err
+	return nil, ErrNoData
 }
 
 func (a *Aggregator) cachedStatus(ctx context.Context) (*Status, bool) {
+	st, entry := a.readStatus(ctx)
+	return st, entry != nil && entry.Fresh(a.Now())
+}
+
+func (a *Aggregator) readStatus(ctx context.Context) (*Status, *Entry) {
 	e, err := a.Cache.Get(ctx, keyStatus)
 	if err != nil || e == nil {
-		return nil, false
+		return nil, nil
 	}
 	var st Status
 	if json.Unmarshal(e.Value, &st) != nil {
-		return nil, false
+		return nil, nil
 	}
-	return &st, e.Fresh(a.Now())
+	return &st, e
 }
 
-func (a *Aggregator) Refresh(ctx context.Context) (*Status, error) {
-	return a.refresh(ctx, false)
-}
-
-func (a *Aggregator) refresh(ctx context.Context, force bool) (*Status, error) {
+func (a *Aggregator) refresh(ctx context.Context) (*Status, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	if st, fresh := a.cachedStatus(ctx); !force && st != nil && fresh {
-		return st, nil
+	prev, prevEntry := a.readStatus(ctx)
+	interval := max(a.PollEvery, time.Minute)
+	if a.PollEvery == 0 {
+		interval = StatusFresh
 	}
-	prev, _ := a.cachedStatus(ctx)
+	allowed, err := a.Cache.reserve(ctx, keyStatusAttempt, interval)
+	if err != nil || !allowed {
+		return nil, err
+	}
 
-	now := a.Now()
-	st := &Status{FetchedAt: now.UTC(), ExpiresAt: now.Add(StatusFresh).UTC(), Source: Source}
+	st := &Status{Source: Source}
 	failures := 0
 	fail := func(what string, err error) {
 		failures++
@@ -100,8 +101,9 @@ func (a *Aggregator) refresh(ctx context.Context, force bool) (*Status, error) {
 		a.Log.Warn("magma fetch failed", "source", what, "err", err)
 	}
 
-	if levels, err := a.volcanoLevels(ctx); err != nil {
-		fail("volcano", err)
+	levels, levelErr := a.volcanoLevels(ctx)
+	if levelErr != nil {
+		fail("volcano", levelErr)
 		if prev != nil {
 			st.VolcanoLevels = prev.VolcanoLevels
 		}
@@ -142,9 +144,19 @@ func (a *Aggregator) refresh(ctx context.Context, force bool) (*Status, error) {
 	if st.VolcanoLevels == nil {
 		st.VolcanoLevels = []VolcanoLevel{}
 	}
+	if levelErr == nil {
+		a.enrichVolcanoLevels(ctx, st.VolcanoLevels)
+	}
 
+	now := a.Now()
+	st.FetchedAt = now.UTC()
+	st.ExpiresAt = now.Add(interval).UTC()
+	retainUntil := now.Add(Retain)
+	if failures > 0 && prevEntry != nil {
+		retainUntil = prevEntry.ExpiresAt
+	}
 	b, _ := json.Marshal(st)
-	if err := a.Cache.Put(ctx, keyStatus, b, now.Add(StatusFresh), now.Add(Retain)); err != nil {
+	if err := a.Cache.Put(ctx, keyStatus, b, st.ExpiresAt, retainUntil); err != nil {
 		return nil, err
 	}
 	return st, nil
@@ -156,13 +168,17 @@ func (a *Aggregator) Previous(ctx context.Context) *Status {
 }
 
 func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) {
-	doc, err := a.API.Get(ctx, pathStatusDate, nil)
+	doc, err := a.API.Get(ctx, pathVolcanoList, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	var levels []VolcanoLevel
-	for _, m := range asList(doc) {
+	rows, ok := unwrap(doc).([]any)
+	if !ok {
+		return nil, errors.New("magma volcano list: expected an array")
+	}
+	levels := make([]VolcanoLevel, 0, len(rows))
+	for _, m := range asList(rows) {
 		code := str(m, keysCode)
 		if code == "" {
 			continue
@@ -170,35 +186,29 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 		lv, _ := lookup(m, keysLevel)
 		level := parseLevel(lv)
 
-		if level < 2 && !slices.Contains(a.RegionCodes, code) {
+		if level == 0 || (level < 2 && !slices.Contains(a.RegionCodes, code)) {
 			continue
+		}
+		since := str(m, keysSince)
+		if since == "" {
+			since = str(obj(m, []string{"since"}), []string{"date"})
 		}
 		levels = append(levels, VolcanoLevel{
 			Code:   code,
 			Name:   str(m, keysName),
 			Level:  level,
 			Status: LevelNames[level],
-			Since:  str(m, keysSince),
+			Since:  since,
 			Lat:    num(m, keysLat),
 			Lng:    num(m, keysLng),
 		})
 	}
 
-	if slices.ContainsFunc(levels, func(v VolcanoLevel) bool { return v.Lat == nil }) {
-		if list, err := a.API.Get(ctx, pathVolcanoList, nil); err == nil {
-			coords := map[string][2]*float64{}
-			for _, m := range asList(list) {
-				coords[str(m, keysCode)] = [2]*float64{num(m, keysLat), num(m, keysLng)}
-			}
-			for i := range levels {
-				if c, ok := coords[levels[i].Code]; ok && levels[i].Lat == nil {
-					levels[i].Lat, levels[i].Lng = c[0], c[1]
-				}
-			}
-		}
-	}
-
 	slices.SortFunc(levels, func(x, y VolcanoLevel) int { return y.Level - x.Level })
+	return levels, nil
+}
+
+func (a *Aggregator) enrichVolcanoLevels(ctx context.Context, levels []VolcanoLevel) {
 	calls := 0
 	for i := range levels {
 		v := &levels[i]
@@ -214,13 +224,17 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 			v.DangerRadiusKm = rep.DangerRadiusKm
 		}
 	}
-	return levels, nil
 }
 
 func (a *Aggregator) Var(ctx context.Context, code string) (*VarReport, error) {
+	a.varMu.Lock()
+	defer a.varMu.Unlock()
+
 	key := keyVarPref + code
 	var cached *VarReport
-	if e, _ := a.Cache.Get(ctx, key); e != nil {
+	if e, err := a.Cache.Get(ctx, key); err != nil {
+		return nil, err
+	} else if e != nil {
 		var rep VarReport
 		if json.Unmarshal(e.Value, &rep) == nil {
 			if e.Fresh(a.Now()) {
@@ -230,6 +244,16 @@ func (a *Aggregator) Var(ctx context.Context, code string) (*VarReport, error) {
 		}
 	}
 
+	allowed, err := a.Cache.reserve(ctx, keyVarAttempt+code, VarFresh)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		if cached != nil {
+			return cached, nil
+		}
+		return nil, ErrNoData
+	}
 	doc, err := a.API.Get(ctx, pathVar+url.PathEscape(code), nil)
 	if err != nil {
 		if cached != nil {
@@ -239,10 +263,16 @@ func (a *Aggregator) Var(ctx context.Context, code string) (*VarReport, error) {
 	}
 	rep := mapVar(code, unwrap(doc), a.Now())
 	if rep == nil {
+		if cached != nil {
+			return cached, nil
+		}
 		return nil, fmt.Errorf("magma var %s: unexpected response", code)
 	}
 	b, _ := json.Marshal(rep)
-	a.Cache.Put(ctx, key, b, a.Now().Add(VarFresh), a.Now().Add(Retain))
+	now := a.Now()
+	if err := a.Cache.Put(ctx, key, b, now.Add(VarFresh), now.Add(Retain)); err != nil {
+		return nil, err
+	}
 	return rep, nil
 }
 
@@ -259,10 +289,14 @@ func mapVar(code string, doc any, now time.Time) *VarReport {
 	if rek == "" {
 		rek = str(m, keysRekomendasi)
 	}
-	rep := &VarReport{Code: code, Name: str(m, keysName), Rekomendasi: rek, FetchedAt: now.UTC(), Source: Source}
+	volcano := obj(m, []string{"gunung_api"})
+	if volcano == nil {
+		volcano = m
+	}
+	rep := &VarReport{Code: code, Name: str(volcano, keysName), Rekomendasi: rek, FetchedAt: now.UTC(), Source: Source}
 	lv, _ := lookup(report, keysLevel)
 	if rep.Level = parseLevel(lv); rep.Level == 0 {
-		lv, _ = lookup(m, keysLevel)
+		lv, _ = lookup(volcano, keysLevel)
 		rep.Level = parseLevel(lv)
 	}
 	rep.Status = LevelNames[rep.Level]
@@ -307,12 +341,16 @@ func mapGroundMovement(m map[string]any) *GroundMovement {
 	if m == nil {
 		return nil
 	}
+	report := obj(m, []string{"laporan"})
+	if report == nil {
+		report = m
+	}
 	return &GroundMovement{
-		ID:            str(m, keysID),
-		Datetime:      str(m, keysDatetime),
-		Lat:           num(m, keysLat),
-		Lng:           num(m, keysLng),
-		KabupatenKota: str(m, keysRegency),
-		Rekomendasi:   str(m, keysRekomendasi),
+		ID:            str(report, keysID),
+		Datetime:      str(report, keysDatetime),
+		Lat:           num(report, keysLat),
+		Lng:           num(report, keysLng),
+		KabupatenKota: str(report, keysRegency),
+		Rekomendasi:   recommendations(m),
 	}
 }
