@@ -26,7 +26,10 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 val lat = call.argument<Double>("lat")
                 val lng = call.argument<Double>("lng")
-                if (call.method != "open" || lat == null || lng == null) {
+                val url = call.argument<String>("url")
+                if (call.method == "openUrl" && url != null) {
+                    result.success(openWeb(url))
+                } else if (call.method != "open" || lat == null || lng == null) {
                     result.notImplemented()
                 } else {
                     result.success(openMaps(lat, lng))
@@ -34,8 +37,12 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun openMaps(lat: Double, lng: Double): Boolean {
-        val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
+    private fun openMaps(lat: Double, lng: Double): Boolean =
+        openWeb("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
+
+    private fun openWeb(url: String): Boolean {
+        val uri = Uri.parse(url)
+        if (uri.scheme != "https") return false
         return try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
             true

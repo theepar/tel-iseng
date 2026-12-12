@@ -15,6 +15,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../hazard/presentation/hazard_pin.dart';
+import '../../hazard/presentation/magma_info_screen.dart';
 import '../../posko/presentation/posko_forum_screen.dart';
 import '../../posko/presentation/posko_map_layer.dart';
 import '../../../shared/widgets/map_card.dart';
@@ -344,6 +345,16 @@ class _HomeScreenState extends State<HomeScreen>
                   _dismissCard();
                   setState(() => _pickingClosure = !_pickingClosure);
                 },
+              ),
+              const SizedBox(height: 8),
+              _MapPill(
+                icon: Icons.article_outlined,
+                label: AppStrings.magmaInfo,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const MagmaInfoScreen(),
+                  ),
+                ),
               ),
             ],
           ),

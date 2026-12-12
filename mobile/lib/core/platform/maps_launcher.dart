@@ -15,3 +15,12 @@ Future<bool> openInGoogleMaps(double lat, double lng) async {
     return false;
   }
 }
+
+Future<bool> openWebLink(String url) async {
+  try {
+    return await _channel.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
+  } catch (e) {
+    debugPrint('open link failed: $e');
+    return false;
+  }
+}
