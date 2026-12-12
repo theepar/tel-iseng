@@ -45,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen>
   );
 
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
+  HazardPeriod _selectedPeriod = HazardPeriod.all;
   HazardSummary? _selectedHazard = AppData.instance.latestHazard;
   bool _userDismissed = false;
   bool _pointSelected = false;
@@ -277,13 +278,18 @@ class _HomeScreenState extends State<HomeScreen>
       context: context,
       selectedLayer: _selectedLayer,
       onLayerSelected: (filter) => setState(() => _selectedLayer = filter),
+      selectedPeriod: _selectedPeriod,
+      onPeriodSelected: (period) => setState(() => _selectedPeriod = period),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
-    final visibleHazards = filterHazardsByLayer(_selectedLayer);
+    final visibleHazards = filterHazardsByLayer(
+      _selectedLayer,
+      period: _selectedPeriod,
+    );
     final selectedHazard = _selectedHazard;
     final place = _place;
 
@@ -300,7 +306,11 @@ class _HomeScreenState extends State<HomeScreen>
             ),
             if (selectedHazard != null)
               HazardSelectionCircle(hazard: selectedHazard),
-            MagmaMapLayer(filter: _selectedLayer, onSelect: _selectPoint),
+            MagmaMapLayer(
+              filter: _selectedLayer,
+              period: _selectedPeriod,
+              onSelect: _selectPoint,
+            ),
             MarkerLayer(
               rotate: true,
               markers: [

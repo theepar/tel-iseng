@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/accessibility/accessibility.dart';
 import '../../../core/app_data.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/format.dart';
 import '../models/hazard_style.dart';
 import 'hazard_text.dart';
 import '../models/hazard_summary.dart';
@@ -107,6 +108,14 @@ bool magmaKindVisible(
   HazardLayerFilter.landslide => kind == MagmaPointKind.movement,
   HazardLayerFilter.tsunami => tsunami,
 };
+
+bool magmaPointInPeriod(MagmaPoint p, HazardPeriod period, {DateTime? now}) {
+  if (period == HazardPeriod.all) return true;
+  final at = parseMagmaTime(p.datetime);
+  if (at == null) return false;
+  final clock = now ?? DateTime.now();
+  return minutesInPeriod(clock.difference(at).inMinutes, period, clock);
+}
 
 class MagmaMapStore {
   MagmaMapStore._();
@@ -240,9 +249,15 @@ class MagmaCoverageLayer extends StatelessWidget {
 }
 
 class MagmaMapLayer extends StatefulWidget {
-  const MagmaMapLayer({super.key, required this.filter, this.onSelect});
+  const MagmaMapLayer({
+    super.key,
+    required this.filter,
+    this.period = HazardPeriod.all,
+    this.onSelect,
+  });
 
   final HazardLayerFilter filter;
+  final HazardPeriod period;
   final ValueChanged<MagmaPoint>? onSelect;
 
   @override
@@ -292,7 +307,8 @@ class _MagmaMapLayerState extends State<MagmaMapLayer> {
         rotate: true,
         markers: [
           for (final p in all)
-            if (magmaKindVisible(p.kind, widget.filter, tsunami: p.tsunami))
+            if (magmaKindVisible(p.kind, widget.filter, tsunami: p.tsunami) &&
+                magmaPointInPeriod(p, widget.period))
               () {
                 final (kind, color, animate) = _pinSpec(p);
                 return Marker(

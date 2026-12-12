@@ -9,15 +9,38 @@ import '../models/hazard_style.dart';
 
 enum HazardLayerFilter { all, earthquake, volcano, landslide, tsunami }
 
-List<HazardSummary> filterHazardsByLayer(HazardLayerFilter filter) {
+enum HazardPeriod { all, today, week, month }
+
+const _unknownAgo = 1 << 20;
+
+bool minutesInPeriod(int minutesAgo, HazardPeriod period, DateTime now) {
+  if (period == HazardPeriod.all) return true;
+  if (minutesAgo >= _unknownAgo) return false;
+  final midnight = DateTime(now.year, now.month, now.day);
+  final start = switch (period) {
+    HazardPeriod.all => midnight,
+    HazardPeriod.today => midnight,
+    HazardPeriod.week => midnight.subtract(Duration(days: now.weekday - 1)),
+    HazardPeriod.month => DateTime(now.year, now.month),
+  };
+  return minutesAgo <= now.difference(start).inMinutes;
+}
+
+List<HazardSummary> filterHazardsByLayer(
+  HazardLayerFilter filter, {
+  HazardPeriod period = HazardPeriod.all,
+  DateTime? now,
+}) {
+  final at = now ?? DateTime.now();
   return AppData.instance.hazards.where((hazard) {
-    return switch (filter) {
+    final kindMatch = switch (filter) {
       HazardLayerFilter.all => true,
       HazardLayerFilter.volcano => hazard.kind == HazardKind.volcano,
       HazardLayerFilter.earthquake => hazard.kind == HazardKind.earthquake,
       HazardLayerFilter.landslide => hazard.kind == HazardKind.landslide,
       HazardLayerFilter.tsunami => hazard.kind == HazardKind.tsunami,
     };
+    return kindMatch && minutesInPeriod(hazard.occurredMinutesAgo, period, at);
   }).toList();
 }
 
@@ -25,9 +48,12 @@ void showHazardLayerSheet({
   required BuildContext context,
   required HazardLayerFilter selectedLayer,
   required ValueChanged<HazardLayerFilter> onLayerSelected,
+  HazardPeriod selectedPeriod = HazardPeriod.all,
+  ValueChanged<HazardPeriod>? onPeriodSelected,
 }) {
   final sheetMinHeight = MediaQuery.sizeOf(context).height * 0.31;
   var current = selectedLayer;
+  var currentPeriod = selectedPeriod;
 
   showModalBottomSheet<void>(
     context: context,
@@ -47,6 +73,12 @@ void showHazardLayerSheet({
             onLayerSelected(next);
           }
 
+          void selectPeriod(HazardPeriod period) {
+            final next = currentPeriod == period ? HazardPeriod.all : period;
+            setModalState(() => currentPeriod = next);
+            onPeriodSelected?.call(next);
+          }
+
           return ConstrainedBox(
             constraints: BoxConstraints(minHeight: sheetMinHeight),
             child: SizedBox(
@@ -56,68 +88,113 @@ void showHazardLayerSheet({
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
                   child: Reveal(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          AppStrings.mapLayerTitle,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryBlue,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            AppStrings.mapLayerTitle,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryBlue,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          AppStrings.mapLayerSubtitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
+                          const SizedBox(height: 4),
+                          const Text(
+                            AppStrings.mapLayerSubtitle,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 18),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            _LayerFilterChip(
-                            icon: Icons.layers_outlined,
-                            label: 'Tampilkan Semua',
-                            selected: current == HazardLayerFilter.all,
-                            onTap: () => selectLayer(HazardLayerFilter.all),
+                          const SizedBox(height: 18),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              _LayerFilterChip(
+                                icon: HazardKind.earthquake.icon,
+                                label: AppStrings.layerEarthquake,
+                                selected:
+                                    current == HazardLayerFilter.earthquake,
+                                onTap: () =>
+                                    selectLayer(HazardLayerFilter.earthquake),
+                              ),
+                              _LayerFilterChip(
+                                icon: HazardKind.volcano.icon,
+                                label: AppStrings.layerVolcano,
+                                selected: current == HazardLayerFilter.volcano,
+                                onTap: () =>
+                                    selectLayer(HazardLayerFilter.volcano),
+                              ),
+                              _LayerFilterChip(
+                                icon: HazardKind.landslide.icon,
+                                label: AppStrings.layerLandslide,
+                                selected:
+                                    current == HazardLayerFilter.landslide,
+                                onTap: () =>
+                                    selectLayer(HazardLayerFilter.landslide),
+                              ),
+                              _LayerFilterChip(
+                                icon: HazardKind.tsunami.icon,
+                                label: AppStrings.layerTsunami,
+                                selected: current == HazardLayerFilter.tsunami,
+                                onTap: () =>
+                                    selectLayer(HazardLayerFilter.tsunami),
+                              ),
+                            ],
                           ),
-                          _LayerFilterChip(
-                              icon: HazardKind.earthquake.icon,
-                              label: AppStrings.layerEarthquake,
-                              selected: current == HazardLayerFilter.earthquake,
-                              onTap: () =>
-                                  selectLayer(HazardLayerFilter.earthquake),
+                          const SizedBox(height: 22),
+                          const Text(
+                            AppStrings.layerPeriodTitle,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryBlue,
                             ),
-                            _LayerFilterChip(
-                              icon: HazardKind.volcano.icon,
-                              label: AppStrings.layerVolcano,
-                              selected: current == HazardLayerFilter.volcano,
-                              onTap: () =>
-                                  selectLayer(HazardLayerFilter.volcano),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            AppStrings.layerPeriodSubtitle,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
                             ),
-                            _LayerFilterChip(
-                              icon: HazardKind.landslide.icon,
-                              label: AppStrings.layerLandslide,
-                              selected: current == HazardLayerFilter.landslide,
-                              onTap: () =>
-                                  selectLayer(HazardLayerFilter.landslide),
-                            ),
-                            _LayerFilterChip(
-                              icon: HazardKind.tsunami.icon,
-                              label: AppStrings.layerTsunami,
-                              selected: current == HazardLayerFilter.tsunami,
-                              onTap: () =>
-                                  selectLayer(HazardLayerFilter.tsunami),
-                            ),
-                          ],
-                        ),
-                      ],
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              for (final (period, label, icon) in const [
+                                (
+                                  HazardPeriod.today,
+                                  AppStrings.periodToday,
+                                  Icons.today_outlined,
+                                ),
+                                (
+                                  HazardPeriod.week,
+                                  AppStrings.periodWeek,
+                                  Icons.date_range_outlined,
+                                ),
+                                (
+                                  HazardPeriod.month,
+                                  AppStrings.periodMonth,
+                                  Icons.calendar_month_outlined,
+                                ),
+                              ])
+                                _LayerFilterChip(
+                                  icon: icon,
+                                  label: label,
+                                  selected: currentPeriod == period,
+                                  onTap: () => selectPeriod(period),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -41,6 +41,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
 
   EvacuationFilter _selectedFilter = EvacuationFilter.shelter;
   HazardLayerFilter _selectedHazardLayer = HazardLayerFilter.all;
+  HazardPeriod _selectedHazardPeriod = HazardPeriod.all;
   HazardSummary? _selectedHazard = AppData.instance.evacuationTarget;
   bool _userDismissed = false;
   bool _userPicked = false;
@@ -122,7 +123,10 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
-    final visibleHazards = filterHazardsByLayer(_selectedHazardLayer);
+    final visibleHazards = filterHazardsByLayer(
+      _selectedHazardLayer,
+      period: _selectedHazardPeriod,
+    );
     final selected = _selectedHazard;
     final hasActiveEvac = selected != null && selected.requiresEvacuation;
     final data = AppData.instance;
@@ -329,6 +333,9 @@ class _EvacuationScreenState extends State<EvacuationScreen>
               selectedLayer: _selectedHazardLayer,
               onLayerSelected: (filter) =>
                   setState(() => _selectedHazardLayer = filter),
+              selectedPeriod: _selectedHazardPeriod,
+              onPeriodSelected: (period) =>
+                  setState(() => _selectedHazardPeriod = period),
             ),
           ),
         ),

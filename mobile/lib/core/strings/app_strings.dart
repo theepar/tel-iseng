@@ -19,6 +19,12 @@ abstract final class AppStrings {
   static const String mapLayerTitle = 'Layer Peta Bencana';
   static const String mapLayerSubtitle =
       'Pilih satu jenis bencana. Ketuk lagi untuk menampilkan semua jenis.';
+  static const String layerPeriodTitle = 'Waktu Kejadian';
+  static const String layerPeriodSubtitle =
+      'Normalnya semua waktu tampil. Ketuk lagi untuk kembali ke semua.';
+  static const String periodToday = 'Hari ini';
+  static const String periodWeek = 'Minggu ini';
+  static const String periodMonth = 'Bulan ini';
   static const String layerEarthquake = 'Gempa Bumi';
   static const String layerVolcano = 'Gunung Api';
   static const String layerLandslide = 'Gerakan Tanah';
