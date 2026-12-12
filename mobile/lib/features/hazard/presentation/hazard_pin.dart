@@ -47,7 +47,15 @@ class HazardSelectionCircle extends StatelessWidget {
     final color = hazard.requiresEvacuation
         ? AppColors.iconRed
         : hazardPinColor(hazard);
-    if (hazard.safeRadiusKm > 0) {
+    final camera = MapCamera.of(context);
+    final metersPerPixel =
+        156543.03392 *
+        math.cos(hazard.center.latitude * math.pi / 180) /
+        math.pow(2, camera.zoom);
+    final radiusPx = hazard.safeRadiusKm > 0
+        ? (hazard.safeRadiusKm * 1000) / metersPerPixel
+        : 0.0;
+    if (radiusPx >= 36) {
       return CircleLayer(
         circles: [
           CircleMarker(

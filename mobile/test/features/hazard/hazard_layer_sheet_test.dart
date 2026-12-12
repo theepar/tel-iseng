@@ -55,7 +55,7 @@ void main() {
     ]);
   });
 
-  testWidgets('layer sheet has no show-all chip and offers time periods', (
+  testWidgets('layer sheet shows Tampilkan Semua chip and offers time periods', (
     tester,
   ) async {
     final periods = <HazardPeriod>[];
@@ -83,7 +83,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tampilkan Semua'), findsNothing);
+    expect(find.text('Tampilkan Semua'), findsOneWidget);
     await tester.tap(find.text(AppStrings.periodWeek));
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.periodWeek));

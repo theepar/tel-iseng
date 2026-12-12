@@ -119,6 +119,12 @@ void showHazardLayerSheet({
                             runSpacing: 10,
                             children: [
                               _LayerFilterChip(
+                                icon: Icons.layers_outlined,
+                                label: 'Tampilkan Semua',
+                                selected: current == HazardLayerFilter.all,
+                                onTap: () => selectLayer(HazardLayerFilter.all),
+                              ),
+                              _LayerFilterChip(
                                 icon: HazardKind.earthquake.icon,
                                 label: AppStrings.layerEarthquake,
                                 selected:

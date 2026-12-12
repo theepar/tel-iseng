@@ -89,12 +89,14 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     AppData.instance.addListener(_onDataChanged);
+    MagmaMapStore.points.addListener(_onDataChanged);
   }
 
   @override
   void dispose() {
     _camera.dispose();
     AppData.instance.removeListener(_onDataChanged);
+    MagmaMapStore.points.removeListener(_onDataChanged);
     super.dispose();
   }
 
@@ -108,13 +110,7 @@ class _HomeScreenState extends State<HomeScreen>
             .where((c) => c.id == place.id)
             .firstOrNull;
       }
-      final current = _selectedHazard;
-      if (current != null && !_pointSelected) {
-        _selectedHazard = AppData.instance.hazards
-            .where((h) => h.name == current.name)
-            .firstOrNull;
-      }
-      if (_selectedHazard == null && _place == null && !_userDismissed) {
+      if (!_pointSelected && _place == null && !_userDismissed) {
         _selectedHazard = AppData.instance.latestHazard;
       }
     });
