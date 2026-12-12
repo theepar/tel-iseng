@@ -45,7 +45,7 @@ flowchart LR
 | **MAGMA** | Proxy dan cache sudah ada. Data MAGMA hanya untuk perangkat tim (NDA). Pemetaan field ke respons live masih perlu diverifikasi. |
 | **Android** | Belum dibuat. Rencananya Flutter, dengan peta dan rute offline, SOS via Nearby dan cadangan SMS, pesan status, serta antrean prioritas SOS. Aturan wajibnya ada di [mobile/README.md](mobile/README.md). |
 
-Demo memakai **data simulasi** dari wilayah contoh `magelang-sleman`.
+Wilayah `magelang-sleman` memuat kontak resmi. Data simulasi peta hanya tersedia sebagai fixture pengujian.
 
 ## Jalankan backend
 

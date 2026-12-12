@@ -23,8 +23,8 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/community"
-	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
+	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/store"
 )
@@ -38,10 +38,10 @@ type testServer struct {
 
 func newTestServer(t *testing.T, withTiles bool, configure ...func(*Deps)) *testServer {
 	t.Helper()
-	dataDir := "../../data"
+	dataDir := "../testdata"
 	if withTiles {
 		dataDir = t.TempDir()
-		copyDir(t, "../../data/regions", filepath.Join(dataDir, "regions"))
+		copyDir(t, "../testdata/regions", filepath.Join(dataDir, "regions"))
 		os.MkdirAll(filepath.Join(dataDir, "tiles"), 0o755)
 		os.WriteFile(filepath.Join(dataDir, "tiles", "magelang-sleman.mbtiles"), bytes.Repeat([]byte("x"), 1000), 0o644)
 	}

@@ -64,7 +64,7 @@ API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan 
 
 `GET /api/pack/{slug}` mengirim metadata wilayah, posko, rute evakuasi, dan kontak darurat. Saat sinkronisasi, sertakan versi yang tersimpan lewat `?since=<data_version>`. Jika versinya sama, server menjawab HTTP `200` dengan `{"changed":false,"data_version":"..."}`.
 
-`GET /tiles/{slug}.mbtiles` mendukung header `Range` untuk melanjutkan unduhan. Buat file MBTiles dengan [tools/tiles](../tools/tiles/README.md), lalu taruh di `data/tiles/<slug>.mbtiles`. Tile tidak ikut dihitung di `data_version`, jadi klien mendeteksi file baru lewat perubahan `tiles_size_bytes`. Wilayah contoh `magelang-sleman` memakai data simulasi.
+`GET /tiles/{slug}.mbtiles` mendukung header `Range` untuk melanjutkan unduhan. Buat file MBTiles dengan [tools/tiles](../tools/tiles/README.md), lalu taruh di `data/tiles/<slug>.mbtiles`. Tile tidak ikut dihitung di `data_version`, jadi klien mendeteksi file baru lewat perubahan `tiles_size_bytes`.
 
 ### Sinkronisasi ringan
 
@@ -88,7 +88,9 @@ HP hanya memanggil backend ini, tidak pernah MAGMA atau sumber lain secara langs
 
 ### Zona bahaya dan penutupan jalan
 
-**Zona bahaya tetap** dibaca dari `data/regions/<slug>/hazard_zones.geojson` (opsional) dan dikirim di paket sebagai `hazard_zones`. Isinya `FeatureCollection` berisi `Polygon` dengan properti `id`, `name`, `kind` (`krb3`, `krb2`, `krb1`, `lahar`, `landslide`, `tsunami`, `other`), `hazard_type`, dan `notes`. Semua titik harus di dalam bbox wilayah dan totalnya paling banyak 2000 titik. Sederhanakan bentuk besar, misalnya dengan `mapshaper -simplify`, agar paket tetap kecil. Radius bahaya yang berubah mengikuti status gunung api datang dari bagian `magma`, bukan dari file ini. Zona contoh di `magelang-sleman` adalah data simulasi, bukan peta KRB resmi.
+**Zona bahaya tetap** dibaca dari `data/regions/<slug>/hazard_zones.geojson` (opsional) dan dikirim di paket sebagai `hazard_zones`. Isinya `FeatureCollection` berisi `Polygon` dengan properti `id`, `name`, `kind` (`krb3`, `krb2`, `krb1`, `lahar`, `landslide`, `tsunami`, `other`), `hazard_type`, dan `notes`. Semua titik harus di dalam bbox wilayah dan totalnya paling banyak 2000 titik. Sederhanakan bentuk besar, misalnya dengan `mapshaper -simplify`, agar paket tetap kecil. Radius bahaya yang berubah mengikuti status gunung api datang dari bagian `magma`. Paket Magelang–Sleman menunggu data resmi untuk geometri KRB, jalur statis, dan titik evakuasi statis. Fixture simulasi berada di `internal/testdata/regions`. Saat zona belum tersedia, pemeriksaan bahaya mengembalikan `hazard_data_unavailable`.
+
+Nomor telepon di paket Magelang–Sleman mengikuti layanan resmi. [BPBD Magelang](https://bpbd.magelangkab.go.id/), [BPBD Sleman](https://bpbd.slemankab.go.id/), [Basarnas](https://banten.basarnas.go.id/), [Polri](https://polri.go.id/kontak/call-center-110), [PSC 119](https://kemkes.go.id/id/layanan/psc-119).
 
 **Penutupan jalan** dilaporkan warga lewat `POST /api/regions/{slug}/closures` dengan `{"lat","lng","kind"}`. Jenisnya `blocked`, `flood`, `landslide`, `lahar`, atau `debris`.
 

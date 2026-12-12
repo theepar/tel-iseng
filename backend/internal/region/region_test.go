@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const seedDir = "../../data"
+const seedDir = "../testdata"
 
 func TestLoadSeedData(t *testing.T) {
 	s, err := Load(seedDir)

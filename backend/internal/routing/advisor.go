@@ -214,6 +214,9 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 		Options: []Option{}, Warnings: []string{}, Disclaimer: Disclaimer,
 		Avoided: Avoided{HazardZones: len(hazards), Closures: len(blocked)},
 	}
+	if len(pack.HazardZones) == 0 {
+		advice.Warnings = append(advice.Warnings, "Peta zona bahaya belum tersedia. Periksa arahan resmi sebelum memilih rute.")
+	}
 	if hazard.InAny(hazards, origin.Lat, origin.Lng) {
 		advice.Warnings = append(advice.Warnings, "Posisimu berada di dalam zona bahaya. Segera menjauh dan ikuti arahan petugas.")
 	} else if in.Heading != nil {

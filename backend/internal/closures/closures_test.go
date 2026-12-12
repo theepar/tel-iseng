@@ -15,7 +15,7 @@ const slug = "magelang-sleman"
 
 func newStore(t *testing.T) (*Store, *time.Time) {
 	t.Helper()
-	regions, err := region.Load("../../data")
+	regions, err := region.Load("../testdata")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,7 @@
 [
-  { "id": "ct-bpbd", "name": "BPBD Kabupaten (dummy)", "type": "bpbd", "phone": "0800-0000-0001", "sms_sos": true },
-  { "id": "ct-sar", "name": "Basarnas Pos SAR (dummy)", "type": "sar", "phone": "0800-0000-0002", "sms_sos": true },
-  { "id": "ct-police", "name": "Polsek (dummy)", "type": "police", "phone": "0800-0000-0003", "sms_sos": false }
+  { "id": "ct-bpbd-magelang", "name": "Pusdalops BPBD Kabupaten Magelang", "type": "bpbd", "phone": "0293-789999", "sms_sos": false },
+  { "id": "ct-bpbd-sleman", "name": "Pusdalops BPBD Kabupaten Sleman", "type": "bpbd", "phone": "0821-2510-1212", "sms_sos": false },
+  { "id": "ct-sar", "name": "Basarnas", "type": "sar", "phone": "115", "sms_sos": false },
+  { "id": "ct-police", "name": "Polri", "type": "police", "phone": "110", "sms_sos": false },
+  { "id": "ct-medical", "name": "PSC 119", "type": "health", "phone": "119", "sms_sos": false }
 ]

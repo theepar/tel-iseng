@@ -18,7 +18,7 @@ import (
 
 func routeHandler(t *testing.T) Routes {
 	t.Helper()
-	regions, err := region.Load("../../data")
+	regions, err := region.Load("../testdata")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,31 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hz-merapi-krb3",
+        "name": "KRB III Merapi (fixture)",
+        "kind": "krb3",
+        "hazard_type": "volcano",
+        "notes": "Bentuk kasar untuk uji coba, bukan peta KRB resmi (fixture)"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [110.4460, -7.4950],
+            [110.4800, -7.5100],
+            [110.4950, -7.5410],
+            [110.4800, -7.5720],
+            [110.4460, -7.5870],
+            [110.4120, -7.5720],
+            [110.3970, -7.5410],
+            [110.4120, -7.5100],
+            [110.4460, -7.4950]
+          ]
+        ]
+      }
+    }
+  ]
+}

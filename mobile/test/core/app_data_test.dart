@@ -200,4 +200,30 @@ void main() {
     expect(target.distanceValue, '—');
     expect(target.evacTime, isNull);
   });
+
+  test('verified phone numbers replace obsolete emergency contacts', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    await store.setJson('sync.magelang-sleman.pack', {
+      ..._pack(),
+      'contacts': [
+        {
+          'id': 'ct-bpbd',
+          'name': 'BPBD Kabupaten (dummy)',
+          'type': 'bpbd',
+          'phone': '0800-0000-0001',
+          'sms_sos': true,
+        },
+      ],
+    });
+    final data = AppData.offline(store);
+    expect(data.contacts.map((contact) => contact.phone), [
+      '0293-789999',
+      '0821-2510-1212',
+      '115',
+      '110',
+      '119',
+    ]);
+    expect(data.contacts.any((contact) => contact.smsSos), isFalse);
+  });
 }

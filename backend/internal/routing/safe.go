@@ -36,6 +36,9 @@ func safeCandidates(bbox [4]float64, danger []Ring, origin Point) []Point {
 
 func (a *Advisor) safePoint(ctx context.Context, slug string, bbox [4]float64, zones []region.HazardZone, origin Point, mode string, exclude []Ring, originHeight *float64) (*Option, error) {
 	danger := hazard.Rings(zones, hazard.PoskoKinds)
+	if len(danger) == 0 {
+		return nil, nil
+	}
 	targets := safeCandidates(bbox, danger, origin)
 	if len(targets) == 0 {
 		return nil, nil

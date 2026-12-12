@@ -143,7 +143,7 @@ func newFake(t *testing.T) *fakeValhalla {
 
 func newAdvisor(t *testing.T) (*Advisor, *fakeValhalla, func(lat, lng float64)) {
 	t.Helper()
-	regions, err := region.Load("../../data")
+	regions, err := region.Load("../testdata")
 	if err != nil {
 		t.Fatal(err)
 	}

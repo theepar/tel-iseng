@@ -181,6 +181,8 @@ func writeCommunityError(w http.ResponseWriter, log *slog.Logger, err error) {
 		httpx.Error(w, http.StatusBadRequest, err.Error(), "")
 	case errors.Is(err, community.ErrLimit), errors.Is(err, community.ErrSOSRegionConflict):
 		httpx.Error(w, http.StatusConflict, err.Error(), "")
+	case errors.Is(err, community.ErrHazardUnavailable):
+		httpx.Error(w, http.StatusServiceUnavailable, err.Error(), "")
 	default:
 		log.Error("community", "err", err)
 		httpx.Error(w, http.StatusInternalServerError, "internal", "")

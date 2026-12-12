@@ -81,5 +81,5 @@ Tap the compass to select **Utara di atas** or **Ikuti arah HP**. Android follow
 
 - `flutter test` runs unit and widget tests (`test/`, mirrors `lib/`).
 - `flutter test integration_test -d <emulator id>` runs the on-device walkthrough in `integration_test/` against seeded data, no backend needed.
-- `test/integration_local` runs against a local backend and is skipped unless `BACKEND_URL` is set.
+- `test/integration_local` runs against a local backend seeded with the simulated map fixtures. Start the server from `backend/` with `DATA_DIR=internal/testdata`, use a separate test database, and set `BACKEND_URL` to the local server URL before running the tests.
 - Android unit tests: `cd android && ./gradlew :app:testDebugUnitTest`.

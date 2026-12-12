@@ -16,10 +16,11 @@ import (
 )
 
 var (
-	ErrNotFound = errors.New("not_found")
-	ErrInvalid  = errors.New("invalid_shelter")
-	ErrLimit    = errors.New("posko_limit")
-	uuidPattern = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
+	ErrNotFound          = errors.New("not_found")
+	ErrInvalid           = errors.New("invalid_shelter")
+	ErrLimit             = errors.New("posko_limit")
+	ErrHazardUnavailable = errors.New("hazard_data_unavailable")
+	uuidPattern          = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 )
 
 type Store struct {
@@ -87,6 +88,9 @@ func (s *Store) HazardCheck(slug string, lat, lng float64) ([]hazard.Hit, error)
 	}
 	if !geo.InBBox(pack.Region.BBox, lat, lng) {
 		return nil, ErrInvalid
+	}
+	if len(hazard.Rings(pack.HazardZones, hazard.PoskoKinds)) == 0 {
+		return nil, ErrHazardUnavailable
 	}
 	hits := hazard.Check(pack.HazardZones, hazard.PoskoKinds, lat, lng)
 	if hits == nil {

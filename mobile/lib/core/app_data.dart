@@ -313,12 +313,66 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  List<EmergencyContactInfo> get contacts => [
-        for (final contact in sync.pack?.contacts ?? const <EmergencyContactInfo>[])
-          if (contact.phone.isNotEmpty &&
-              !contact.phone.replaceAll(RegExp(r'\D'), '').startsWith('08000000'))
-            contact,
-      ];
+  List<EmergencyContactInfo> get contacts {
+    final nonDigits = RegExp(r'\D');
+    String digits(EmergencyContactInfo contact) =>
+        contact.phone.replaceAll(nonDigits, '');
+    final contacts = <String, EmergencyContactInfo>{
+      for (final contact
+          in sync.pack?.contacts ?? const <EmergencyContactInfo>[])
+        if (digits(contact).isNotEmpty &&
+            !digits(contact).startsWith('08000000'))
+          contact.id: contact,
+    };
+    for (final contact in _emergencyContactFallbacks) {
+      if (contact.type != 'bpbd' || sync.regionSlug == 'magelang-sleman') {
+        contacts.putIfAbsent(contact.id, () => contact);
+      }
+    }
+    final seen = <String>{};
+    return [
+      for (final contact in contacts.values)
+        if (seen.add(digits(contact))) contact,
+    ];
+  }
+
+  static const _emergencyContactFallbacks = [
+    EmergencyContactInfo(
+      id: 'ct-bpbd-magelang',
+      name: 'Pusdalops BPBD Kabupaten Magelang',
+      type: 'bpbd',
+      phone: '0293-789999',
+      smsSos: false,
+    ),
+    EmergencyContactInfo(
+      id: 'ct-bpbd-sleman',
+      name: 'Pusdalops BPBD Kabupaten Sleman',
+      type: 'bpbd',
+      phone: '0821-2510-1212',
+      smsSos: false,
+    ),
+    EmergencyContactInfo(
+      id: 'ct-sar',
+      name: 'Basarnas',
+      type: 'sar',
+      phone: '115',
+      smsSos: false,
+    ),
+    EmergencyContactInfo(
+      id: 'ct-police',
+      name: 'Polri',
+      type: 'police',
+      phone: '110',
+      smsSos: false,
+    ),
+    EmergencyContactInfo(
+      id: 'ct-medical',
+      name: 'PSC 119',
+      type: 'health',
+      phone: '119',
+      smsSos: false,
+    ),
+  ];
 
   List<Shelter> get shelters =>
       sync.pack?.shelters.where((s) => s.active).toList() ?? const [];

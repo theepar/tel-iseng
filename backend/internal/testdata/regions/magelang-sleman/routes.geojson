@@ -1,0 +1,46 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "rt-a-barak1",
+        "name": "Jalur Evakuasi Dusun A ke Barak 1 (fixture)",
+        "to_shelter": "shl-barak-1",
+        "hazard_types": ["volcano"],
+        "notes": "Hindari jembatan sungai saat lahar (fixture)",
+        "active": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [110.4301, -7.6012],
+          [110.4275, -7.6150],
+          [110.4230, -7.6310],
+          [110.4201, -7.6480],
+          [110.4178, -7.6624]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "rt-a-posko1",
+        "name": "Jalur Evakuasi Dusun A ke Posko 1 (fixture)",
+        "to_shelter": "shl-posko-1",
+        "hazard_types": ["volcano", "earthquake"],
+        "notes": "",
+        "active": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [110.4301, -7.6012],
+          [110.4180, -7.6190],
+          [110.4050, -7.6330],
+          [110.3951, -7.6455]
+        ]
+      }
+    }
+  ]
+}

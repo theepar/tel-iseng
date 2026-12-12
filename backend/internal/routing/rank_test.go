@@ -526,7 +526,7 @@ func TestHeadingAwayFromPoskoCostsMinutes(t *testing.T) {
 func newAdvisorWithZone(t *testing.T, ring Ring) *Advisor {
 	t.Helper()
 	dir := t.TempDir()
-	src := filepath.Join("..", "..", "data", "regions", slug)
+	src := filepath.Join("..", "testdata", "regions", slug)
 	dst := filepath.Join(dir, "regions", slug)
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		t.Fatal(err)
