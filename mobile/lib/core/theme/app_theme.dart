@@ -46,7 +46,7 @@ abstract final class AppTheme {
         surface: AppColors.surfaceWhite,
       ).copyWith(primary: AppColors.primaryBlue),
       scaffoldBackgroundColor: AppColors.surfaceWhite,
-      fontFamily: 'Roboto',
+      fontFamily: 'Inter',
     );
   }
 }

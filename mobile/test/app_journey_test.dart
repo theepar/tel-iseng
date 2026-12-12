@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.feltButtonLabel), findsOneWidget);
 
-    // Swipe down once to collapse, swipe down again to dismiss
+    // Swipe down once to collapse felt button, swipe down again to minimize (not disappear)
     await tester.fling(
       find.text(_merapi),
       const Offset(0, 200),
@@ -52,15 +52,22 @@ void main() {
       800,
     );
     await tester.pumpAndSettle();
+    expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
     expect(find.text(_merapi), findsNothing);
-    expect(find.text(AppStrings.metricTimeLabel), findsNothing);
 
-    // Tap Merapi pinpoint to reveal the HazardInfoCard again
-    await tester.tap(
-      find.bySemanticsLabel('Pinpoint $_merapi'),
-    );
+    // Tap minimized card to expand back to normal
+    await tester.tap(find.text(AppStrings.metricTimeLabel));
     await tester.pumpAndSettle();
     expect(find.text(_merapi), findsOneWidget);
+    expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
+
+    // Swipe down again so map controls are clear in the 800x600 test viewport
+    await tester.fling(
+      find.text(_merapi),
+      const Offset(0, 200),
+      800,
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text(AppStrings.navHome), findsOneWidget);
     expect(find.text(AppStrings.navEvacuation), findsOneWidget);

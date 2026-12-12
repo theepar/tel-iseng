@@ -29,17 +29,26 @@ class HazardInfoCard extends StatefulWidget {
   State<HazardInfoCard> createState() => _HazardInfoCardState();
 }
 
+enum _CardStage { minimized, normal, expanded }
+
 class _HazardInfoCardState extends State<HazardInfoCard> {
   double _dragOffsetY = 0;
-  bool _isExpanded = false;
+  _CardStage _stage = _CardStage.normal;
   bool _draggingCard = false;
+
+  bool get _isExpanded => _stage == _CardStage.expanded;
+  bool get _isMinimized => _stage == _CardStage.minimized;
 
   @override
   Widget build(BuildContext context) {
     final summary = widget.summary;
+    final maxDetailsHeight = MediaQuery.sizeOf(context).height * 0.34;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onTap: _isMinimized
+          ? () => setState(() => _stage = _CardStage.normal)
+          : null,
       onVerticalDragStart: (_) => setState(() => _draggingCard = true),
       onVerticalDragUpdate: (details) {
         setState(() {
@@ -48,20 +57,17 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
       },
       onVerticalDragEnd: (details) {
         final velocity = details.primaryVelocity ?? 0;
-        final shouldExpand = _dragOffsetY < -36 || velocity < -150;
-        final shouldCollapse =
-            !shouldExpand && (_dragOffsetY > 48 || velocity > 150);
-        final shouldDismiss = shouldCollapse && !_isExpanded;
+        final shouldUp = _dragOffsetY < -36 || velocity < -150;
+        final shouldDown = !shouldUp && (_dragOffsetY > 48 || velocity > 150);
         setState(() {
           _draggingCard = false;
-          if (shouldExpand) {
-            _isExpanded = true;
-          } else if (shouldCollapse) {
-            _isExpanded = false;
+          if (shouldUp) {
+            _stage = _isMinimized ? _CardStage.normal : _CardStage.expanded;
+          } else if (shouldDown) {
+            _stage = _isExpanded ? _CardStage.normal : _CardStage.minimized;
           }
           _dragOffsetY = 0;
         });
-        if (shouldDismiss) widget.onSwipeDown?.call();
       },
       onVerticalDragCancel: () => setState(() {
         _draggingCard = false;
@@ -89,18 +95,30 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 10),
-          Center(
-            child: Container(
-              width: 44,
-              height: 3.5,
-              decoration: BoxDecoration(
-                color: AppColors.dragHandle,
-                borderRadius: BorderRadius.circular(2),
-              ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+              _stage =
+                  _isMinimized ? _CardStage.normal : _CardStage.minimized;
+            }),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 3.5,
+                    decoration: BoxDecoration(
+                      color: AppColors.dragHandle,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
@@ -149,54 +167,70 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
             ),
           ),
           const SizedBox(height: 12),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: AppColors.divider,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  summary.name,
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+          AnimatedSize(
+            duration: Motion.d(const Duration(milliseconds: 240)),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _isMinimized
+                ? const SizedBox(width: double.infinity, height: 0)
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.divider,
+                        ),
+                      ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: maxDetailsHeight),
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                summary.name,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              _DetailRow(
+                                icon: Icons.location_on_outlined,
+                                iconColor: AppColors.iconAmber,
+                                text: summary.regionLabel,
+                              ),
+                              const SizedBox(height: 4),
+                              _DetailRow(
+                                icon: Icons.language,
+                                iconColor: AppColors.iconBlue,
+                                text: summary.coordsAndUpdated,
+                              ),
+                              const SizedBox(height: 4),
+                              _DetailRow(
+                                icon: Icons.error_outline,
+                                iconColor: AppColors.iconRed,
+                                text: summary.advisoryText,
+                              ),
+                              const SizedBox(height: 8),
+                              FreshnessBadge(
+                                fetchedAt: widget.fetchedAt,
+                                stale: widget.stale,
+                              ),
+                              const SizedBox(height: 4),
+                              const MagmaAttribution(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 6),
-                _DetailRow(
-                  icon: Icons.location_on_outlined,
-                  iconColor: AppColors.iconAmber,
-                  text: summary.regionLabel,
-                ),
-                const SizedBox(height: 4),
-                _DetailRow(
-                  icon: Icons.language,
-                  iconColor: AppColors.iconBlue,
-                  text: summary.coordsAndUpdated,
-                ),
-                const SizedBox(height: 4),
-                _DetailRow(
-                  icon: Icons.error_outline,
-                  iconColor: AppColors.iconRed,
-                  text: summary.advisoryText,
-                ),
-                const SizedBox(height: 8),
-                FreshnessBadge(
-                  fetchedAt: widget.fetchedAt,
-                  stale: widget.stale,
-                ),
-                const SizedBox(height: 4),
-                const MagmaAttribution(),
-              ],
-            ),
           ),
         ],
         ),
@@ -214,7 +248,7 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                         child: _SwipeFeltButton(
                           onConfirmed: () {
                             if (!mounted) return;
-                            setState(() => _isExpanded = false);
+                            setState(() => _stage = _CardStage.normal);
                           },
                         ),
                       )
