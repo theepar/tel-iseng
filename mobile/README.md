@@ -54,3 +54,21 @@ The backend already handles its side of these rules. Each section notes what the
 
 - Before downloading tiles, compare `tiles_size_bytes` from `GET /api/regions` with free storage. Downloads support HTTP Range, so resume them after interruptions.
 - Never ship an update that wipes local data. Test Drift migrations.
+
+## Push notifications (FCM)
+The app subscribes to the topic `region-<slug>`, for example `region-magelang-sleman`. A data-only, high-priority message wakes the app, which runs its normal sync. Alerts are still checked against the Ed25519 signature, so the push content is never trusted and cannot spoof an alert.
+
+Message the server sends (FCM HTTP v1, `POST /v1/projects/<project>/messages:send`):
+
+```json
+{"message": {"topic": "region-magelang-sleman", "data": {"type": "alert"}, "android": {"priority": "high"}}}
+```
+
+`type` is `alert` or `wake`. Any other type is ignored.
+
+Push is off until a Firebase config exists. Without `android/app/google-services.json` (git-ignored) the app builds and runs as before and keeps polling every sync interval. To turn it on:
+1. Create a Firebase project and add an Android app with the id `id.teliseng.tel_iseng`.
+2. Download `google-services.json` into `mobile/android/app/`.
+3. Rebuild the app.
+
+Phones without Google Play services never get pushes and rely on polling. The server side sender needs a Firebase service account and is not built yet.

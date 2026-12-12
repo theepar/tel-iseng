@@ -14,7 +14,9 @@ import 'identity/device_identity.dart';
 import 'models/models.dart';
 import 'services/forum_service.dart';
 import 'services/location_service.dart';
+import 'services/alert_notifier.dart';
 import 'services/notification_service.dart';
+import 'services/push_service.dart';
 import 'services/posko_service.dart';
 import 'services/route_service.dart';
 import 'services/sos_service.dart';
@@ -54,6 +56,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     required this.forums,
     required this.location,
     required this.notifications,
+    required this.push,
     required this.tiles,
     required this.poskos,
     required this.routes,
@@ -70,6 +73,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   late final ForumService forums;
   late final LocationService location;
   late final NotificationService notifications;
+  late final PushService push;
   late final OfflineTiles tiles;
   late final PoskoService poskos;
   late final RouteService routes;
@@ -97,6 +101,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       routes: RouteService(api, store),
       location: LocationService(),
       notifications: NotificationService(),
+      push: PushService.disabled(),
       tiles: createOfflineTiles(
         regionSlug: AppConfig.defaultRegionSlug,
         apiBaseUrl: AppConfig.apiBaseUrl,
@@ -133,6 +138,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       routes: RouteService(api, store),
       location: LocationService(),
       notifications: NotificationService(),
+      push: PushService(store: store),
       tiles: createOfflineTiles(
         regionSlug: AppConfig.defaultRegionSlug,
         apiBaseUrl: AppConfig.apiBaseUrl,
@@ -167,6 +173,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _bootstrap() async {
     await notifications.init();
     await notifications.requestPermission();
+    unawaited(
+      push.start(regionSlug: sync.regionSlug, onWake: refresh),
+    );
     final access = await location.refreshAccess();
     if (useGps) {
       if (access == LocationAccess.granted) {
@@ -197,15 +206,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       lastSyncError = result.error;
       if (result.error == null) online = true;
       if (result.changed || _hazards.isEmpty) _rebuild();
-      for (final alert in result.newAlerts.take(3)) {
-        if (alert.exp * 1000 > DateTime.now().millisecondsSinceEpoch) {
-          await notifications.show(
-            id: alert.seq & 0x7fffffff,
-            title: alertTitle(alert),
-            body: alertBody(alert),
-          );
-        }
-      }
+      await notifyNewAlerts(notifications, result.newAlerts);
       await sos.flush();
       await forums.flushOutbox();
       unawaited(refreshRouteAdvice());
