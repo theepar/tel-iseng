@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../hazard/data/magma_map.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
@@ -52,12 +53,14 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   void initState() {
     super.initState();
     AppData.instance.addListener(_onDataChanged);
+    MagmaMapStore.points.addListener(_onDataChanged);
   }
 
   @override
   void dispose() {
     _camera.dispose();
     AppData.instance.removeListener(_onDataChanged);
+    MagmaMapStore.points.removeListener(_onDataChanged);
     super.dispose();
   }
 

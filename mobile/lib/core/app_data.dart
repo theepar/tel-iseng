@@ -386,6 +386,14 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           ? title
           : 'Gunung $title';
     }
+    final evacuate =
+        p.tsunami ||
+        p.kind == MagmaPointKind.eruption ||
+        (p.kind == MagmaPointKind.volcano && p.level >= 3);
+    final mins = at == null
+        ? (1 << 20)
+        : DateTime.now().difference(at).inMinutes.clamp(0, 1 << 20);
+    final plan = evacuate ? _planFor(kind, p.point) : null;
     return HazardSummary(
       name: title,
       regionLabel: volcano
@@ -410,7 +418,17 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       distanceValue: _distanceFromGps(p.point),
       area: p.area,
       kind: kind,
+      occurredMinutesAgo: mins,
+      requiresEvacuation: evacuate,
       safeRadiusKm: p.radiusKm,
+      shelterPoint: plan?.point,
+      officialRoute: plan?.routePoints ?? const [],
+      evacTime: plan?.timeLabel,
+      evacDistance: plan?.distanceLabel,
+      evacCapacity: plan?.capacityLabel,
+      shelterAddress: plan?.addressLabel,
+      routeNote: plan?.noteLabel,
+      routeOption: plan?.option,
     );
   }
 
@@ -425,6 +443,65 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   HazardSummary get evacuationTarget {
     final active = _hazards.where((h) => h.requiresEvacuation).toList();
+    bool hasCandidate(String name, LatLng point) {
+      final lower = name.toLowerCase();
+      return active.any(
+        (h) => h.name.toLowerCase() == lower || _km(h.center, point) < 5,
+      );
+    }
+
+    final magma = sync.magma;
+    if (magma != null) {
+      final now = DateTime.now();
+      for (final v in magma.volcanoes) {
+        if (v.point == null || v.level < 3) continue;
+        final name = 'Gunung ${v.name}';
+        if (hasCandidate(name, v.point!)) continue;
+        final at = parseMagmaTime(v.since);
+        final plan = _planFor(HazardKind.volcano, v.point!);
+        active.add(
+          HazardSummary(
+            name: name,
+            regionLabel: volcanoStatusLabel(v.level, v.status),
+            coordsAndUpdated:
+                '${formatCoords(v.point!)} · ${at == null ? _updatedLabel() : formatDayClock(at)}',
+            advisoryText: v.rekomendasi.isEmpty
+                ? 'Ikuti arahan resmi petugas setempat.'
+                : v.rekomendasi,
+            center: v.point!,
+            timeValue: at == null ? '-' : formatRelativeShort(at, now),
+            scaleValue: 'Level ${romanLevel(v.level)}',
+            distanceValue: _distanceFromGps(v.point!),
+            kind: HazardKind.volcano,
+            occurredMinutesAgo: at == null
+                ? (1 << 20)
+                : now.difference(at).inMinutes.clamp(0, 1 << 20),
+            requiresEvacuation: true,
+            safeRadiusKm: v.dangerRadiusKm ?? 0,
+            shelterPoint: plan?.point,
+            officialRoute: plan?.routePoints ?? const [],
+            evacTime: plan?.timeLabel,
+            evacDistance: plan?.distanceLabel,
+            evacCapacity: plan?.capacityLabel,
+            shelterAddress: plan?.addressLabel,
+            routeNote: plan?.noteLabel,
+            routeOption: plan?.option,
+          ),
+        );
+      }
+    }
+
+    for (final p in MagmaMapStore.points.value) {
+      final needsEvac =
+          p.tsunami ||
+          p.kind == MagmaPointKind.eruption ||
+          (p.kind == MagmaPointKind.volcano && p.level >= 3);
+      if (!needsEvac) continue;
+      final summary = magmaSummary(p);
+      if (hasCandidate(summary.name, summary.center)) continue;
+      active.add(summary);
+    }
+
     if (active.isNotEmpty) {
       final gps = gpsPosition;
       active.sort((a, b) {
