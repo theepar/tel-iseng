@@ -17,6 +17,13 @@ import '../data/nav_session.dart';
 String _meters(double m) =>
     m < 1000 ? '${(m / 10).round() * 10} m' : formatKm(m / 1000);
 
+String _duration(int seconds) {
+  final minutes = (seconds / 60).ceil();
+  return minutes < 60
+      ? '$minutes mnt'
+      : '${minutes ~/ 60} j ${minutes % 60} mnt';
+}
+
 IconData _stepIcon(String kind) => switch (kind) {
   'left' => Icons.turn_left,
   'right' => Icons.turn_right,
@@ -176,7 +183,7 @@ class _EvacuationNavigationScreenState
                   destination: destination,
                   note: widget.hazard?.routeNote ?? '',
                   remainingTime: _session.hasPath
-                      ? '${(_session.remainingSeconds / 60).ceil()} mnt'
+                      ? _duration(_session.remainingSeconds)
                       : '-',
                   remainingDistance: _session.hasPath
                       ? _meters(_session.remainingM)
@@ -394,7 +401,7 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
                 ? null
                 : CameraFit.coordinates(
                     coordinates: points,
-                    padding: const EdgeInsets.fromLTRB(36, 110, 60, 36),
+                    padding: const EdgeInsets.fromLTRB(36, 110, 80, 36),
                     maxZoom: 17,
                   ),
             minZoom: _minZoom,
