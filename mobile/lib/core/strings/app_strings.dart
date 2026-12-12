@@ -33,14 +33,20 @@ abstract final class AppStrings {
 
   static const String sosTitle = 'Sinyal Darurat SOS';
   static const String sosInstruction =
-      'Tahan tombol selama 2 detik untuk mengirim SOS melalui jaringan antar-HP (Nearby).';
+      'Tahan tombol selama 2 detik untuk mencatat SOS. '
+      'SOS ini tidak mengirim lokasi dan tidak memanggil petugas. '
+      'Dalam bahaya, telepon 115.';
   static const String sosHoldButton = 'Tahan 2 Detik untuk SOS';
   static const String sosHolding = 'Menahan...';
-  static const String sosCountdownTitle = 'SOS akan dikirim dalam';
+  static const String sosCountdownTitle =
+      'SOS akan dicatat dalam';
   static const String sosCancel = 'Batalkan';
-  static const String sosSentTitle = 'SOS Terkirim ke Antrean Mesh';
+  static const String sosSentTitle =
+      'Bantuan Belum Dipanggil';
   static const String sosSentDesc =
-      'Perangkat di sekitar akan meneruskan sinyal Anda secara otomatis.';
+      'SOS hanya dicatat sebagai hitungan, tanpa nama atau lokasi Anda. '
+      'Jika sedang offline, dikirim saat ada internet. '
+      'Segera telepon Basarnas 115 atau PSC 119.';
   static const String close = 'Tutup';
 
   static const String evacuationTitle = 'Rute Evakuasi';
