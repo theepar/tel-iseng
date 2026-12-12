@@ -41,9 +41,12 @@ void showHazardLayerSheet({
     builder: (context) {
       return StatefulBuilder(
         builder: (context, setModalState) {
+          // One filter at a time. Tapping the active one again clears it,
+          // which shows every hazard type (HazardLayerFilter.all).
           void selectLayer(HazardLayerFilter filter) {
-            setModalState(() => current = filter);
-            onLayerSelected(filter);
+            final next = current == filter ? HazardLayerFilter.all : filter;
+            setModalState(() => current = next);
+            onLayerSelected(next);
           }
 
           return ConstrainedBox(
@@ -80,12 +83,6 @@ void showHazardLayerSheet({
                         runSpacing: 10,
                         children: [
                           _LayerFilterChip(
-                            icon: Icons.layers,
-                            label: AppStrings.layerAll,
-                            selected: current == HazardLayerFilter.all,
-                            onTap: () => selectLayer(HazardLayerFilter.all),
-                          ),
-                          _LayerFilterChip(
                             icon: HazardKind.earthquake.icon,
                             label: AppStrings.layerEarthquake,
                             selected: current == HazardLayerFilter.earthquake,
@@ -109,8 +106,7 @@ void showHazardLayerSheet({
                             icon: HazardKind.tsunami.icon,
                             label: AppStrings.layerTsunami,
                             selected: current == HazardLayerFilter.tsunami,
-                            onTap: () =>
-                                selectLayer(HazardLayerFilter.tsunami),
+                            onTap: () => selectLayer(HazardLayerFilter.tsunami),
                           ),
                         ],
                       ),
@@ -141,10 +137,10 @@ class _LayerFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor =
-        selected ? AppColors.primaryBlue : const Color(0xFFF3F4F6);
-    final foregroundColor =
-        selected ? Colors.white : const Color(0xFF374151);
+    final backgroundColor = selected
+        ? AppColors.primaryBlue
+        : const Color(0xFFF3F4F6);
+    final foregroundColor = selected ? Colors.white : const Color(0xFF374151);
 
     return Material(
       color: backgroundColor,
@@ -158,11 +154,7 @@ class _LayerFilterChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 16,
-                color: foregroundColor,
-              ),
+              Icon(icon, size: 16, color: foregroundColor),
               const SizedBox(width: 7),
               Text(
                 label,

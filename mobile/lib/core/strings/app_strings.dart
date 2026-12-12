@@ -18,8 +18,7 @@ abstract final class AppStrings {
 
   static const String mapLayerTitle = 'Layer Peta Bencana';
   static const String mapLayerSubtitle =
-      'Pilih jenis bencana geologi atau aktifkan peta offline.';
-  static const String layerAll = 'Semua Bencana';
+      'Pilih satu jenis bencana. Ketuk lagi untuk menampilkan semua jenis.';
   static const String layerEarthquake = 'Gempa Bumi';
   static const String layerVolcano = 'Gunung Api';
   static const String layerLandslide = 'Gerakan Tanah';

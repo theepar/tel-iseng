@@ -73,7 +73,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel(AppStrings.layersLabel));
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.mapLayerTitle), findsOneWidget);
-    expect(find.text(AppStrings.layerAll), findsOneWidget);
+    expect(find.text('Semua Bencana'), findsNothing);
     expect(find.text(AppStrings.layerEarthquake), findsOneWidget);
     expect(find.text(AppStrings.layerVolcano), findsOneWidget);
     expect(find.text(AppStrings.layerLandslide), findsOneWidget);
