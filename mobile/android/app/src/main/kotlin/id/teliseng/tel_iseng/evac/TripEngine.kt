@@ -175,14 +175,17 @@ class TripEngine(
             val dt = (fix.timeMs - it.timeMs) / 1000.0
             if (dt > 0.5) Geo.distance(it.lat, it.lng, fix.lat, fix.lng) / dt else null
         }
-        if (measured != null && measured.isFinite() && measured >= 0.3 && measured < 60.0) {
-            speedEma = if (speedEma <= 0.0) measured else 0.3 * measured + 0.7 * speedEma
+        if (measured == null || !measured.isFinite() || measured >= 60.0) return
+        speedEma = when {
+            measured >= 0.3 -> if (speedEma <= 0.0) measured else 0.3 * measured + 0.7 * speedEma
+            speedEma < 0.3 -> 0.0
+            else -> 0.7 * speedEma
         }
     }
 
     private fun effectiveSpeed(): Double {
         val avg = spec.avgSpeedMps
-        val blended = if (speedEma > 0.8) 0.5 * avg + 0.5 * speedEma else avg
+        val blended = if (speedEma >= 0.3) 0.5 * avg + 0.5 * speedEma else avg
         return blended.coerceIn(0.5, 40.0)
     }
 

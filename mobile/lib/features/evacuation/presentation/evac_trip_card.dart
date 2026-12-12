@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/utils/format.dart';
 import '../data/evac_tracker.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../posko/presentation/posko_forum_screen.dart';
@@ -22,8 +21,15 @@ String evacEtaLabel(double seconds) {
       '${minutes % 60} ${AppStrings.tripUnitMinute}';
 }
 
+String evacDistanceLabel(double meters) {
+  final m = meters < 0 ? 0.0 : meters;
+  if (m < 100) return '${(m / 5).round() * 5} m';
+  if (m < 1000) return '${(m / 10).round() * 10} m';
+  return '${(m / 1000).toStringAsFixed(1)} km';
+}
+
 String evacRemainingLabel(EvacTripState t) =>
-    '${formatKm(t.remainingM / 1000.0)} ${AppStrings.tripRemainingEta} '
+    '${evacDistanceLabel(t.remainingM)} ${AppStrings.tripRemainingEta} '
     '${evacEtaLabel(t.etaS)}';
 
 String evacErrorLabel(String code) => switch (code) {

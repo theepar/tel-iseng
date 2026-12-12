@@ -171,13 +171,13 @@ class TripEngineTest {
 
     @Test
     fun backtrackingIsDiscouragedWhenTheRouteLoopsBack() {
-        val lats = doubleArrayOf(-7.600, -7.610, -7.610, -7.600)
-        val lngs = doubleArrayOf(110.400, 110.400, 110.4004, 110.4004)
+        val lats = doubleArrayOf(-7.600, -7.610, -7.600)
+        val lngs = doubleArrayOf(110.4000, 110.4000, 110.40001)
         val loop = RoutePath(lats, lngs)
-        val first = loop.project(-7.605, 110.400, 0.0)!!
-        val second = loop.project(-7.605, 110.4004, first.along + 100)!!
-        assertNotNull(second)
-        assertTrue(second.along > first.along)
+        val first = loop.project(-7.605, 110.4000, 0.0)!!
+        assertEquals(loop.length / 4.0, first.along, 20.0)
+        val second = loop.project(-7.605, 110.4000, loop.length * 0.75)!!
+        assertTrue(second.along > loop.length * 0.7)
     }
 
     @Test
@@ -226,5 +226,99 @@ class TripEngineTest {
         assertEquals(7.0, TripEngine.avgSpeed("motorcycle", -1.0, 10.0), 0.0)
         assertEquals(8.0, TripEngine.avgSpeed("auto", 1000.0, 0.0), 0.0)
         assertEquals(2.0, TripEngine.avgSpeed("auto", 1000.0, 500.0), 0.0)
+    }
+
+    @Test
+    fun routeEndArrivalStillNeedsArrivalAccuracy() {
+        val offRoadSpec = TripSpec(
+            "t", "p1", "Posko Uji", "posko", "f", endLat - 0.0004, lng, "pedestrian", 1.25,
+        )
+        val engine = TripEngine(offRoadSpec, route())
+        val blurry = engine.onFix(fix(endLat, acc = 80.0))!!
+        assertTrue(blurry.stage != Stage.ARRIVED)
+    }
+
+    @Test
+    fun unusableRoutesFallBackToTheStraightLine() {
+        val single = RoutePath(doubleArrayOf(startLat), doubleArrayOf(lng))
+        val tiny = RoutePath(doubleArrayOf(startLat, startLat), doubleArrayOf(lng, lng))
+        val nan = RoutePath(doubleArrayOf(Double.NaN, startLat), doubleArrayOf(lng, lng))
+        for (path in listOf(single, tiny, nan)) {
+            assertFalse(path.usable)
+            val engine = TripEngine(spec(), path)
+            val snap = engine.onFix(fix(latAt(0.5)))!!
+            assertEquals(Geo.distance(latAt(0.5), lng, endLat, lng), snap.remainingM, 2.0)
+            assertFalse(snap.offRoute)
+        }
+    }
+
+    @Test
+    fun replacingTheRouteWhileOffRouteStaysContinuous() {
+        val engine = TripEngine(spec(), route())
+        engine.onFix(fix(latAt(0.0)))
+        engine.onFix(fix(latAt(0.4), t = 60_000))
+        val sideLng = lng + 0.0015
+        val off = engine.onFix(fix(latAt(0.4), sideLng, t = 63_000))!!
+        assertTrue(off.lateralM > 80.0)
+        engine.replaceRoute(
+            RoutePath(doubleArrayOf(latAt(0.4), endLat), doubleArrayOf(sideLng, lng)),
+        )
+        val after = engine.onFix(fix(latAt(0.4), sideLng, t = 66_000))!!
+        assertEquals(off.progress, after.progress, 0.1)
+        assertTrue(after.lateralM < 80.0)
+        assertFalse(after.offRoute)
+    }
+
+    @Test
+    fun leavingTheRouteNeverShrinksRemainingDistance() {
+        val engine = TripEngine(spec(), route())
+        engine.onFix(fix(latAt(0.0)))
+        val on = engine.onFix(fix(latAt(0.3), t = 30_000))!!
+        val off = engine.onFix(fix(latAt(0.3), lng + 0.0015, t = 33_000))!!
+        assertTrue(off.remainingM >= on.remainingM - 1.0)
+    }
+
+    @Test
+    fun aHugeJumpAwayFromTheRouteDoesNotArriveOrAdvance() {
+        val engine = TripEngine(spec(), route())
+        engine.onFix(fix(latAt(0.1)))
+        val covered = engine.coveredMeters
+        val jump = engine.onFix(fix(latAt(0.1), lng + 0.05, acc = 20.0, t = 3000))!!
+        assertTrue(jump.stage != Stage.ARRIVED)
+        assertEquals(covered, engine.coveredMeters, 1.0)
+        assertTrue(jump.lateralM > 1000.0)
+    }
+
+    @Test
+    fun stoppedUsersLoseTheirMeasuredSpeedBoost() {
+        val engine = TripEngine(spec(speed = 1.25), route())
+        var t = 0L
+        engine.onFix(fix(latAt(0.0), t = t, speed = 8.0))
+        var snap = engine.onFix(fix(latAt(0.01), t = 5_000, speed = 8.0))!!
+        val moving = snap.remainingM / snap.etaS
+        assertTrue(moving > 3.0)
+        t = 10_000
+        repeat(12) {
+            snap = engine.onFix(fix(latAt(0.01), t = t, speed = 0.0))!!
+            t += 5_000
+        }
+        val stopped = snap.remainingM / snap.etaS
+        assertEquals(1.25, stopped, 0.15)
+    }
+
+    @Test
+    fun slowWalkersGetTheirOwnPaceInTheEta() {
+        val engine = TripEngine(spec(speed = 1.25), route())
+        engine.onFix(fix(latAt(0.0), t = 0, speed = 0.5))
+        val snap = engine.onFix(fix(latAt(0.001), t = 5_000, speed = 0.5))!!
+        assertTrue(snap.remainingM / snap.etaS < 1.1)
+    }
+
+    @Test
+    fun distanceFormattingRoundsForTheNotification() {
+        assertEquals("0 m", EvacNotifier.formatDistance(-3.0))
+        assertEquals("60 m", EvacNotifier.formatDistance(62.0))
+        assertEquals("240 m", EvacNotifier.formatDistance(237.0))
+        assertEquals("1.2 km", EvacNotifier.formatDistance(1240.0))
     }
 }

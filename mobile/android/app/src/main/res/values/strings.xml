@@ -5,7 +5,7 @@
     <string name="evac_channel_arrive">Tiba di tujuan</string>
     <string name="evac_channel_arrive_desc">Pemberitahuan saat Anda tiba di posko atau titik aman</string>
     <string name="evac_title">Menuju %1$s</string>
-    <string name="evac_searching">Mencari lokasi Anda…</string>
+    <string name="evac_searching">Mencari lokasi Anda...</string>
     <string name="evac_gps_off">Aktifkan GPS agar posisi diperbarui</string>
     <string name="evac_remaining">%1$s lagi · sekitar %2$s</string>
     <string name="evac_stage_start">Berangkat</string>
@@ -15,7 +15,7 @@
     <string name="evac_stage_arrived">Tiba</string>
     <string name="evac_action_stop">Berhenti</string>
     <string name="evac_action_open">Buka</string>
-    <string name="evac_action_forum">Buka forum posko</string>
+    <string name="evac_action_forum">Buka forum</string>
     <string name="evac_arrived_title">Anda tiba di %1$s</string>
     <string name="evac_arrived_text">Tetap di lokasi aman dan ikuti arahan petugas.</string>
     <string name="evac_arrived_safe_point_text">Titik aman tercapai. Pertimbangkan membuat posko di sini agar warga punya tempat berkumpul.</string>
