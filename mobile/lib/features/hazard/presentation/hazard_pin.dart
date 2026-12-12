@@ -91,6 +91,7 @@ class _HazardPinState extends State<HazardPin>
             HazardKind.tsunami => const Color(0xFF0284C7),
           };
     final fg = widget.selected ? Colors.white : color;
+    final earthquake = widget.hazard.kind == HazardKind.earthquake;
 
     return AnimatedBuilder(
       animation: _pulse,
@@ -101,7 +102,7 @@ class _HazardPinState extends State<HazardPin>
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            if (animating)
+            if (animating && !earthquake)
               CustomPaint(
                 size: const Size.square(68),
                 painter: _PulseRingPainter(
@@ -125,7 +126,9 @@ class _HazardPinState extends State<HazardPin>
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: color.withValues(alpha: widget.selected ? 0.16 : 0),
+                      color: color.withValues(
+                        alpha: widget.selected ? 0.16 : 0,
+                      ),
                       spreadRadius: widget.selected ? 5 : 0,
                     ),
                     const BoxShadow(
@@ -231,18 +234,17 @@ class _HazardIconPainter extends CustomPainter {
   void _paintEarthquake(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final shake = math.sin(progress * math.pi * 6) * (w * 0.04);
-
-    // Shaking seismic waveform
+    // The baseline stays anchored while the peaks move in sequence.
+    final phase = progress * math.pi * 2;
+    final amplitude = .5 - .5 * math.cos(phase);
     final wave = Path()
-      ..moveTo(w * 0.08 + shake, h * 0.52)
-      ..lineTo(w * 0.26 + shake, h * 0.52)
-      ..lineTo(w * 0.36 + shake, h * 0.24)
-      ..lineTo(w * 0.48 + shake, h * 0.78)
-      ..lineTo(w * 0.60 + shake, h * 0.30)
-      ..lineTo(w * 0.70 + shake, h * 0.62)
-      ..lineTo(w * 0.78 + shake, h * 0.52)
-      ..lineTo(w * 0.92 + shake, h * 0.52);
+      ..moveTo(w * 0.07, h * 0.52)
+      ..lineTo(w * 0.25, h * 0.52)
+      ..lineTo(w * 0.36, h * (0.24 - 0.09 * amplitude))
+      ..lineTo(w * 0.49, h * (0.74 + 0.12 * amplitude))
+      ..lineTo(w * 0.62, h * (0.35 - 0.08 * math.sin(phase)))
+      ..lineTo(w * 0.73, h * 0.52)
+      ..lineTo(w * 0.93, h * 0.52);
     canvas.drawPath(
       wave,
       Paint()
@@ -251,26 +253,6 @@ class _HazardIconPainter extends CustomPainter {
         ..strokeWidth = 2.2
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
-    );
-
-    // Expanding epicenter arc above & below
-    final arcAlpha = (1.0 - progress) * 0.75;
-    final arcSpread = w * (0.12 + progress * 0.12);
-    final arcPaint = Paint()
-      ..color = color.withValues(alpha: arcAlpha)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromCenter(
-        center: Offset(w * 0.5, h * 0.5),
-        width: arcSpread * 2,
-        height: arcSpread * 2,
-      ),
-      -math.pi * 0.75,
-      math.pi * 0.5,
-      false,
-      arcPaint,
     );
   }
 
