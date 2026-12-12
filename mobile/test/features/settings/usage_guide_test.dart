@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tel_iseng/core/app_data.dart';
+import 'package:tel_iseng/core/strings/app_strings.dart';
+import 'package:tel_iseng/core/theme/app_theme.dart';
+import 'package:tel_iseng/features/settings/presentation/settings_screen.dart';
+import 'package:tel_iseng/features/settings/presentation/usage_guide_screen.dart';
+
+import '../../support/fixtures.dart';
+
+void main() {
+  testWidgets(
+    'guide opens from Settings, searches steps and preserves the tab',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(375, 812);
+      addTearDown(tester.view.reset);
+      AppData.instance = await seededAppData();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const SettingsScreen(embedded: true),
+        ),
+      );
+      await tester.tap(find.text(AppStrings.settingsTabChecklist));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(UsageGuideScreen.title));
+      await tester.pumpAndSettle();
+      expect(find.byType(UsageGuideScreen), findsOneWidget);
+      expect(find.textContaining('Ketuk pin bencana'), findsOneWidget);
+
+      await tester.tap(find.text('Lokasi dan kompas'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Panah tetap'), findsOneWidget);
+
+      final search = find.byType(TextField);
+      await tester.enterText(search, ' SIMPAN JADWAL ');
+      await tester.pumpAndSettle();
+      expect(find.byType(ExpansionTile), findsOneWidget);
+      expect(find.textContaining('Pengingat latihan'), findsOneWidget);
+      await tester.enterText(search, 'xyzabc');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Topik tidak ditemukan'), findsOneWidget);
+      await tester.tap(find.byTooltip('Hapus pencarian'));
+      await tester.pumpAndSettle();
+      expect(find.text('Peta dan kartu informasi'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.settingsChecklistTitle), findsOneWidget);
+    },
+  );
+}

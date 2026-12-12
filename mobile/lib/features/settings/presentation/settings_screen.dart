@@ -8,6 +8,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
+import 'usage_guide_screen.dart';
 
 class _EmergencyContact {
   const _EmergencyContact({
@@ -701,6 +702,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _QuickActionTile(
+              icon: Icons.menu_book_rounded,
+              title: UsageGuideScreen.title,
+              subtitle: 'Peta, posko, dan pengaturan alarm',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const UsageGuideScreen(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
@@ -979,14 +991,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                AppStrings.settingsChecklistTitle,
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              const Expanded(
+                child: Text(
+                  AppStrings.settingsChecklistTitle,
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '$completedCount/${_checklist.length} siap',
                 style: const TextStyle(
