@@ -215,33 +215,11 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
   }
 
   Future<String?> _askName() async {
-    final controller = TextEditingController(text: _name);
     final result = await showDialog<String>(
       context: context,
       animationStyle: Motion.instance.overlayStyle,
-      builder: (ctx) => AlertDialog(
-        title: const Text(AppStrings.forumRename),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 24,
-          decoration: const InputDecoration(
-            hintText: AppStrings.forumRenameHint,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(AppStrings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text(AppStrings.forumRenameSave),
-          ),
-        ],
-      ),
+      builder: (ctx) => _RenameDialog(initialName: _name),
     );
-    controller.dispose();
     if (result == null || result.isEmpty) return null;
     await _data.store.setString(_nameKey, result);
     if (mounted) setState(() => _name = result);
@@ -842,6 +820,50 @@ class ForumBubble extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(AppStrings.forumRename),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 24,
+        decoration: const InputDecoration(hintText: AppStrings.forumRenameHint),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(AppStrings.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text(AppStrings.forumRenameSave),
+        ),
+      ],
     );
   }
 }

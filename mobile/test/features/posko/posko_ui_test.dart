@@ -266,4 +266,32 @@ void main() {
     expect(find.text(AppStrings.needWater), findsOneWidget);
     expect(find.text(AppStrings.routeModeWalk), findsOneWidget);
   });
+
+  testWidgets('renaming profile in forum disposes dialog cleanly', (
+    tester,
+  ) async {
+    AppData.instance = await seededAppData();
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PoskoForumScreen(
+          forumId: 'magelang-sleman:posko-1',
+          title: 'Posko Uji',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'Halo semua');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Raissa',
+    );
+    await tester.tap(find.text(AppStrings.forumRenameSave));
+    await tester.pumpAndSettle();
+    expect(AppData.instance.store.getString('profile.display_name'), 'Raissa');
+  });
 }

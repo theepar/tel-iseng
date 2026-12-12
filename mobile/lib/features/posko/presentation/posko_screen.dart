@@ -93,72 +93,19 @@ class _PoskoScreenState extends State<PoskoScreen> {
   }
 
   Future<void> _edit(CommunityPosko p) async {
-    final needs = TextEditingController(text: p.needs);
-    final description = TextEditingController(text: p.description);
-    final capacity = TextEditingController(
-      text: p.capacity > 0 ? '${p.capacity}' : '',
-    );
-    final ok = await showDialog<bool>(
-      context: context,
-      animationStyle: Motion.instance.overlayStyle,
-      builder: (ctx) => AlertDialog(
-        title: const Text(AppStrings.poskoEditNeeds),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: needs,
-                maxLength: 500,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: AppStrings.editorNeedsLabel,
-                  hintText: AppStrings.editorNeedsHint,
-                ),
-              ),
-              TextField(
-                controller: description,
-                maxLength: 1000,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: AppStrings.editorDescriptionLabel,
-                ),
-              ),
-              TextField(
-                controller: capacity,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: AppStrings.editorCapacityLabel,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(AppStrings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(AppStrings.save),
-          ),
-        ],
-      ),
-    );
-    final newNeeds = needs.text.trim();
-    final newDescription = description.text.trim();
-    final newCapacity = int.tryParse(capacity.text.trim()) ?? 0;
-    needs.dispose();
-    description.dispose();
-    capacity.dispose();
-    if (ok != true || !mounted) return;
+    final edited =
+        await showDialog<({String needs, String description, int capacity})>(
+          context: context,
+          animationStyle: Motion.instance.overlayStyle,
+          builder: (ctx) => _EditPoskoDialog(posko: p),
+        );
+    if (edited == null || !mounted) return;
     try {
       await _data.poskos.update(
         p.id,
-        needs: newNeeds,
-        description: newDescription,
-        capacity: newCapacity,
+        needs: edited.needs,
+        description: edited.description,
+        capacity: edited.capacity,
       );
       unawaited(_data.refresh());
       await _loadMine();
@@ -578,6 +525,87 @@ class _MineCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditPoskoDialog extends StatefulWidget {
+  const _EditPoskoDialog({required this.posko});
+
+  final CommunityPosko posko;
+
+  @override
+  State<_EditPoskoDialog> createState() => _EditPoskoDialogState();
+}
+
+class _EditPoskoDialogState extends State<_EditPoskoDialog> {
+  late final TextEditingController _needs = TextEditingController(
+    text: widget.posko.needs,
+  );
+  late final TextEditingController _description = TextEditingController(
+    text: widget.posko.description,
+  );
+  late final TextEditingController _capacity = TextEditingController(
+    text: widget.posko.capacity > 0 ? '${widget.posko.capacity}' : '',
+  );
+
+  @override
+  void dispose() {
+    _needs.dispose();
+    _description.dispose();
+    _capacity.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(AppStrings.poskoEditNeeds),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _needs,
+              maxLength: 500,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: AppStrings.editorNeedsLabel,
+                hintText: AppStrings.editorNeedsHint,
+              ),
+            ),
+            TextField(
+              controller: _description,
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: AppStrings.editorDescriptionLabel,
+              ),
+            ),
+            TextField(
+              controller: _capacity,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: AppStrings.editorCapacityLabel,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(AppStrings.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, (
+            needs: _needs.text.trim(),
+            description: _description.text.trim(),
+            capacity: int.tryParse(_capacity.text.trim()) ?? 0,
+          )),
+          child: const Text(AppStrings.save),
+        ),
+      ],
     );
   }
 }

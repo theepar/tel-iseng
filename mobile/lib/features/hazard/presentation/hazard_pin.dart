@@ -90,70 +90,24 @@ class _HazardPinState extends State<HazardPin>
             HazardKind.landslide => const Color(0xFFD97706),
             HazardKind.tsunami => const Color(0xFF0284C7),
           };
-    final fg = widget.selected ? Colors.white : color;
-    final earthquake = widget.hazard.kind == HazardKind.earthquake;
-
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) {
-        final animating = _pulse.isAnimating;
-        final progress = animating ? _pulse.value : 0.35;
-        return Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            if (animating && !earthquake)
-              CustomPaint(
-                size: const Size.square(68),
-                painter: _PulseRingPainter(
-                  progress: _pulse.value,
-                  color: color,
-                ),
-              ),
-            AnimatedScale(
-              scale: widget.selected ? 1.18 : 1.0,
-              duration: Motion.d(const Duration(milliseconds: 240)),
-              curve: Curves.easeOutCubic,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: widget.selected ? color : AppColors.surfaceWhite,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: widget.selected ? Colors.white : color,
-                    width: 2.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(
-                        alpha: widget.selected ? 0.16 : 0,
-                      ),
-                      spreadRadius: widget.selected ? 5 : 0,
-                    ),
-                    const BoxShadow(
-                      color: AppColors.shadow,
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: CustomPaint(
-                    size: const Size.square(24),
-                    painter: _HazardIconPainter(
-                      kind: widget.hazard.kind,
-                      color: fg,
-                      selected: widget.selected,
-                      progress: progress,
-                    ),
-                  ),
-                ),
-              ),
+    return AnimatedScale(
+      scale: widget.selected ? 1.18 : 1.0,
+      duration: Motion.d(const Duration(milliseconds: 240)),
+      curve: Curves.easeOutCubic,
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (context, _) {
+          final progress = _pulse.isAnimating ? _pulse.value : 0.35;
+          return CustomPaint(
+            size: const Size.square(32),
+            painter: _HazardIconPainter(
+              kind: widget.hazard.kind,
+              color: color,
+              progress: progress,
             ),
-          ],
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -162,14 +116,19 @@ class _HazardIconPainter extends CustomPainter {
   const _HazardIconPainter({
     required this.kind,
     required this.color,
-    required this.selected,
     required this.progress,
   });
 
   final HazardKind kind;
   final Color color;
-  final bool selected;
   final double progress;
+
+  static final Paint _haloStroke = Paint()
+    ..color = Colors.white.withValues(alpha: 0.92)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3.0
+    ..strokeJoin = StrokeJoin.round
+    ..strokeCap = StrokeCap.round;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -196,10 +155,11 @@ class _HazardIconPainter extends CustomPainter {
       ..lineTo(w * 0.62, h * 0.40)
       ..lineTo(w * 0.90, h * 0.88)
       ..close();
+    canvas.drawPath(cone, _haloStroke);
     canvas.drawPath(cone, Paint()..color = color);
 
     // Lava glow / sparks erupting upward from crater
-    final lavaColor = selected ? AppColors.iconAmber : const Color(0xFFFF6B00);
+    const lavaColor = Color(0xFFFF6B00);
     final t1 = progress;
     final t2 = (progress + 0.5) % 1.0;
 
@@ -224,9 +184,9 @@ class _HazardIconPainter extends CustomPainter {
     canvas.drawPath(
       lavaFlow,
       Paint()
-        ..color = lavaColor.withValues(alpha: flowPulse)
+        ..color = Colors.white.withValues(alpha: flowPulse * 0.9)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
+        ..strokeWidth = 2.2
         ..strokeCap = StrokeCap.round,
     );
   }
@@ -245,6 +205,15 @@ class _HazardIconPainter extends CustomPainter {
       ..lineTo(w * 0.62, h * (0.35 - 0.08 * math.sin(phase)))
       ..lineTo(w * 0.73, h * 0.52)
       ..lineTo(w * 0.93, h * 0.52);
+    canvas.drawPath(
+      wave,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.92)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
     canvas.drawPath(
       wave,
       Paint()
@@ -267,10 +236,11 @@ class _HazardIconPainter extends CustomPainter {
       ..lineTo(w * 0.32, h * 0.28)
       ..lineTo(w * 0.84, h * 0.84)
       ..close();
+    canvas.drawPath(slope, _haloStroke);
     canvas.drawPath(slope, Paint()..color = color);
 
     // Sliding boulders moving down the slope
-    final rockColor = selected ? AppColors.iconAmber : const Color(0xFFB45309);
+    const rockColor = Color(0xFFB45309);
     for (final (offset, r) in const [(0.0, 2.3), (0.45, 1.8), (0.75, 1.5)]) {
       final t = (progress + offset) % 1.0;
       final x = w * (0.38 + t * 0.44);
@@ -309,6 +279,7 @@ class _HazardIconPainter extends CustomPainter {
       ..lineTo(w * 0.90, h * 0.84)
       ..lineTo(w * 0.10, h * 0.84)
       ..close();
+    canvas.drawPath(wave, _haloStroke);
     canvas.drawPath(wave, Paint()..color = color);
 
     // Foam droplets ahead of the crest
@@ -324,44 +295,5 @@ class _HazardIconPainter extends CustomPainter {
   bool shouldRepaint(_HazardIconPainter oldDelegate) =>
       oldDelegate.kind != kind ||
       oldDelegate.color != color ||
-      oldDelegate.selected != selected ||
       oldDelegate.progress != progress;
-}
-
-class _PulseRingPainter extends CustomPainter {
-  const _PulseRingPainter({required this.progress, required this.color});
-
-  final double progress;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final maxRadius = size.width / 2;
-    const minRadius = 18.0;
-
-    for (final offset in const [0.0, 0.5]) {
-      final t = (progress + offset) % 1.0;
-      final eased = Curves.easeOut.transform(t);
-      final radius = minRadius + (maxRadius - minRadius) * eased;
-      final opacity = (1.0 - eased) * 0.45;
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()..color = color.withValues(alpha: opacity),
-      );
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = color.withValues(alpha: opacity * 1.2),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PulseRingPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.color != color;
 }
