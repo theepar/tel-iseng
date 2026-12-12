@@ -114,7 +114,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return data;
   }
 
-  static Future<void> init() async {
+  static Future<void> init({Future<void>? firstScreenVisible}) async {
     if (_initialized) return;
     final store = await LocalStore.open();
     DeviceIdentity identity;
@@ -156,14 +156,14 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     instance = data;
     _initialized = true;
     data._rebuild();
-    data._start();
+    data._start(firstScreenVisible);
   }
 
-  void _start() {
+  void _start(Future<void>? firstScreenVisible) {
     location.addListener(_onLocation);
     tiles.addListener(notifyListeners);
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_bootstrap());
+    unawaited(_bootstrap(firstScreenVisible));
     _timer = Timer.periodic(AppConfig.syncInterval, (_) => refresh());
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {
       final nowOnline = results.any((r) => r != ConnectivityResult.none);
@@ -174,13 +174,15 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _bootstrap() async {
+  Future<void> _bootstrap(Future<void>? firstScreenVisible) async {
     await notifications.init();
     unawaited(
       push.start(regionSlug: sync.regionSlug, onWake: _refreshAfterPush),
     );
     final access = await location.refreshAccess();
     if (useGps && access == LocationAccess.granted) unawaited(location.start());
+    // Keep system permission prompts off the launch screen.
+    if (firstScreenVisible != null) await firstScreenVisible;
     await notifications.requestPermission();
     unawaited(restoreSimulation());
     if (useGps &&

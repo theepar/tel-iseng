@@ -13,22 +13,26 @@ import 'features/settings/presentation/settings_screen.dart';
 import 'features/posko/presentation/posko_screen.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/widgets/tel_iseng_bottom_nav.dart';
+import 'shared/widgets/startup_gate.dart';
 import 'core/motion/motion.dart';
 import 'core/accessibility/accessibility.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
+      statusBarIconBrightness: Brightness.light,
     ),
   );
-  await AppData.init();
+  runApp(const TelIsengApp(initialize: _initialize));
+}
+
+Future<void> _initialize(Future<void> firstScreenVisible) async {
+  await AppData.init(firstScreenVisible: firstScreenVisible);
   Motion.instance.load(AppData.instance.store);
   Accessibility.instance.load(AppData.instance.store);
   await _setupEvacTracker();
-  runApp(const TelIsengApp());
 }
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -70,7 +74,9 @@ void _handleEvacLaunch(EvacLaunch launch) {
 }
 
 class TelIsengApp extends StatelessWidget {
-  const TelIsengApp({super.key});
+  const TelIsengApp({super.key, this.initialize});
+
+  final Future<void> Function(Future<void> firstScreenVisible)? initialize;
 
   @override
   Widget build(BuildContext context) {
@@ -82,8 +88,12 @@ class TelIsengApp extends StatelessWidget {
         title: AppStrings.appName,
         debugShowCheckedModeBanner: false,
         theme: Accessibility.instance.theme(AppTheme.light),
-        builder: (context, child) =>
-            Accessibility.instance.apply(context, child!),
+        builder: (context, child) {
+          final navigator = Accessibility.instance.apply(context, child!);
+          return initialize == null
+              ? navigator
+              : StartupGate(initialize: initialize!, child: navigator);
+        },
         themeAnimationDuration: Motion.d(const Duration(milliseconds: 160)),
         home: shell,
       ),

@@ -5,6 +5,13 @@ import '../../core/theme/app_theme.dart';
 import '../../core/motion/motion.dart';
 
 class TelIsengBottomNav extends StatelessWidget {
+  static const _barHeight = 64.0;
+  static const _logoTop = -18.0;
+  static const _logoPadding = 5.0;
+  static const logoSize = 60.0;
+  static const logoCenterFromBottom =
+      _barHeight - _logoTop - _logoPadding - logoSize / 2;
+
   const TelIsengBottomNav({
     super.key,
     required this.currentIndex,
@@ -39,7 +46,7 @@ class TelIsengBottomNav extends StatelessWidget {
             ],
           ),
           child: SizedBox(
-            height: 64,
+            height: _barHeight,
             child: Row(
               children: [
                 Expanded(
@@ -84,12 +91,12 @@ class TelIsengBottomNav extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: -18,
+          top: _logoTop,
           child: Semantics(
             button: true,
             label: AppStrings.centerHistorySemanticLabel,
             child: Container(
-              padding: const EdgeInsets.all(5),
+              padding: const EdgeInsets.all(_logoPadding),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: currentIndex == 3
@@ -97,7 +104,7 @@ class TelIsengBottomNav extends StatelessWidget {
                     : Colors.transparent,
               ),
               child: Material(
-                color: const Color(0xFF006CEB),
+                color: SiagaLogo.blue,
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 elevation: 4,
@@ -107,11 +114,7 @@ class TelIsengBottomNav extends StatelessWidget {
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: onCenterPressed,
-                    child: const SizedBox(
-                      width: 60,
-                      height: 60,
-                      child: CustomPaint(painter: _AppLogoPainter()),
-                    ),
+                    child: const SiagaLogo(size: logoSize),
                   ),
                 ),
               ),
@@ -164,6 +167,19 @@ class _NavItem extends StatelessWidget {
       ),
     );
   }
+}
+
+class SiagaLogo extends StatelessWidget {
+  const SiagaLogo({super.key, required this.size});
+
+  static const blue = Color(0xFF006CEB);
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: const CustomPaint(painter: _AppLogoPainter()),
+  );
 }
 
 class _AppLogoPainter extends CustomPainter {
