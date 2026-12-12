@@ -16,6 +16,24 @@ Future<bool> openInGoogleMaps(double lat, double lng) async {
   }
 }
 
+Future<bool> showInGoogleMaps(
+  double lat,
+  double lng, {
+  String label = '',
+}) async {
+  try {
+    return await _channel.invokeMethod<bool>('show', {
+          'lat': lat,
+          'lng': lng,
+          'label': label,
+        }) ??
+        false;
+  } catch (e) {
+    debugPrint('show maps failed: $e');
+    return false;
+  }
+}
+
 Future<bool> openWebLink(String url) async {
   try {
     return await _channel.invokeMethod<bool>('openUrl', {'url': url}) ?? false;

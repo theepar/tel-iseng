@@ -368,58 +368,58 @@ void main() {
     expect(AppData.instance.store.getString('profile.display_name'), 'Raissa');
   });
 
-  testWidgets(
-    'member tile shows the maps button only for others with a point',
-    (tester) async {
-      var opened = 0;
-      Widget tile(ForumMember m) => ForumMemberTile(
-        member: m,
-        from: const LatLng(-7.6, 110.4),
-        onOpenMaps: () => opened++,
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ListView(
-              children: [
-                tile(
-                  const ForumMember(
-                    name: 'Ani',
-                    tag: 'a1',
-                    mine: false,
-                    lastSeen: 1,
-                    lat: -7.61,
-                    lng: 110.41,
-                    locatedAt: 1,
-                  ),
+  testWidgets('member tile shows the maps button when a location is recorded', (
+    tester,
+  ) async {
+    var opened = 0;
+    Widget tile(ForumMember m) => ForumMemberTile(
+      member: m,
+      from: const LatLng(-7.6, 110.4),
+      onOpenMaps: () => opened++,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              tile(
+                const ForumMember(
+                  name: 'Ani',
+                  tag: 'a1',
+                  mine: false,
+                  lastSeen: 1,
+                  lat: -7.61,
+                  lng: 110.41,
+                  locatedAt: 1,
                 ),
-                tile(
-                  const ForumMember(
-                    name: 'Budi',
-                    tag: 'b2',
-                    mine: false,
-                    lastSeen: 1,
-                  ),
+              ),
+              tile(
+                const ForumMember(
+                  name: 'Budi',
+                  tag: 'b2',
+                  mine: false,
+                  lastSeen: 1,
                 ),
-                tile(
-                  const ForumMember(
-                    name: 'Aku',
-                    tag: 'c3',
-                    mine: true,
-                    lastSeen: 1,
-                    lat: -7.6,
-                    lng: 110.4,
-                    locatedAt: 1,
-                  ),
+              ),
+              tile(
+                const ForumMember(
+                  name: 'Aku',
+                  tag: 'c3',
+                  mine: true,
+                  lastSeen: 1,
+                  lat: -7.6,
+                  lng: 110.4,
+                  locatedAt: 1,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      );
-      expect(find.byIcon(Icons.directions), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.directions));
-      expect(opened, 1);
-    },
-  );
+      ),
+    );
+    expect(find.byIcon(Icons.map_outlined), findsNWidgets(2));
+    expect(find.byIcon(Icons.location_off_outlined), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.map_outlined).first);
+    expect(opened, 1);
+  });
 }

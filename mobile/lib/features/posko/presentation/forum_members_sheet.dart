@@ -100,7 +100,7 @@ class _ForumMembersSheetState extends State<ForumMembersSheet> {
   }
 
   Future<void> _openMaps(ForumMember m) async {
-    if (!await openInGoogleMaps(m.lat!, m.lng!)) {
+    if (!await showInGoogleMaps(m.lat!, m.lng!, label: m.name)) {
       _note(AppStrings.forumMapsFailed);
     }
   }
@@ -285,13 +285,25 @@ class ForumMemberTile extends StatelessWidget {
       ),
       title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(_detail()),
-      trailing: member.hasPoint && !member.mine
+      trailing: member.hasPoint
           ? IconButton.filledTonal(
               tooltip: AppStrings.forumOpenMaps,
               onPressed: onOpenMaps,
-              icon: const Icon(Icons.directions, color: AppColors.primaryBlue),
+              icon: const Icon(
+                Icons.map_outlined,
+                color: AppColors.primaryBlue,
+              ),
             )
-          : null,
+          : const Tooltip(
+              message: AppStrings.forumNoLocation,
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(
+                  Icons.location_off_outlined,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
     );
   }
 }

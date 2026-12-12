@@ -229,7 +229,8 @@ abstract final class AppStrings {
   static const String forumLastSeen = 'Aktif';
   static const String forumLocatedAt = 'Lokasi';
   static const String forumFromYou = 'dari Anda';
-  static const String forumOpenMaps = 'Buka di Google Maps';
+  static const String forumOpenMaps = 'Lihat lokasi di Google Maps';
+  static const String forumNoLocation = 'Lokasi tidak dibagikan';
   static const String forumMapsFailed = 'Google Maps tidak bisa dibuka.';
 
   static const String cancel = 'Batal';

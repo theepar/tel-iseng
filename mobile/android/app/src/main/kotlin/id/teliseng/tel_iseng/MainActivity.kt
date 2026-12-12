@@ -29,6 +29,8 @@ class MainActivity : FlutterActivity() {
                 val url = call.argument<String>("url")
                 if (call.method == "openUrl" && url != null) {
                     result.success(openWeb(url))
+                } else if (call.method == "show" && lat != null && lng != null) {
+                    result.success(showPlace(lat, lng, call.argument<String>("label")))
                 } else if (call.method != "open" || lat == null || lng == null) {
                     result.notImplemented()
                 } else {
@@ -41,6 +43,14 @@ class MainActivity : FlutterActivity() {
         startNavigation("google.navigation:q=$lat,$lng&mode=d", "com.google.android.apps.maps") ||
             startNavigation("geo:0,0?q=$lat,$lng", null) ||
             openWeb("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving&dir_action=navigate")
+
+    private fun showPlace(lat: Double, lng: Double, label: String?): Boolean {
+        val name = Uri.encode(label?.take(60) ?: "")
+        val query = if (name.isEmpty()) "$lat,$lng" else "$lat,$lng($name)"
+        return startNavigation("geo:$lat,$lng?q=$query", "com.google.android.apps.maps") ||
+            startNavigation("geo:$lat,$lng?q=$query", null) ||
+            openWeb("https://www.google.com/maps/search/?api=1&query=$lat,$lng")
+    }
 
     private fun startNavigation(uri: String, pkg: String?): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
