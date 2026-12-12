@@ -173,6 +173,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.settingsPageTitle), findsWidgets);
+    expect(find.byType(TelIsengBottomNav), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.arrow_back),
+      ),
+      findsNothing,
+    );
     expect(find.text(AppStrings.settingsTabAlarm), findsOneWidget);
     expect(find.text(AppStrings.settingsTabChecklist), findsOneWidget);
     expect(find.text(AppStrings.settingsTestAlarm), findsOneWidget);

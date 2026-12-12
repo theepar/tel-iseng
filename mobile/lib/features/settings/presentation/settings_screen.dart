@@ -28,7 +28,9 @@ class _EmergencyContact {
 }
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -510,11 +512,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: AppColors.surfaceWhite,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        titleSpacing: 0,
+        automaticallyImplyLeading: false,
+        leading: widget.embedded
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+        titleSpacing: widget.embedded ? 16 : 0,
         title: const Text(
           AppStrings.settingsPageTitle,
           style: TextStyle(

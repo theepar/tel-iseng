@@ -91,6 +91,12 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
+  bool _settingsOpened = false;
+
+  void _select(int index) => setState(() {
+    _currentIndex = index;
+    if (index == 4) _settingsOpened = true;
+  });
 
   @override
   void initState() {
@@ -117,17 +123,21 @@ class _AppShellState extends State<AppShell> {
           TickerMode(enabled: _currentIndex == 2, child: const PoskoScreen()),
           TickerMode(
             enabled: _currentIndex == 3,
-            child: const DisasterHistoryScreen(),
+            child: DisasterHistoryScreen(onOpenSettings: () => _select(4)),
+          ),
+          TickerMode(
+            enabled: _currentIndex == 4,
+            child: _settingsOpened
+                ? const SettingsScreen(embedded: true)
+                : const SizedBox.shrink(),
           ),
         ],
       ),
       bottomNavigationBar: TelIsengBottomNav(
         currentIndex: _currentIndex,
-        onTabSelected: (index) => setState(() => _currentIndex = index),
-        onCenterPressed: () => setState(() => _currentIndex = 3),
-        onSettingsPressed: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+        onTabSelected: _select,
+        onCenterPressed: () => _select(3),
+        onSettingsPressed: () => _select(4),
       ),
     );
   }

@@ -105,7 +105,9 @@ class _DisasterEvent {
 }
 
 class DisasterHistoryScreen extends StatefulWidget {
-  const DisasterHistoryScreen({super.key});
+  const DisasterHistoryScreen({super.key, this.onOpenSettings});
+
+  final VoidCallback? onOpenSettings;
 
   @override
   State<DisasterHistoryScreen> createState() => _DisasterHistoryScreenState();
@@ -161,6 +163,11 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
   }
 
   void _openSettingsScreen() {
+    final open = widget.onOpenSettings;
+    if (open != null) {
+      open();
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const SettingsScreen(),

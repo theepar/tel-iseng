@@ -75,7 +75,7 @@ class TelIsengBottomNav extends StatelessWidget {
                     icon: Icons.settings_outlined,
                     activeIcon: Icons.settings,
                     label: AppStrings.navSettings,
-                    selected: false,
+                    selected: currentIndex == 4,
                     onTap: onSettingsPressed,
                   ),
                 ),
