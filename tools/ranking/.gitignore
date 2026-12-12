@@ -1,0 +1,9 @@
+data/
+__pycache__/
+*.pyc
+*.npy
+*.db
+*.db-wal
+*.db-shm
+.cache/
+*.csv.gz

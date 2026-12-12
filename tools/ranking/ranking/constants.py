@@ -1,0 +1,25 @@
+EARTH_RADIUS_M = 6371008.8
+
+SUMMIT_LAT = -7.5407
+SUMMIT_LNG = 110.4457
+SUMMIT_ELEVATION_M = 2968.0
+
+REGION_SLUG = "magelang-sleman"
+REGION_BBOX = (110.15, -7.85, 110.6, -7.35)
+
+HEADING_MAX_PENALTY_MIN = 8.0
+HEADING_FREE_DIFF_DEG = 60.0
+HEADING_RAMP_DEG = 120.0
+HEADING_BEHIND_DIFF_DEG = 120.0
+HEADING_HAZARD_KM = 3.0
+HEADING_HAZARD_CONE_DEG = 45.0
+HEADING_MIN_DISTANCE_M = 30.0
+HAZARD_SAMPLE_M = 100.0
+HAZARD_MAX_STEPS = 2000
+
+NEEDS = ("accessible", "water", "toilet", "kitchen", "power", "medical")
+CRITICAL_NEEDS = ("accessible", "medical")
+FACILITY_VOCAB = NEEDS
+
+TYPES = ("posko", "shelter", "assembly_point")
+MODES = ("auto", "pedestrian")

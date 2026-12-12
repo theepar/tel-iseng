@@ -1,0 +1,481 @@
+{
+ "cv": {
+  "core": {
+   "linear": {
+    "0.0001": {
+     "ndcg3": 0.8429491704007394,
+     "top1": 0.4959339535964791
+    },
+    "0.001": {
+     "ndcg3": 0.8543730441713979,
+     "top1": 0.5312414921881369
+    },
+    "0.01": {
+     "ndcg3": 0.8514365654169443,
+     "top1": 0.5333493776005231
+    },
+    "0.1": {
+     "ndcg3": 0.8506178065223226,
+     "top1": 0.5300790697043861
+    },
+    "1.0": {
+     "ndcg3": 0.8505224351031598,
+     "top1": 0.5297988047278058
+    },
+    "10.0": {
+     "ndcg3": 0.8504354481060479,
+     "top1": 0.5294023300185403
+    },
+    "100.0": {
+     "ndcg3": 0.8504354481060479,
+     "top1": 0.5294023300185403
+    }
+   },
+   "lgbm": {
+    "3_200": {
+     "ndcg3": 0.8316813397614155,
+     "top1": 0.478697154876427
+    },
+    "3_500": {
+     "ndcg3": 0.8454318019296606,
+     "top1": 0.5137912345798961
+    },
+    "3_1000": {
+     "ndcg3": 0.854636941862538,
+     "top1": 0.5274017230498732
+    },
+    "3_1500": {
+     "ndcg3": 0.8565191593445626,
+     "top1": 0.5298770642381825
+    },
+    "7_200": {
+     "ndcg3": 0.8412277742530433,
+     "top1": 0.5020016010793431
+    },
+    "7_500": {
+     "ndcg3": 0.8481571503137361,
+     "top1": 0.5124773373414301
+    },
+    "7_1000": {
+     "ndcg3": 0.8514832541988353,
+     "top1": 0.515675246437498
+    },
+    "7_1500": {
+     "ndcg3": 0.8533332758590113,
+     "top1": 0.5229430297813288
+    },
+    "15_200": {
+     "ndcg3": 0.8356388245511184,
+     "top1": 0.4865730768395354
+    },
+    "15_500": {
+     "ndcg3": 0.8407486759441327,
+     "top1": 0.5013783453038942
+    },
+    "15_1000": {
+     "ndcg3": 0.8430607758411974,
+     "top1": 0.49897696104873823
+    },
+    "15_1500": {
+     "ndcg3": 0.8427097825810659,
+     "top1": 0.5027295248536868
+    }
+   }
+  },
+  "static": {
+   "linear": {
+    "0.0001": {
+     "ndcg3": 0.8412526488687281,
+     "top1": 0.5130470354286492
+    },
+    "0.001": {
+     "ndcg3": 0.8555675694139347,
+     "top1": 0.541839921116689
+    },
+    "0.01": {
+     "ndcg3": 0.8571827595525262,
+     "top1": 0.5446619625255626
+    },
+    "0.1": {
+     "ndcg3": 0.8576369809452405,
+     "top1": 0.544968709768494
+    },
+    "1.0": {
+     "ndcg3": 0.8577725278081427,
+     "top1": 0.5447530995916936
+    },
+    "10.0": {
+     "ndcg3": 0.8577535338100342,
+     "top1": 0.5447530995916936
+    },
+    "100.0": {
+     "ndcg3": 0.8577535338100342,
+     "top1": 0.5447530995916936
+    }
+   },
+   "lgbm": {
+    "3_200": {
+     "ndcg3": 0.826573553263191,
+     "top1": 0.48708163532787346
+    },
+    "3_500": {
+     "ndcg3": 0.8545956103801758,
+     "top1": 0.5401809555685756
+    },
+    "3_1000": {
+     "ndcg3": 0.8696042742164417,
+     "top1": 0.5676329423741037
+    },
+    "3_1500": {
+     "ndcg3": 0.8756954557146877,
+     "top1": 0.5753672110935649
+    },
+    "7_200": {
+     "ndcg3": 0.854376060443302,
+     "top1": 0.5375004334040341
+    },
+    "7_500": {
+     "ndcg3": 0.8695279433725137,
+     "top1": 0.5708991700041376
+    },
+    "7_1000": {
+     "ndcg3": 0.8743013326024504,
+     "top1": 0.5754739846935619
+    },
+    "7_1500": {
+     "ndcg3": 0.8755055577252745,
+     "top1": 0.5762147714896876
+    },
+    "15_200": {
+     "ndcg3": 0.8594485107560329,
+     "top1": 0.5439257753732348
+    },
+    "15_500": {
+     "ndcg3": 0.868575130204987,
+     "top1": 0.5666043834462009
+    },
+    "15_1000": {
+     "ndcg3": 0.871845166957128,
+     "top1": 0.5655739412283163
+    },
+    "15_1500": {
+     "ndcg3": 0.8714292190374273,
+     "top1": 0.5530645590195984
+    }
+   }
+  },
+  "alert": {
+   "linear": {
+    "0.0001": {
+     "ndcg3": 0.8433710044726671,
+     "top1": 0.5171213753208951
+    },
+    "0.001": {
+     "ndcg3": 0.8626158042195092,
+     "top1": 0.5575446757544832
+    },
+    "0.01": {
+     "ndcg3": 0.8677755186882513,
+     "top1": 0.566338020246792
+    },
+    "0.1": {
+     "ndcg3": 0.8674620562840899,
+     "top1": 0.5670064965546536
+    },
+    "1.0": {
+     "ndcg3": 0.8673302150915019,
+     "top1": 0.5668555411776333
+    },
+    "10.0": {
+     "ndcg3": 0.8673009747451972,
+     "top1": 0.5668902868219684
+    },
+    "100.0": {
+     "ndcg3": 0.8673009747451972,
+     "top1": 0.5668902868219684
+    }
+   },
+   "lgbm": {
+    "3_200": {
+     "ndcg3": 0.8554246617039943,
+     "top1": 0.5407899989439277
+    },
+    "3_500": {
+     "ndcg3": 0.8880894831377049,
+     "top1": 0.6057259962860956
+    },
+    "3_1000": {
+     "ndcg3": 0.907735615603244,
+     "top1": 0.6466174140062313
+    },
+    "3_1500": {
+     "ndcg3": 0.9166428200183017,
+     "top1": 0.6696714160762065
+    },
+    "7_200": {
+     "ndcg3": 0.8899945690254225,
+     "top1": 0.6033370013625364
+    },
+    "7_500": {
+     "ndcg3": 0.9107676069600616,
+     "top1": 0.6507672544307422
+    },
+    "7_1000": {
+     "ndcg3": 0.9179037098269375,
+     "top1": 0.6716953890450567
+    },
+    "7_1500": {
+     "ndcg3": 0.9193280102401299,
+     "top1": 0.6713382139364145
+    },
+    "15_200": {
+     "ndcg3": 0.9008660054584613,
+     "top1": 0.6273204870731972
+    },
+    "15_500": {
+     "ndcg3": 0.9127735257310775,
+     "top1": 0.6544431906362311
+    },
+    "15_1000": {
+     "ndcg3": 0.9133405309268919,
+     "top1": 0.6504164594101023
+    },
+    "15_1500": {
+     "ndcg3": 0.9096542740921768,
+     "top1": 0.643479605753655
+    }
+   }
+  }
+ },
+ "chosen": {
+  "core": {
+   "linear_c": 0.001,
+   "lgbm_leaves": 3,
+   "lgbm_trees": 1500
+  },
+  "static": {
+   "linear_c": 1.0,
+   "lgbm_leaves": 3,
+   "lgbm_trees": 1500
+  },
+  "alert": {
+   "linear_c": 0.01,
+   "lgbm_leaves": 7,
+   "lgbm_trees": 1500
+  }
+ },
+ "label_source": "simulated exposure score; expert pairs: 0",
+ "expert": {
+  "filled_rows": 0,
+  "usable_pairs": 0,
+  "blank_rows": 80,
+  "raters": [],
+  "errors": []
+ },
+ "config": {
+  "n_scenarios_generated": 10000,
+  "gen_seed": 77,
+  "train_worlds": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "test_world": 99,
+  "min_pair_gap": 0.2,
+  "expert_share": 0.1,
+  "model_seed": 2024,
+  "cv_folds": 3,
+  "held_out_state": "awas_15",
+  "train_rows": 44094,
+  "test_rows": 21355,
+  "train_scenarios": 5184,
+  "test_scenarios": 2505
+ },
+ "split": {
+  "n_scenarios": 10000,
+  "n_clusters": 200,
+  "n_test_clusters": 25,
+  "n_train": 5184,
+  "n_test": 2505,
+  "n_dropped_by_buffer": 2311,
+  "buffer_km": 1.5,
+  "min_train_test_origin_distance_km": 1.5023833929813948,
+  "state_counts": {
+   "awas_10": {
+    "train": 612,
+    "test": 290,
+    "dropped": 243
+   },
+   "awas_15": {
+    "train": 425,
+    "test": 217,
+    "dropped": 211
+   },
+   "awas_20": {
+    "train": 239,
+    "test": 127,
+    "dropped": 129
+   },
+   "siaga_5": {
+    "train": 2155,
+    "test": 1016,
+    "dropped": 945
+   },
+   "waspada_3": {
+    "train": 1753,
+    "test": 855,
+    "dropped": 783
+   }
+  },
+  "test_clusters": [
+   7,
+   32,
+   40,
+   42,
+   50,
+   58,
+   69,
+   91,
+   99,
+   105,
+   110,
+   113,
+   122,
+   127,
+   144,
+   148,
+   156,
+   157,
+   160,
+   161,
+   184,
+   188,
+   193,
+   194,
+   196
+  ]
+ },
+ "feature_sets": {
+  "core": {
+   "n_features": 24,
+   "note": "24 core features, only what the backend has at inference today",
+   "names": [
+    "duration_min",
+    "distance_km",
+    "mode_pedestrian",
+    "avoids_hazards",
+    "type_posko",
+    "type_shelter",
+    "type_assembly_point",
+    "capacity",
+    "capacity_known",
+    "people",
+    "capacity_over_people",
+    "capacity_shortfall",
+    "needs_count",
+    "needs_met",
+    "missing_critical",
+    "missing_other",
+    "facilities_unknown",
+    "facilities_count",
+    "has_heading",
+    "heading_diff_deg",
+    "has_hazard_ahead",
+    "hazard_ahead_km",
+    "has_height",
+    "height_gain_m"
+   ]
+  },
+  "static": {
+   "n_features": 31,
+   "note": "core plus 7 static extras (summit distance, KRB zone, elevation, slope, capacity flag) that a region pack can store, no live feed",
+   "names": [
+    "duration_min",
+    "distance_km",
+    "mode_pedestrian",
+    "avoids_hazards",
+    "type_posko",
+    "type_shelter",
+    "type_assembly_point",
+    "capacity",
+    "capacity_known",
+    "people",
+    "capacity_over_people",
+    "capacity_shortfall",
+    "needs_count",
+    "needs_met",
+    "missing_critical",
+    "missing_other",
+    "facilities_unknown",
+    "facilities_count",
+    "has_heading",
+    "heading_diff_deg",
+    "has_hazard_ahead",
+    "hazard_ahead_km",
+    "has_height",
+    "height_gain_m",
+    "summit_km",
+    "origin_summit_km",
+    "krb_zone",
+    "origin_krb_zone",
+    "shelter_elevation_m",
+    "shelter_slope_deg",
+    "capacity_suspect_default"
+   ]
+  },
+  "alert": {
+   "n_features": 39,
+   "note": "all 39 features, needs a live Merapi alert level feed the backend does not have",
+   "names": [
+    "duration_min",
+    "distance_km",
+    "mode_pedestrian",
+    "avoids_hazards",
+    "type_posko",
+    "type_shelter",
+    "type_assembly_point",
+    "capacity",
+    "capacity_known",
+    "people",
+    "capacity_over_people",
+    "capacity_shortfall",
+    "needs_count",
+    "needs_met",
+    "missing_critical",
+    "missing_other",
+    "facilities_unknown",
+    "facilities_count",
+    "has_heading",
+    "heading_diff_deg",
+    "has_hazard_ahead",
+    "hazard_ahead_km",
+    "has_height",
+    "height_gain_m",
+    "summit_km",
+    "origin_summit_km",
+    "krb_zone",
+    "origin_krb_zone",
+    "shelter_elevation_m",
+    "shelter_slope_deg",
+    "capacity_suspect_default",
+    "alert_level",
+    "exclusion_radius_km",
+    "shelter_margin_km",
+    "shelter_next_margin_km",
+    "origin_margin_km",
+    "shelter_inside_zone",
+    "shelter_depth_km",
+    "shelter_next_depth_km"
+   ]
+  }
+ },
+ "input_sha256": {
+  "train_table_csv": "d3531056cd31491b46dfdb54d7f2d20ea88665e042203dbe9d7522a037e4694e",
+  "package_code": "f569c4544b0e461417a9d1d27232992e084a1cd4a54c507702699f0e72e1312e",
+  "dataset_snapshot_db": "67a3953d7a9df9fc3abcedac863a1b9d6d79429989d81638f908c992bb523e63",
+  "merapi_facts_json": "5e26d33de9e1cbcca751fb5d045bb4b5d27e0869da37f10458564930e79bc252",
+  "expert_pairs_csv": "14611fbbe6fde6fe5a6867c4ef2941f1ab77a47a122dc3a02fbc5b65a6bd800c"
+ },
+ "train_seconds": 728.2
+}

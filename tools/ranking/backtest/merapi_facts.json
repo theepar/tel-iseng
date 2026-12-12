@@ -1,0 +1,805 @@
+{
+  "meta": {
+    "title": "Merapi facts for the shelter-ranker backtest and the hazard simulator",
+    "collected_on": "2026-12-12",
+    "region": "magelang-sleman",
+    "volcano": "Merapi",
+    "catatan_id": "Berkas ini hanya memuat fakta dari literatur dan sumber resmi yang dibaca saat riset, tiap fakta membawa URL sumber dan tingkat keyakinan. Tidak ada data pengungsi nyata di sini. Bagian simulator_suggestions adalah usulan agen (inferensi), bukan fakta sumber. Angka yang bertentangan antar sumber tidak dipilih diam-diam, melainkan dicatat di unverified_or_conflicting.",
+    "time_convention": "Surono et al. 2012 give event times in UTC. Local time WIB = UTC + 7 hours.",
+    "confidence_scale": {
+      "high": "primary document (peer-reviewed paper, government regulation or agency report) read in full text by the collector, or two independent primary sources agree",
+      "medium": "one reputable source read directly, or a primary source seen only through a search-engine summary of its abstract",
+      "low": "news, Wikipedia, secondary citation, or a search summary that could not be checked against the page"
+    },
+    "access_notes": [
+      "robots.txt checked before fetching. Pages of bnpb.go.id, spherestandards.org, volcano.si.edu (Smithsonian GVP), sains.kompas.com, antaranews.com and tempo.co disallow ClaudeBot in robots.txt; none of them were fetched. Facts attributed to them come only from search-engine summaries and are marked search_summary_only with confidence capped at medium.",
+      "Pages that returned 403 or an Anubis bot challenge (ScienceDirect, Wiley, Springer login redirect, HAL, Bristol, Semantic Scholar, Inderscience, tirto.id, volcano.si.edu) were not worked around.",
+      "Open pages actually read: McGill-hosted copy of Surono et al. 2012, USGS HVO article, Kyoto DPRI annual report PDF, Permen ESDM 15/2011 PDF (jdih.esdm.go.id, robots allow all), BPBD Jateng contingency plan PDF, Badan Geologi weekly report and press release, detik.com articles, MDPI Sustainability papers, Emerald JHLSCM paper, NHESS paper, Wikipedia (cross-check only).",
+      "The Permen ESDM 15/2011 PDF was downloaded once with curl into the session scratchpad and converted to text for reading; it was not executed and is not stored in the repository."
+    ]
+  },
+  "eruption_2010": {
+    "alert_level_timeline": [
+      {
+        "id": "a1",
+        "date": "2010-09-20",
+        "event": "CVGHM raised Merapi from Level I (Normal) to Level II (Waspada)",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012, J. Volcanol. Geotherm. Res. 241-242, section 3.2 (DOI 10.1016/j.jvolgeores.2012.06.018)",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "a2",
+        "date": "2010-10-21",
+        "event": "Raised from Level II to Level III (Siaga)",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012, section 3.2",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "a3",
+        "date": "2010-10-25",
+        "event": "Raised to Level IV (Awas), the highest level, before any eruption; 10 km radius evacuation of tens of thousands of people. Time of day conflicts between sources (06:00, 17:00 and 18:00 local).",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012 give 06:00 local time; USGS HVO article gives 18:00 Merapi time; see unverified_or_conflicting",
+        "access": "read_full_text",
+        "confidence": "high for the date, low for the hour"
+      },
+      {
+        "id": "a4",
+        "date": "2010-10-25 to 2010-12-03",
+        "event": "Level IV stayed in force through the whole crisis; it was not lowered between eruptions",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012, section 3.6",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "a5",
+        "date": "2010-12-03",
+        "event": "Lowered from Level IV to Level III. The Kyoto DPRI report gives 2 December instead.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012 section 3.5; DPRI annual report no. 54 differs by one day",
+        "access": "read_full_text",
+        "confidence": "medium"
+      },
+      {
+        "id": "a6",
+        "date": "2010-12-30",
+        "event": "Lowered from Level III to Level II. The Kyoto DPRI report gives 13 December instead.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012 section 3.5; DPRI annual report no. 54 differs",
+        "access": "read_full_text",
+        "confidence": "medium"
+      }
+    ],
+    "exclusion_zone_timeline": [
+      {
+        "id": "z1",
+        "date": "2010-10-25",
+        "radius_km": 10,
+        "event": "Initial exclusion and evacuation radius at Level IV. Evacuee counts at this stage: several tens of thousands (Surono), about 40,000 (USGS), 69,000 (Kyoto DPRI).",
+        "source_url": "https://www.usgs.gov/observatories/hvo/news/volcano-watch-thousands-saved-accurate-eruption-forecasts-mount-merapi",
+        "source_note": "USGS HVO Volcano Watch; Surono et al. 2012 section 3.2; DPRI no. 54 p.191",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "z2",
+        "date": "2010-11-03",
+        "time": "09:05 UTC (16:05 WIB)",
+        "radius_km": 15,
+        "event": "CVGHM recommended extending the zone from 10 km to 15 km on the west and south; displaced people rose to more than 100,000. A large explosion had occurred at 08:40 UTC.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012 section 3.4",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "z3",
+        "date": "2010-11-04 (local date disputed, see conflicts)",
+        "radius_km": 20,
+        "event": "Zone extended from 15 km to 20 km on the southwest and south, several hours before the climactic explosion at 17:05 UTC on 4 November (00:05 WIB on 5 November). USGS places the 20 km announcement in the early morning of 5 November; Kyoto DPRI and Surono place it on 4 November.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012 section 3.4; USGS HVO; DPRI no. 54 p.191",
+        "access": "read_full_text",
+        "confidence": "medium"
+      },
+      {
+        "id": "z4",
+        "date": "2010-11-14",
+        "radius_km": "15 (south and west flanks), 10 (north and east flanks)",
+        "event": "Zone relaxed from 20 km to 15 km on the south and west flanks and to 10 km on the less exposed north and east flanks",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012 section 3.5",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "z5",
+        "date": "2010 (whole crisis)",
+        "event": "Surono et al. state that the 10, 15 and 20 km exclusion radii were the parameters used to raise the threat level and were timely set and properly estimated. Orders to evacuate come from BNPB and local governments, not from the volcano observatory (CVGHM only recommends).",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "source_note": "Surono et al. 2012 sections 3.1 and 3.6",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "z6",
+        "date": "2010-10-25 to 2010-11-05",
+        "event": "Evacuees had to move several times as the radius grew; one study says refugees had to relocate to a safe place three times, and camps inside 15 km were relocated after 3 November.",
+        "source_url": "https://www.mdpi.com/2071-1050/15/3/2073",
+        "source_note": "Wigati et al. 2023, Sustainability 15(3), 2073, citing Mei and Lavigne",
+        "access": "read_page",
+        "confidence": "medium"
+      }
+    ],
+    "explosive_phases": [
+      {
+        "id": "p1",
+        "phase": "Intrusion phase",
+        "period": "2009-10-31 to 2010-10-26",
+        "facts": "Inflation from November 2009; summit EDM shortening reached more than 500 mm per day just before 26 October, cumulative about 3 m; SO2 flux comparable to the highest seen in past eruptions.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "p2",
+        "phase": "Initial explosive phase",
+        "period": "2010-10-26 to 2010-11-01",
+        "facts": "26 Oct explosive eruption began 10:02 UTC (17:02 WIB), ended about 12:00 UTC; ash plume 12 km; removed the 2006 dome and excavated about 6 million m3; PDCs to 8 km down Kali Gendol and Kali Kuning. Smaller explosions 29 Oct (17:10-19:00 UTC), 31 Oct (about 07:30 and 08:15 UTC), 1 Nov (about 03:00 UTC). Kyoto DPRI notes 33 PDCs recorded on 30 October, each under one hour.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "p3",
+        "phase": "Magmatic phase and climax",
+        "period": "2010-11-01 to 2010-11-07",
+        "facts": "Dome growth 1-4 Nov at about 25 m3/s, dome about 5 million m3; strong explosions 3 Nov (large explosion 08:40 UTC, PDCs to 12 km at 10:30 UTC with no casualties); climactic explosion 4 Nov 17:05 UTC (5 Nov 00:05 WIB) with ash column 17 km and PDC about 16 km along Kali Gendol; more than 10 million m3 further excavated. Seismic tremor felt at intensity II-III at 10-20 km. Tremor and extrusion rate rose again 6 Nov but no larger phase followed.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "p4",
+        "phase": "Waning phase",
+        "period": "2010-11-08 to 2010-11-23",
+        "facts": "Dome growth ceased by 8 Nov; ash and gas emission continued through mid-November. Over 282 lahars between 27 Oct 2010 and 25 Feb 2012; first rainy season lahars mostly on the west flank in Kali Putih (55 lahars); 678 houses damaged by lahars (215 destroyed).",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "p5",
+        "phase": "Character of the eruption",
+        "period": "2010",
+        "facts": "VEI 4, first eruption of this size and style at Merapi since 1872; began with an explosive cratering event, not lava extrusion; PDC volume of the 5 Nov flows about 10 times earlier Merapi block-and-ash flows of the last 130 years (abstract of the stratigraphy paper).",
+        "source_url": "https://www.researchgate.net/publication/236974518_Insights_into_the_October-November_2010_Gunung_Merapi_eruption_Central_Java_Indonesia_from_the_stratigraphy_volume_and_characteristics_of_its_pyroclastic_deposits",
+        "source_note": "Surono 2012 for onset style; VEI and 130-year comparison from search summary of abstracts (Komorowski et al. 2013, Jenkins et al. 2013)",
+        "access": "search_summary_only for VEI and volume ratio",
+        "confidence": "medium"
+      }
+    ],
+    "pyroclastic_runout_by_drainage": [
+      {
+        "id": "r1",
+        "drainage": "Gendol (including upper Gendol also called Bebeng by GVP)",
+        "runout_km": "about 16 along channel, about 15 radial (Surono); 15.5 (Jenkins et al. 2013); 16.1 (Komorowski et al. 2013 abstract); 15.43 (ITNY paper, Candi area); 17 (Kyoto DPRI, likely channel length)",
+        "date": "2010-11-04/05",
+        "note": "Overbank surge covered about 13 km2 (Surono); PDC deposits swath 22 km2 (Jenkins). Earlier flows reached 8 km (26 Oct) and 12 km (3 Nov, Surono; 11 km DPRI).",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text for Surono and DPRI; search_summary_only for the others",
+        "confidence": "high for 15-17 km range"
+      },
+      {
+        "id": "r2",
+        "drainage": "Kuning",
+        "runout_km": 8,
+        "date": "2010-10-26",
+        "note": "Surono states PDCs ran 8 km down Kali Gendol and Kali Kuning on 26 Oct. Later the summit crater reconfiguration channelled most PDCs down Gendol and spared Kuning the worst. Surges and flows also spilled from Gendol into Kuning on 5 Nov; no separate Kuning runout figure verified.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text",
+        "confidence": "high for 26 Oct 8 km, none for 5 Nov"
+      },
+      {
+        "id": "r3",
+        "drainage": "Opak",
+        "runout_km": "not verified as an independent drainage runout",
+        "note": "Komorowski abstract (search summary) says PDCs spilled from Gendol into Opak and Kuning with at least 35 casualties. A numerical simulation (Kelfoun et al. 2017) gives about 6 km in the Opak valley and 15 km in Gendol; that is a simulation, not an observation.",
+        "source_url": "https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2017JB013981",
+        "access": "search_summary_only",
+        "confidence": "low"
+      },
+      {
+        "id": "r4",
+        "drainage": "Boyong, Bebeng, Krasak, Putih, Senowo (west and southwest flank)",
+        "runout_km": "lesser distances along upper sections (Surono); minor PDCs in upper Senowo, Krasak and Boyong (Komorowski abstract); an Indonesian source gives 4-9 km for Senowo, Krasak and Boyong on 6-8 Nov; one source says flows to 15 km into Bebeng and Krasak on 29-30 Oct, which conflicts with the 15.5-16.1 km figure being tied to 5 Nov",
+        "date": "2010-10-29 to 2010-11-08",
+        "note": "Red Cross bulletin (via Wikipedia) lists flows into Lamat, Senowo and Krasak on 29 Oct and into Gendol, Kuning, Krasak and Boyong on 30 Oct. No per-drainage km table could be read. Treat these drainages as much shorter than Gendol in 2010.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text for 'lesser distances'; search_summary_only for numbers",
+        "confidence": "medium for qualitative, low for numbers"
+      },
+      {
+        "id": "r5",
+        "drainage": "Woro",
+        "runout_km": "no verified 2010 PDC runout",
+        "note": "Only post-2010 hazard recommendations exist for Woro (3 km). A simulation paper places a surge lobe reaching the Woro drainage; not an observation.",
+        "source_url": "https://geologi.esdm.go.id/media-center/laporan-aktivitas-gunung-merapi-tanggal-18-24-agustus-2023",
+        "access": "read_page (2023 recommendation only)",
+        "confidence": "low"
+      },
+      {
+        "id": "r6",
+        "drainage": "all, earlier eruption for comparison",
+        "runout_km": 7,
+        "date": "2006",
+        "note": "In 2006 the pyroclastic flow entered the Gendol River and ran about 7 km.",
+        "source_url": "https://www.dpri.kyoto-u.ac.jp/nenpo/no54/ronbunB/a54b0p22.pdf",
+        "access": "read_full_text",
+        "confidence": "medium"
+      },
+      {
+        "id": "r7",
+        "drainage": "all",
+        "runout_km": "dynamic pressure above 15 kPa more than 6 km from source during the 5 Nov paroxysm, then attenuating over less than 1 km at the end of the runout; casualties occurred out to the end of the runout at 15.5 km",
+        "date": "2010-11-05",
+        "source_url": "https://www.sciencedirect.com/science/article/abs/pii/S0377027313000632",
+        "source_note": "Jenkins et al. 2013, J. Volcanol. Geotherm. Res. 261, 316-329 (DOI 10.1016/j.jvolgeores.2013.02.012), abstract via search summary",
+        "access": "search_summary_only",
+        "confidence": "medium"
+      }
+    ],
+    "casualties_and_displacement": [
+      {
+        "id": "c1",
+        "claim": "BNPB data quoted by Surono et al.: 367 killed, 277 injured, 410,388 displaced. Forecasts and prompt evacuations of many tens of thousands are estimated to have saved 10,000-20,000 lives (conservative estimate from 2,300 destroyed houses times 4-8 people per household).",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "c2",
+        "claim": "USGS HVO article gives 341 deaths, nearly 350,000 evacuated, more than 10,000 lives saved (possibly more than 20,000). Other totals in the literature: 353, 386 (Wikipedia citing BNPB), about 396 (later official figure cited in one paper).",
+        "source_url": "https://www.usgs.gov/observatories/hvo/news/volcano-watch-thousands-saved-accurate-eruption-forecasts-mount-merapi",
+        "access": "read_full_text for USGS; Wikipedia read only as cross-check",
+        "confidence": "high for the range 341-396, low for any single final number"
+      },
+      {
+        "id": "c3",
+        "claim": "26 October: Mbah Maridjan and 34 others who refused to evacuate Kinahrejo were killed, Kinahrejo located 7 km from the summit (Surono). Other sources put Kinahrejo or Maridjan's house at 4-4.5 km and the 26 Oct toll at 17 (Wigati citing Mei and Lavigne), more than 30 (Kyoto DPRI) or about 40 Cangkringan residents (Kompas, search summary).",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text for Surono and DPRI",
+        "confidence": "high for 'about 35 and around 7 km per Surono', low for the rest"
+      },
+      {
+        "id": "c4",
+        "claim": "4-5 November: Surono states the flows and surges destroyed numerous evacuated villages and the village of Bronggang, where evacuation had not yet taken place and many of the 367 fatalities occurred. Kompas (search summary) counts at least 69 dead at Bronggang hamlet, Argomulyo, Cangkringan; Jakarta Globe (via Wikipedia) counts at least 78 bodies there and places Bronggang 14.5 km from the summit.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "read_full_text for Surono; search_summary_only or Wikipedia for counts",
+        "confidence": "high for the Bronggang statement, low for counts"
+      },
+      {
+        "id": "c5",
+        "claim": "Jenkins et al. 2013 abstract: PDC impact in a 22 km2 swath of the densely populated south flank; more than 200 fatalities were studied and more than 120 of them occurred more than 12 km from the volcano, many caught while evacuating. Dynamic pressure above 15 kPa beyond 6 km.",
+        "source_url": "https://www.sciencedirect.com/science/article/abs/pii/S0377027313000632",
+        "access": "search_summary_only",
+        "confidence": "medium"
+      },
+      {
+        "id": "c6",
+        "claim": "No source found that tabulates deaths inside versus outside the 10 km line. What is documented: 26 Oct deaths were inside the 10 km zone among people who refused to leave; the 4-5 Nov deaths happened mostly 12-15 km out, in the 15 to 20 km extension band announced during 3-4 November, where evacuation had not been completed. This reading of the zone line is the collector's inference from Surono and Jenkins, not a quoted statement.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "access": "inference over read_full_text",
+        "confidence": "low"
+      },
+      {
+        "id": "c7",
+        "claim": "Displacement ramp: about 69,533 evacuated on 1 Nov (BNPB); more than 100,000 on 3 Nov (Surono); 198,488 on 6 Nov (BNPB); at least 320,000 on 9 Nov; more than 350,000 on 11 Nov; 380,000 (Kyoto DPRI); almost 400,000 displaced within 20 km for about 1.5 months (Mei et al. 2013 abstract).",
+        "source_url": "https://en.wikipedia.org/wiki/2010_eruptions_of_Mount_Merapi",
+        "access": "Wikipedia read as cross-check; Surono and DPRI read in full text",
+        "confidence": "medium"
+      }
+    ]
+  },
+  "hazard_zones_and_alert_levels": {
+    "krb_definitions": [
+      {
+        "id": "k1",
+        "zone": "KRB I",
+        "colour_on_map": "yellow (per search summary of Permen ESDM 11/2016)",
+        "definition": "area potentially hit by lahars and ash fall or highly acidic water; if an eruption grows it may also be hit by extended pyroclastic flows, heavy ash fall and incandescent rock ejecta. For Merapi the BPBD Jateng contingency plan describes KRB I as prone to rain-triggered lahar floods and possibly the extension of pyroclastic flows, through rivers that head at the summit.",
+        "typical_distance": "no single official km value; KRB I follows river valleys down to the foothills",
+        "source_url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+        "source_note": "Permen ESDM 15/2011, Lampiran, Gunungapi section 2.b.2.a; BPBD Jateng contingency plan 2021 update",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "k2",
+        "zone": "KRB II",
+        "colour_on_map": "pink",
+        "definition": "area potentially hit by pyroclastic flows, lava flows, incandescent rock ejecta, lava avalanches, heavy ash fall, hot mud rain, lahars and toxic gas. For Merapi the contingency plan splits KRB II into a mass-flow part (pyroclastic flow, lava, lahar) and a ballistic/heavy-ash-fall part, and says residents must evacuate from KRB II if activity rises, on PVMBG/BPPTKG advice, until the area is declared safe.",
+        "typical_distance": "no single official km value. A Central Java governor regulation excerpt (search summary, truncated) says about 5 km; an Undip journal and Museum Gunungapi Merapi link the mass-flow hazard area to river valleys within about 10 km; for large eruptions the KRB II pyroclastic-flow limit can reach 17 km or more (search summary).",
+        "source_url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+        "source_note": "Permen ESDM 15/2011 section 2.b.2.b; distances from search summaries, not verified",
+        "access": "read_full_text for the definition; search_summary_only for distances",
+        "confidence": "high for definition, low for distances"
+      },
+      {
+        "id": "k3",
+        "zone": "KRB III",
+        "colour_on_map": "red",
+        "definition": "area very likely hit by pyroclastic flows, lava flows, lava avalanches, incandescent rock ejecta and toxic gas; closest to the summit; not recommended for permanent settlement. During Siaga BPPTKG recommends no mining in river channels that head in KRB III and no tourism in KRB III including summit climbing.",
+        "typical_distance": "no single official km value; the legal text defines zones by hazard, not by radius. Current hazard distances are given by sector and river (see recent_episodes).",
+        "source_url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+        "source_note": "Permen ESDM 15/2011 section 2.b.2.c; BPBD Jateng contingency plan; Kompas.id (search summary) for the 2020 recommendation",
+        "access": "read_full_text for the definition",
+        "confidence": "high for definition, low for distances"
+      },
+      {
+        "id": "k4",
+        "zone": "KRB general",
+        "definition": "Permen ESDM 15/2011 defines KRB as the area that has been hit or is identified as potentially threatened by volcanic eruption hazards, directly or indirectly, mapped without regard to administrative boundaries. Permen ESDM 11/2016 (not read) is cited by news as the legal basis for the map colours.",
+        "source_url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+        "access": "read_full_text",
+        "confidence": "high for 15/2011, low for 11/2016"
+      }
+    ],
+    "alert_levels": [
+      {
+        "id": "l1",
+        "level": 1,
+        "name": "Normal",
+        "meaning": "fluctuations may be observed visually or by instruments but no increase in activity relative to the volcano's own characteristics; toxic gas may threaten the eruption centre.",
+        "community_actions": {
+          "KRB_I": "daily activities",
+          "KRB_II": "daily activities",
+          "KRB_III": "daily activities while following local government rules based on the ministry's technical recommendation"
+        },
+        "source_url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+        "source_note": "Permen ESDM 15/2011 Lampiran, Gunungapi section 4 and 5 (PDF OCR text)",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "l2",
+        "level": 2,
+        "name": "Waspada",
+        "meaning": "signs of increased activity start to be observed or recorded; on some volcanoes eruptions can occur but threaten only the area around the eruption centre.",
+        "community_actions": {
+          "KRB_I": "may continue activities with higher alertness",
+          "KRB_II": "may continue activities with higher alertness to hazards",
+          "KRB_III": "recommended not to do activities around the crater"
+        },
+        "source_url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "l3",
+        "level": 3,
+        "name": "Siaga",
+        "meaning": "clearly increasing activity, or an eruption that threatens the area around the eruption centre but not settlements around the volcano.",
+        "community_actions": {
+          "KRB_I": "more alert, no activity in river valleys that head at the summit",
+          "KRB_II": "start preparing to evacuate while waiting for the order of the local government following the ministry's technical recommendation",
+          "KRB_III": "no activity allowed and start preparing to evacuate"
+        },
+        "source_url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "l4",
+        "level": 4,
+        "name": "Awas",
+        "meaning": "clearly increasing activity or an eruption that threatens settlements around the volcano.",
+        "community_actions": {
+          "KRB_I": "evacuate immediately on the order of the local government following the ministry's technical recommendation",
+          "KRB_II": "evacuate immediately on the order of the local government following the ministry's technical recommendation",
+          "KRB_III": "no activity allowed and evacuate immediately"
+        },
+        "source_url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+        "access": "read_full_text",
+        "confidence": "high"
+      },
+      {
+        "id": "l5",
+        "claim": "The Surono et al. description of the same four levels for Merapi: Level IV is set when the initial eruption starts (ash or vapour that may lead to a larger eruption); the alert is declared to the public through BNPB and local governments; CVGHM gives recommendations while evacuation orders come from BNPB and local governments.",
+        "source_url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+        "note": "The 2010 practice (Awas set before the first eruption on a forecast) is looser than this wording, which is why the legal text and the practice should not be conflated in the simulator.",
+        "access": "read_full_text",
+        "confidence": "high"
+      }
+    ],
+    "recent_episodes": [
+      {
+        "id": "e1",
+        "year": 2020,
+        "event": "5 November 2020, 12:00 WIB: Merapi raised from Waspada (Level II) to Siaga (Level III). Hazard distance up to 5 km from the summit (lava avalanche, ejecta, pyroclastic flow). During the preceding Waspada period (2018-2020) the radius without activity was 3 km (search summary). Klaten stopped residents, mining and tourism within 5 km; Sleman closed tourism within 5 km (Kinahrejo, Bukit Klangon, Kaliadem bunker); Sleman prepared two shelters for vulnerable groups (Banjarsari in Glagaharjo and Gayam in Argomulyo). No general evacuation.",
+        "source_url": "https://news.detik.com/berita-jawa-tengah/d-5243657/siaga-merapi-prediksi-lontaran-awan-panas-bisa-mencapai-radius-5-km",
+        "access": "read_page for detik; search_summary_only for the 3 km Waspada radius",
+        "confidence": "high for date and 5 km, medium for the rest"
+      },
+      {
+        "id": "e2",
+        "year": 2021,
+        "event": "Effusive eruption from 4 January 2021 with lava avalanches and pyroclastic flows from 7 January; level stayed at Siaga. 27 January drone survey: PDC 3.5 km slope distance (3.2 km horizontal), inside the 5 km recommendation; ejecta radius 3 km. 22 March: recommendation south-southwest sector (Kuning, Boyong, Bedog, Krasak, Bebeng, Putih) maximum 5 km and southeast sector (Gendol) 3 km.",
+        "source_url": "https://jogja.tribunnews.com/2021/01/27/gunung-merapi-muntahkan-awan-panas-hingga-3-km-bpbd-masyarakat-tak-perlu-panik",
+        "access": "search_summary_only",
+        "confidence": "medium"
+      },
+      {
+        "id": "e3",
+        "year": 2023,
+        "event": "Siaga since 5 Nov 2020. Press release 11 March 2023: series of avalanche pyroclastic flows from the south-west dome, maximum about 4 km toward Bebeng and Krasak (29 flows per CNN Indonesia). Weekly report 18-24 August 2023 (read in full): hazard sectors south-southwest Boyong up to 5 km, Bedog, Krasak and Bebeng up to 7 km; southeast Woro up to 3 km, Gendol 5 km; explosive ejecta up to 3 km from the summit. Recommendations: no public activity in the hazard area, local governments to prepare evacuation facilities.",
+        "source_url": "https://geologi.esdm.go.id/media-center/laporan-aktivitas-gunung-merapi-tanggal-18-24-agustus-2023",
+        "access": "read_page for August report; search_summary_only for March",
+        "confidence": "high for the August distances, medium for March"
+      },
+      {
+        "id": "e4",
+        "year": 2024,
+        "event": "Press release 5 March 2024 (activity to 4 March 2024): Siaga, effusive phase; same distances as 2023: Boyong 5 km, Bedog, Krasak, Bebeng 7 km, Woro 3 km, Gendol 5 km, ejecta 3 km. BPBD DIY and later news report the same wording through 2025 and into 2026 with Merapi still at Siaga (confirmed by BPPTKG in October 2026 after a MAGMA website showed Normal by human error, news only).",
+        "source_url": "https://geologi.esdm.go.id/media-center/press-release-erupsi-gunung-merapi-tanggal-4-maret-2024",
+        "access": "read_page for March 2024; news search summary for 2025-2026",
+        "confidence": "high for March 2024, low for 2025-2026"
+      },
+      {
+        "id": "e5",
+        "claim": "No episode between 2020 and 2024 reached Awas, so there is no recent Awas exclusion radius. The only Awas radii in the verified record are the 2010 values 10, 15 and 20 km. BPBD Central Java's contingency plan (2021 update) contains a planning scenario with Awas and a safe radius outside 10 km dated February 2021; it is a scenario, not an observed event.",
+        "source_url": "https://ppid.bpbd.jatengprov.go.id/wp-content/uploads/2023/01/UPDATE-RENKON-4.0-MERAPI-2018-TAHAP-FINAL-2021.pdf",
+        "source_note": "Contingency plan section 1.3.2",
+        "access": "read_full_text",
+        "confidence": "medium"
+      },
+      {
+        "id": "e6",
+        "claim": "BPBD Central Java contingency plan hazard assumptions: ejecta reach 3 km from the lava dome; pyroclastic flow expected when the dome is about 50% filled and collapses; scenario flow lengths by river: Kuning 7 km, Boyong 6.5 km, Krasak 7 km, Putih 5 km, Senowo 8 km, Trising 7 km, Apu 4 km; pyroclastic flow speed up to 100-150 km/h, temperature 300-600 C; lahar speed 5-7 m/s (average about 20 km/h) at 1,000 m elevation; 80% of rain lahars occur in the afternoon and evening.",
+        "source_url": "https://ppid.bpbd.jatengprov.go.id/wp-content/uploads/2023/01/UPDATE-RENKON-4.0-MERAPI-2018-TAHAP-FINAL-2021.pdf",
+        "source_note": "Contingency plan section 1.1; these are planning values for a Siaga-type dome-collapse scenario, not 2010 observations",
+        "access": "read_full_text",
+        "confidence": "medium"
+      }
+    ]
+  },
+  "evacuee_behaviour_and_shelters": {
+    "evacuation_speeds": [
+      {
+        "id": "s1",
+        "claim": "Walking speed of unimpaired adults: 0.91 m/s is the slow threshold and 1.22 m/s the moderate threshold in tsunami-evacuation modelling literature. Walking speed on slope in evacuation drills follows speed = 1.65 * exp(-2.30 * abs(slope - 0.004)) m/s, with slope as rise over run, fitted to 136 GNSS-tracked evacuees in 2016-2018 tsunami drills. This is a tsunami-drill fit, not volcanic terrain, and is untested above moderate slopes.",
+        "source_url": "https://nhess.copernicus.org/articles/23/733/2023/",
+        "source_note": "Wood and Schmidtlein style thresholds and the evacuation hiking function from Cramer et al. 2018, as reported in the NHESS 2023 paper",
+        "access": "read_page",
+        "confidence": "medium for the function as a published equation, low for transfer to Merapi"
+      },
+      {
+        "id": "s2",
+        "claim": "Merapi-specific agent-based studies use 1.4 m/s as the evacuation walking speed (Chasanah and Sakakibara, per a secondary citation) and set vehicle speed to 30 km/h based on rural speed limits in Indonesia (Chasanah and Sakakibara 2022, simulation assumption, read). Group speeds in that work were measured by volunteers walking a route; children are 5-11, young 12-59, elderly 60 or older; group means could not be read.",
+        "source_url": "https://www.mdpi.com/2071-1050/14/13/8110",
+        "access": "read_page for the 30 km/h and group definitions; search_summary_only for 1.4 m/s",
+        "confidence": "medium for 30 km/h, low for 1.4 m/s"
+      },
+      {
+        "id": "s3",
+        "claim": "Slower groups: 0.603 m/s for children aged 5-9 and 0.783 m/s for people 65 and older are quoted in one agent-based paper from other research; mean disability walking speed 0.89 to 1.05 m/s in the mutual-assistance comparison (search fragment). Neither was verified at its original source.",
+        "source_url": "https://www.iieta.org/journals/ijsdp/paper/10.18280/ijsdp.210831",
+        "access": "search_summary_only",
+        "confidence": "low"
+      },
+      {
+        "id": "s4",
+        "claim": "In the 2006 and 2010 eruptions the population was often displaced on foot because of narrow roads, and road density and road carrying capacity influenced the evacuation dynamics.",
+        "source_url": "https://www.emerald.com/jhlscm/article-pdf/9/2/292/1474738/jhlscm-05-2018-0035.pdf",
+        "source_note": "Sopha, Achsan and Asih 2019, J. Humanitarian Logistics and Supply Chain Management 9(2), 292-322, section 4.1.1",
+        "access": "read_full_text",
+        "confidence": "medium"
+      },
+      {
+        "id": "s5",
+        "claim": "Pyroclastic flow speed is up to 100-150 km/h (BPBD Jateng) and about 100 km/h at Bronggang (Jakarta Globe via Wikipedia); on-foot evacuation inside a valley path cannot outrun a flow, which is why the exclusion radius, not walking speed, decided survival on 4-5 Nov.",
+        "source_url": "https://ppid.bpbd.jatengprov.go.id/wp-content/uploads/2023/01/UPDATE-RENKON-4.0-MERAPI-2018-TAHAP-FINAL-2021.pdf",
+        "source_note": "the last clause is the collector's reading, not a quoted conclusion",
+        "access": "read_full_text for the speed",
+        "confidence": "medium"
+      }
+    ],
+    "evacuation_behaviour": [
+      {
+        "id": "b1",
+        "claim": "Only about 20 percent of the population in the studied Cangkringan and Pakem area had decided to evacuate on 26 October 2010 (survey by Rahman 2017, cited in Sopha et al. 2019). Reasons people refused or delayed: low hazard perception, belief, attachment to a cultural leader, and attachment to valuables and livestock.",
+        "source_url": "https://www.emerald.com/jhlscm/article-pdf/9/2/292/1474738/jhlscm-05-2018-0035.pdf",
+        "access": "read_full_text",
+        "confidence": "medium"
+      },
+      {
+        "id": "b2",
+        "claim": "Three behaviour types in the model calibrated from survey data: adaptive (go to the nearest shelter by shortest path, decision depends on a personal hazard threshold), non-adaptive (follow nearby adaptive people) and cultural-leader-following (stay if the leader stays). Calibration: adults 99.83 percent adaptive and 0.17 percent leader-following; children, elderly and disabled non-adaptive. This is a model input, not a population statistic.",
+        "source_url": "https://www.emerald.com/jhlscm/article-pdf/9/2/292/1474738/jhlscm-05-2018-0035.pdf",
+        "access": "read_full_text",
+        "confidence": "medium"
+      },
+      {
+        "id": "b3",
+        "claim": "Self-evacuation by truck and motorbike: 76 percent per a secondary citation of Mei et al. 2013 (1,969 questionnaires, almost 400,000 displaced). A different report cited in another paper gives 55 percent self-help (37 percent motorcycle, 18 percent car) and 42 percent bus or truck. The two splits disagree.",
+        "source_url": "https://www.researchgate.net/publication/256980412_Lessons_learned_from_the_2010_evacuations_at_Merapi_volcano",
+        "source_note": "Mei et al. 2013, J. Volcanol. Geotherm. Res. 261, 348-365 (DOI 10.1016/j.jvolgeores.2013.03.010); full text not readable",
+        "access": "search_summary_only",
+        "confidence": "low"
+      },
+      {
+        "id": "b4",
+        "claim": "Residents tend to avoid shelters far from home and move to a farther shelter only when the previous one becomes unsafe (BPBD Sleman interview reported in Wigati et al. 2023). In the same paper shelters are classed as official, community-based or relative-based.",
+        "source_url": "https://www.mdpi.com/2071-1050/15/3/2073",
+        "access": "read_page",
+        "confidence": "medium"
+      },
+      {
+        "id": "b5",
+        "claim": "Mei et al. 2013 conclusions (abstract): the evacuation saved lives but difficulties came from the rapid growth of the eruption; education is needed in all hazard zones for larger-than-normal eruptions; evacuee registration, livestock provision, camp activities and rules to stop people returning home during the crisis need improvement. The authors say plans should not rest on one scenario.",
+        "source_url": "https://www.researchgate.net/publication/256980412_Lessons_learned_from_the_2010_evacuations_at_Merapi_volcano",
+        "access": "search_summary_only",
+        "confidence": "medium"
+      }
+    ],
+    "shelters_2010": [
+      {
+        "id": "h1",
+        "claim": "Maguwoharjo stadium/GOR in Sleman held 9,492 refugees on 8 November 2010 (west wing 1,840, north 1,706, south 2,657, east 3,162, scattered 127), after more than 14,000 earlier; Sleman had 53,669 refugees in total, so the stadium held at most one fifth. Residents described the barracks as quieter and roomier and said some left because they felt bored and went to relatives. Computed share: 9,492 / 53,669 = 17.7 percent.",
+        "source_url": "https://news.detik.com/berita/d-1490192/pengungsi-di-gor-maguwoharjo-kini-leluasa-selonjoran",
+        "access": "read_page",
+        "confidence": "high for the counts, medium for the interpretation"
+      },
+      {
+        "id": "h2",
+        "claim": "Around 5 November Maguwoharjo stadium held about 27,000 people and was designated the main refuge because it lies more than 20 km from the summit; the Yogyakarta governor stated it could hold about 30,000, while a paper quotes 53,251 refugees on 6 November (conflict). Refugees who did not fit moved to Sleman Youth Center and UGM. About 40,000 new refugees were in the stadium and Youth Center according to the governor.",
+        "source_url": "https://www.antaranews.com/berita/232022/stadion-maguwoharjo-jadi-pusat-pengungsian-korban-merapi",
+        "access": "search_summary_only (antaranews disallows ClaudeBot)",
+        "confidence": "low"
+      },
+      {
+        "id": "h3",
+        "claim": "Overcrowding example: on 4 November 2010 the Wukirsari village-hall barrack in Cangkringan held 8,198 people, four times its ideal capacity of 2,000, after the Kepuharjo and Umbulharjo barracks were emptied. The Sleman regency had 38 designated shelter sites (BPBD Sleman, via literature).",
+        "source_url": "https://sains.kompas.com/read/2010/11/04/18340938/~Regional~Jawa",
+        "access": "search_summary_only (kompas disallows ClaudeBot)",
+        "confidence": "low"
+      },
+      {
+        "id": "h4",
+        "claim": "Eight government-plan shelters were in use for 23 hazard-prone sub-villages (11,259 people including 3,720 vulnerable) in the Cangkringan and Pakem area during the 5 November evacuation; the shelter list included the Wukirsari village hall (BPBD records, via Sopha et al.).",
+        "source_url": "https://www.emerald.com/jhlscm/article-pdf/9/2/292/1474738/jhlscm-05-2018-0035.pdf",
+        "access": "read_full_text",
+        "confidence": "medium"
+      },
+      {
+        "id": "h5",
+        "claim": "GIS shelter model for Sleman finds 23 candidate shelters outside 10 km, 24 outside 15 km and 57 outside 20 km. These are model outputs of Wigati et al. 2023, not 2010 data, but show that capacity near the 20 km line is far more abundant than near 10 km.",
+        "source_url": "https://www.mdpi.com/2071-1050/15/3/2073",
+        "access": "read_page",
+        "confidence": "medium"
+      }
+    ],
+    "floor_space_standards": [
+      {
+        "id": "f1",
+        "claim": "Sphere Handbook 2018, Shelter and Settlement standard on living space: minimum 3.5 m2 of covered living space per person, excluding cooking, bathing and sanitation areas; 4.5-5.5 m2 per person in cold climates or urban settings where internal cooking and bathing are included; internal height at least 2 m (2.6 m in hot climates). The 2011 edition used the wording 'covered living space' with the same 3.5 m2 initial minimum and allowed less for short-term life-saving shelter if raised to 3.5 m2 as soon as possible.",
+        "source_url": "https://spherestandards.org/wp-content/uploads/Sphere-in-Practice.pdf",
+        "source_note": "UNHCR emergency handbook applies the same figures: https://emergency.unhcr.org/print/pdf/node/538",
+        "access": "search_summary_only (spherestandards.org disallows ClaudeBot; UNHCR PDF not decodable)",
+        "confidence": "medium"
+      },
+      {
+        "id": "f2",
+        "claim": "Perka BNPB 7/2008 (provision of basic needs) gives a minimum of 3 m2 per person for temporary shelter in tents, barracks or public buildings (mosques, sports halls, village halls) according to a search summary; the 3.5-4.5 m2 range is attributed to Sphere/WHO-based national summaries. Neither was read in the primary PDF.",
+        "source_url": "https://bnpb.go.id/storage/app/media/uploads/24/peraturan-kepala/2008/perka-7-tahun-2008-tentang-tata-cara-pemberian-bantuan-pemenuhan-kebutuhan-dasar.pdf",
+        "access": "search_summary_only (bnpb.go.id disallows ClaudeBot)",
+        "confidence": "low"
+      },
+      {
+        "id": "f3",
+        "claim": "Indicative capacity check with the Sphere minimum: 8,198 people in the Wukirsari barrack on 4 Nov 2010 against an ideal 2,000 is a ratio of 4.1. The floor area of that barrack is not known, so implied m2 per person cannot be computed. Ratio computed by the collector from h3.",
+        "source_url": "https://sains.kompas.com/read/2010/11/04/18340938/~Regional~Jawa",
+        "access": "inference over a search summary",
+        "confidence": "low"
+      }
+    ]
+  },
+  "simulator_suggestions": {
+    "status": "Collector inference for the simulator authors. Not source facts; each item names the fact ids it rests on. Weights and thresholds are left to the simulator.",
+    "items": [
+      {
+        "id": "u1",
+        "suggestion": "Scale hazard severity by flow-path distance along the drainage and by drainage identity, not by radial distance only. In 2010 the 15-16 km reach was in one channel (Gendol) while the west and south-west drainages ran far shorter.",
+        "rests_on": ["r1", "r2", "r4"]
+      },
+      {
+        "id": "u2",
+        "suggestion": "Give the simulator an escalation scenario family: current Siaga radii (3, 5 and 7 km by river), the 2010 initial 10 km, then 15 and 20 km. The 10 km line (set 25 Oct) was overrun by 12 km flows on 3 Nov, about 9 days later; the 15 km line (set 3 Nov 09:05 UTC) was reached radially by the 4-5 Nov flows (about 15 km) about 32 hours later.",
+        "rests_on": ["z1", "z2", "z3", "r1", "c5"]
+      },
+      {
+        "id": "u3",
+        "suggestion": "Treat low evacuation compliance as a parameter of the simulated person, not of the shelter: in 2010 only about 20 percent had decided to leave on day one, many walking because of narrow roads; compliance and mode choice should be randomised per agent.",
+        "rests_on": ["b1", "b2", "s4"]
+      },
+      {
+        "id": "u4",
+        "suggestion": "Make shelter overload a scored feature: shelter occupancy ratio around 4 was observed (Wukirsari), and the main stadium was above or at stated capacity on 5 Nov then at about one fifth of the regional total by 8 Nov. A crowding penalty with an occupancy cap near 1.0 to 1.5 times the standard is a defensible range, but the exact cap is a simulator decision.",
+        "rests_on": ["h1", "h2", "h3", "f1"]
+      },
+      {
+        "id": "u5",
+        "suggestion": "Penalise shelters inside the current exclusion radius much more than shelters outside; reward shelters beyond 20 km only mildly because people avoid far shelters (b4) and relatives were a main destination (see unverified list).",
+        "rests_on": ["z1", "z2", "z3", "b4"]
+      },
+      {
+        "id": "u6",
+        "suggestion": "For walking time use a slope-dependent speed with a flat-ground default near 1.2-1.4 m/s and a slower value for children and elderly; for vehicles use about 30 km/h on local roads. Neither is volcano-specific.",
+        "rests_on": ["s1", "s2", "s3"]
+      }
+    ]
+  },
+  "unverified_or_conflicting": [
+    "Time of the Level IV announcement on 25 October 2010: 06:00 local (Surono et al., implies 35 h to the first eruption), about 17:00 and 18:00 (USGS HVO says 18:00, 23 h before the 17:02 WIB eruption). Date is not in doubt; the hour is.",
+    "Date of the 20 km exclusion extension: 4 November (Surono, Kyoto DPRI, a CVGHM-based slide deck) versus early morning of 5 November (USGS HVO). The 15 km extension is consistent: 3 November 09:05 UTC (16:05 WIB).",
+    "Date of the drop from Level IV: 3 December (Surono) vs 2 December (Kyoto DPRI); drop to Level II: 30 December (Surono) vs 13 December (Kyoto DPRI). One Wikipedia section also labels the December level inconsistently.",
+    "Total deaths: 341 (USGS, BNPB preliminary), 353, 367 (BNPB via Surono), 386 (Wikipedia citing BNPB), about 396 (one later source). Injured 277 (BNPB via Surono) vs 131 (a different BNPB figure quoted in a search summary).",
+    "Number displaced: nearly 350,000 (USGS), 380,000 (Kyoto DPRI), 410,388 (BNPB via Surono), almost 400,000 (Mei et al.), 399,403 registered (a search snippet).",
+    "Maximum Gendol runout: 15 km radial and about 16 km along the channel (Surono), 15.43 km (ITNY), 15.5 km (Jenkins), 16.1 km (Komorowski), 17 km (Kyoto DPRI), 16.5 km (a high-resolution imagery paper, search summary). Channel length and radial distance are not always distinguished.",
+    "Per-drainage 2010 runout for Opak, Woro, Boyong, Bebeng, Krasak and Putih: no observed km value could be verified. Full tables are in Komorowski et al. 2013 and Charbonnier et al. 2013 (J. Volcanol. Geotherm. Res. 261), which returned 403 or sit behind a paywall. Rivers listed in this file for those drainages are qualitative.",
+    "Distance of Kinahrejo and deaths on 26 October: 7 km (Surono), 4-4.5 km (other sources); toll about 35 (Surono), 17 (Wigati citing Mei and Lavigne), more than 30 (Kyoto DPRI), about 40 (Kompas via search summary).",
+    "Bronggang distance and toll on 4-5 November: 14.5 km (Jakarta Globe via Wikipedia) and about 69-78 dead; Argomulyo described as 18 km from the crater in one search summary, which does not match 14.5 km for a hamlet inside it. Not resolved.",
+    "Deaths relative to the 10 km line: no source tabulates it. The reading in c6 is inference.",
+    "Share of evacuees in formal shelters versus staying with relatives: not found. Only indirect evidence: stadium occupancy fell from over 14,000 to 9,492 by 8 Nov as people moved to relatives (detik), and a Sleman statement (search summary) that most who left stayed with relatives. Mei et al. 2013 probably has the number but its full text was not readable.",
+    "Self-evacuation vehicle split: 76 percent truck and motorbike (secondary citation) vs 55 percent self-help plus 42 percent bus or truck (other secondary citation).",
+    "Maguwoharjo stadium capacity: about 30,000 (governor), 53,251 refugees on 6 Nov (paper), 27,000 on 5 Nov (news). Capacity and occupancy figures are mixed in the sources.",
+    "Wikipedia timeline for 15 November (15 km Magelang, 10 km Klaten and Boyolali, 20 km Sleman) comes from an Australian DFAT advisory and was not verified; Surono gives 14 November with 15 km south and west and 10 km north and east.",
+    "Official typical distances for KRB I, II and III: the legal text defines zones by hazard type only. The 5 km (KRB II, Pergub Jateng 28/2023), 10 km (KRB III or mass-flow area) and 17 km figures come from search summaries of secondary documents and were not verified. The real polygons are in the dataset hazard_zones table and in backend hazard_zones.geojson.",
+    "Awas exclusion radius in recent episodes: none, since Merapi stayed at Siaga from 5 Nov 2020 through at least 2026 per news. The 2021 Awas entry in the BPBD Jateng contingency plan is a scenario.",
+    "Siaga status through October-November 2026 and the BPPTKG clarification after a MAGMA website error are from news search summaries only; not confirmed on a primary BPPTKG page.",
+    "Perka BNPB 7/2008 value of 3 m2 per person and the 3.5-4.5 m2 range attributed to WHO/BNPB: search summaries only, primary PDFs not read (bnpb.go.id disallows ClaudeBot). Sphere 3.5 m2 is from search summaries of Sphere and UNHCR documents; spherestandards.org was not fetched for the same reason.",
+    "Elderly and child walking speeds (0.603, 0.783, 0.89-1.05 m/s, 1.09 and 1.54 m/s in a tsunami preprint snippet) are from search fragments and conflict with each other; do not use as calibrated values.",
+    "Smithsonian GVP and BNPB primary pages (the standard chronologies) could not be read because of robots restrictions or HTTP 403; GVP is therefore not cited as read."
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Surono et al. 2012, The 2010 explosive eruption of Java's Merapi volcano - A '100-year' event, J. Volcanol. Geotherm. Res. 241-242, 121-135",
+      "url": "https://www.eps.mcgill.ca/~courses/c567/Week%204%20-%20Deformation%201/Surono%20et%20al%202012,%20Merapi%202010%20eruption.pdf",
+      "doi": "https://doi.org/10.1016/j.jvolgeores.2012.06.018",
+      "type": "peer-reviewed paper",
+      "access": "read_full_text"
+    },
+    {
+      "id": "S2",
+      "title": "USGS Hawaiian Volcano Observatory, Volcano Watch: Thousands saved by accurate eruption forecasts of Mount Merapi, Indonesia",
+      "url": "https://www.usgs.gov/observatories/hvo/news/volcano-watch-thousands-saved-accurate-eruption-forecasts-mount-merapi",
+      "type": "government article",
+      "access": "read_page"
+    },
+    {
+      "id": "S3",
+      "title": "Kyoto University DPRI annual report no. 54, Learn from 2010 Eruptions at Merapi and Sinabung Volcanoes in Indonesia",
+      "url": "https://www.dpri.kyoto-u.ac.jp/nenpo/no54/ronbunB/a54b0p22.pdf",
+      "type": "institutional report",
+      "access": "read_full_text"
+    },
+    {
+      "id": "S4",
+      "title": "Permen ESDM No. 15 Tahun 2011, Pedoman Mitigasi Bencana Gunungapi, Gerakan Tanah, Gempabumi, dan Tsunami",
+      "url": "https://jdih.esdm.go.id/dokumen/download?id=permen+ESDM+15+2011.pdf",
+      "type": "government regulation",
+      "access": "read_full_text"
+    },
+    {
+      "id": "S5",
+      "title": "Badan Geologi / BPPTKG, Laporan Aktivitas Gunung Merapi 18-24 Agustus 2023",
+      "url": "https://geologi.esdm.go.id/media-center/laporan-aktivitas-gunung-merapi-tanggal-18-24-agustus-2023",
+      "type": "agency report",
+      "access": "read_page"
+    },
+    {
+      "id": "S6",
+      "title": "Badan Geologi, Press Release Erupsi Gunung Merapi 4 Maret 2024",
+      "url": "https://geologi.esdm.go.id/media-center/press-release-erupsi-gunung-merapi-tanggal-4-maret-2024",
+      "type": "agency press release",
+      "access": "read_page"
+    },
+    {
+      "id": "S7",
+      "title": "BPBD Jawa Tengah, Rencana Kontingensi Erupsi Gunung Merapi (update 4.0, 2018, final 2021)",
+      "url": "https://ppid.bpbd.jatengprov.go.id/wp-content/uploads/2023/01/UPDATE-RENKON-4.0-MERAPI-2018-TAHAP-FINAL-2021.pdf",
+      "type": "government contingency plan",
+      "access": "read_full_text"
+    },
+    {
+      "id": "S8",
+      "title": "detik.com, Siaga Merapi, 5 November 2020",
+      "url": "https://news.detik.com/berita-jawa-tengah/d-5243657/siaga-merapi-prediksi-lontaran-awan-panas-bisa-mencapai-radius-5-km",
+      "type": "news",
+      "access": "read_page"
+    },
+    {
+      "id": "S9",
+      "title": "detik.com, Pengungsi di GOR Maguwoharjo kini leluasa selonjoran, 9 November 2010",
+      "url": "https://news.detik.com/berita/d-1490192/pengungsi-di-gor-maguwoharjo-kini-leluasa-selonjoran",
+      "type": "news",
+      "access": "read_page"
+    },
+    {
+      "id": "S10",
+      "title": "Sopha, Achsan and Asih 2019, Mount Merapi eruption: simulating dynamic evacuation and volunteer coordination using agent-based modeling, JHLSCM 9(2)",
+      "url": "https://www.emerald.com/jhlscm/article-pdf/9/2/292/1474738/jhlscm-05-2018-0035.pdf",
+      "type": "peer-reviewed paper",
+      "access": "read_full_text"
+    },
+    {
+      "id": "S11",
+      "title": "Wigati et al. 2023, GIS Based Suitable Temporary Shelter Location for Mount Merapi Eruption, Sustainability 15(3), 2073",
+      "url": "https://www.mdpi.com/2071-1050/15/3/2073",
+      "type": "peer-reviewed paper",
+      "access": "read_page"
+    },
+    {
+      "id": "S12",
+      "title": "Chasanah and Sakakibara 2022, Mutual Assistance Evacuation Model, Merapi, Sustainability 14(13), 8110",
+      "url": "https://www.mdpi.com/2071-1050/14/13/8110",
+      "type": "peer-reviewed paper",
+      "access": "read_page"
+    },
+    {
+      "id": "S13",
+      "title": "NHESS 23, 733 (2023), An interdisciplinary agent-based evacuation model (modified Tobler hiking function)",
+      "url": "https://nhess.copernicus.org/articles/23/733/2023/",
+      "type": "peer-reviewed paper",
+      "access": "read_page"
+    },
+    {
+      "id": "S14",
+      "title": "Mei et al. 2013, Lessons learned from the 2010 evacuations at Merapi volcano, J. Volcanol. Geotherm. Res. 261, 348-365",
+      "url": "https://www.researchgate.net/publication/256980412_Lessons_learned_from_the_2010_evacuations_at_Merapi_volcano",
+      "type": "peer-reviewed paper",
+      "access": "search_summary_only"
+    },
+    {
+      "id": "S15",
+      "title": "Jenkins et al. 2013, The Merapi 2010 eruption: an interdisciplinary impact assessment methodology, J. Volcanol. Geotherm. Res. 261, 316-329",
+      "url": "https://www.sciencedirect.com/science/article/abs/pii/S0377027313000632",
+      "type": "peer-reviewed paper",
+      "access": "search_summary_only"
+    },
+    {
+      "id": "S16",
+      "title": "Komorowski et al. 2013, Insights into the October-November 2010 Gunung Merapi eruption from the stratigraphy, volume and characteristics of its pyroclastic deposits",
+      "url": "https://www.researchgate.net/publication/236974518_Insights_into_the_October-November_2010_Gunung_Merapi_eruption_Central_Java_Indonesia_from_the_stratigraphy_volume_and_characteristics_of_its_pyroclastic_deposits",
+      "type": "peer-reviewed paper",
+      "access": "search_summary_only"
+    },
+    {
+      "id": "S17",
+      "title": "Wikipedia, 2010 eruptions of Mount Merapi (cross-check only)",
+      "url": "https://en.wikipedia.org/wiki/2010_eruptions_of_Mount_Merapi",
+      "type": "encyclopedia",
+      "access": "read_page, first 100,000 characters"
+    },
+    {
+      "id": "S18",
+      "title": "Sphere Handbook in Practice and UNHCR emergency shelter standards",
+      "url": "https://spherestandards.org/wp-content/uploads/Sphere-in-Practice.pdf",
+      "type": "humanitarian standard",
+      "access": "search_summary_only"
+    },
+    {
+      "id": "S19",
+      "title": "Perka BNPB 7/2008",
+      "url": "https://bnpb.go.id/storage/app/media/uploads/24/peraturan-kepala/2008/perka-7-tahun-2008-tentang-tata-cara-pemberian-bantuan-pemenuhan-kebutuhan-dasar.pdf",
+      "type": "government regulation",
+      "access": "search_summary_only"
+    }
+  ]
+}
