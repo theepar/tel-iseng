@@ -91,6 +91,23 @@ abstract final class AppStrings {
   static const String poskoOpenLabel = 'Buka';
   static const String poskoClosedLabel = 'Ditutup';
   static const String poskoNeedsLabel = 'Kebutuhan';
+  static const String closureBlocked = 'Jalan tertutup';
+  static const String closureFlood = 'Banjir';
+  static const String closureLandslide = 'Longsor';
+  static const String closureLahar = 'Lahar';
+  static const String closureDebris = 'Puing atau pohon tumbang';
+  static const String closureReport = 'Lapor jalan';
+  static const String closureReportTitle = 'Apa yang menutup jalan?';
+  static const String closureReportHint =
+      'Tampil di peta setelah dikonfirmasi warga lain di titik yang sama.';
+  static const String closurePick = 'Ketuk titik jalannya';
+  static const String closureShown = 'Penutupan jalan tampil di peta.';
+  static const String closurePending =
+      'Laporan terkirim. Menunggu konfirmasi warga lain.';
+  static const String closureVoted = 'Terima kasih, suara Anda tercatat.';
+  static const String closureConfirmations = 'konfirmasi';
+  static const String closureStillBlocked = 'Masih tertutup';
+  static const String closureCleared = 'Sudah bisa lewat';
   static const String poskoOpenForum = 'Buka forum';
   static const String poskoMessagesSuffix = 'pesan';
   static const String poskoEditNeeds = 'Ubah kebutuhan';

@@ -5,6 +5,8 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../../core/utils/error_text.dart';
+import '../../closures/presentation/closure_layer.dart';
 import '../../hazard/data/magma_map.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
@@ -40,7 +42,9 @@ class _HomeScreenState extends State<HomeScreen>
   HazardSummary? _selectedHazard = AppData.instance.latestHazard;
   bool _userDismissed = false;
   bool _pointSelected = false;
-  PoskoForum? _selectedPosko;
+  Object? _place;
+  bool _pickingClosure = false;
+  bool _voting = false;
   bool _mapReady = false;
   bool _centerOnFirstFix = true;
 
@@ -71,9 +75,7 @@ class _HomeScreenState extends State<HomeScreen>
             .where((h) => h.name == current.name)
             .firstOrNull;
       }
-      if (_selectedHazard == null &&
-          _selectedPosko == null &&
-          !_userDismissed) {
+      if (_selectedHazard == null && _place == null && !_userDismissed) {
         _selectedHazard = AppData.instance.latestHazard;
       }
     });
@@ -83,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen>
     _centerOnFirstFix = false;
     setState(() {
       _pointSelected = false;
-      _selectedPosko = null;
+      _place = null;
       _selectedHazard = hazard;
     });
     _camera.moveTo(hazard.center, 11.5);
@@ -93,20 +95,84 @@ class _HomeScreenState extends State<HomeScreen>
     _centerOnFirstFix = false;
     setState(() {
       _pointSelected = true;
-      _selectedPosko = null;
+      _place = null;
       _selectedHazard = AppData.instance.magmaSummary(point);
     });
     _camera.moveTo(point.point, _mapController.camera.zoom);
   }
 
-  void _selectPosko(PoskoForum forum) {
+  void _selectPlace(Object place, LatLng point) {
     _centerOnFirstFix = false;
     setState(() {
       _selectedHazard = null;
       _userDismissed = true;
-      _selectedPosko = forum;
+      _place = place;
     });
-    _camera.moveTo(forum.point, _mapController.camera.zoom);
+    _camera.moveTo(point, _mapController.camera.zoom);
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _reportClosure(LatLng point) async {
+    setState(() => _pickingClosure = false);
+    final kind = await showClosureKindSheet(context);
+    if (kind == null) return;
+    try {
+      final state = await AppData.instance.reportClosure(
+        point: point,
+        kind: kind,
+      );
+      _toast(
+        state == 'active' ? AppStrings.closureShown : AppStrings.closurePending,
+      );
+    } catch (e) {
+      _toast(apiErrorText(e));
+    }
+  }
+
+  Future<void> _vote(RoadClosure closure, bool blocked) async {
+    setState(() => _voting = true);
+    try {
+      await AppData.instance.voteClosure(closure.id, blocked: blocked);
+      _toast(AppStrings.closureVoted);
+      _dismissCard();
+    } catch (e) {
+      _toast(apiErrorText(e));
+    } finally {
+      if (mounted) setState(() => _voting = false);
+    }
+  }
+
+  Widget? _placeCard(Object? place) {
+    final gps = AppData.instance.gpsPosition;
+    final card = switch (place) {
+      PoskoForum forum => PoskoPeekCard(
+        forum: forum,
+        distanceKm: gps == null
+            ? null
+            : const Distance().as(LengthUnit.Meter, gps, forum.point) / 1000.0,
+        onOpen: () => _openForum(forum),
+      ),
+      RoadClosure closure => ClosurePeekCard(
+        closure: closure,
+        busy: _voting,
+        onVote: (blocked) => _vote(closure, blocked),
+      ),
+      _ => null,
+    };
+    if (card == null) return null;
+    return MapCardDrag(
+      key: ValueKey(switch (place) {
+        PoskoForum forum => 'posko-${forum.id}',
+        RoadClosure closure => 'closure-${closure.id}',
+        _ => '',
+      }),
+      onDismiss: _dismissCard,
+      child: card,
+    );
   }
 
   void _openForum(PoskoForum forum) {
@@ -136,10 +202,10 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _dismissCard() {
-    if (_selectedHazard == null && _selectedPosko == null) return;
+    if (!mounted || (_selectedHazard == null && _place == null)) return;
     setState(() {
       _selectedHazard = null;
-      _selectedPosko = null;
+      _place = null;
       _userDismissed = true;
     });
   }
@@ -157,8 +223,7 @@ class _HomeScreenState extends State<HomeScreen>
     final topPadding = MediaQuery.paddingOf(context).top;
     final visibleHazards = filterHazardsByLayer(_selectedLayer);
     final selectedHazard = _selectedHazard;
-    final selectedPosko = _selectedPosko;
-    final gps = AppData.instance.gpsPosition;
+    final place = _place;
 
     return Stack(
       children: [
@@ -178,7 +243,9 @@ class _HomeScreenState extends State<HomeScreen>
             onPositionChanged: (_, byGesture) {
               if (byGesture) _centerOnFirstFix = false;
             },
-            onTap: (_, _) => _dismissCard(),
+            onTap: (_, point) =>
+                _pickingClosure ? _reportClosure(point) : _dismissCard(),
+            onLongPress: (_, point) => _reportClosure(point),
           ),
           children: [
             TileLayer(
@@ -212,10 +279,15 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
               ],
             ),
+            ClosureLayer(
+              closures: AppData.instance.roadClosures,
+              selectedId: place is RoadClosure ? place.id : null,
+              onSelect: (c) => _selectPlace(c, c.point),
+            ),
             PoskoMapLayer(
               forums: AppData.instance.poskoForums,
-              selectedId: selectedPosko?.id,
-              onSelect: _selectPosko,
+              selectedId: place is PoskoForum ? place.id : null,
+              onSelect: (f) => _selectPlace(f, f.point),
             ),
             const DeviceLocationLayer(),
           ],
@@ -236,6 +308,25 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
         Positioned(
+          top: topPadding + 48,
+          left: 14,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _MapPill(
+                icon: _pickingClosure ? Icons.close : Icons.add_road,
+                label: _pickingClosure
+                    ? AppStrings.closurePick
+                    : AppStrings.closureReport,
+                onPressed: () {
+                  _dismissCard();
+                  setState(() => _pickingClosure = !_pickingClosure);
+                },
+              ),
+            ],
+          ),
+        ),
+        Positioned(
           top: topPadding + 52,
           right: 16,
           child: MapControls(
@@ -251,23 +342,8 @@ class _HomeScreenState extends State<HomeScreen>
           right: 16,
           bottom: 18,
           child: MapCardTransition(
-            child: selectedPosko != null
-                ? MapCardDrag(
-                    key: ValueKey(selectedPosko.id),
-                    onDismiss: _dismissCard,
-                    child: PoskoPeekCard(
-                      forum: selectedPosko,
-                      distanceKm: gps == null
-                          ? null
-                          : const Distance().as(
-                                  LengthUnit.Meter,
-                                  gps,
-                                  selectedPosko.point,
-                                ) /
-                                1000.0,
-                      onOpen: () => _openForum(selectedPosko),
-                    ),
-                  )
+            child: place != null
+                ? _placeCard(place)
                 : selectedHazard == null
                 ? null
                 : HazardInfoCard(
@@ -281,6 +357,50 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MapPill extends StatelessWidget {
+  const _MapPill({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surfaceWhite,
+      elevation: 3,
+      shadowColor: AppColors.shadow,
+      borderRadius: BorderRadius.circular(20),
+      child: PressableInkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: AppColors.textPrimary),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

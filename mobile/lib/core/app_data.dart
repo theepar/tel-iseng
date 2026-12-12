@@ -981,34 +981,27 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return sos.report();
   }
 
-  Future<bool> reportClosure({
+  Future<String> reportClosure({
     required LatLng point,
     required String kind,
   }) async {
-    try {
-      await api.post(
-        '/api/regions/${sync.regionSlug}/closures',
-        body: {'lat': point.latitude, 'lng': point.longitude, 'kind': kind},
-      );
-      await refresh();
-      return true;
-    } on ApiException {
-      return false;
-    }
+    final body = (await api.post(
+      '/api/regions/${sync.regionSlug}/closures',
+      body: {'lat': point.latitude, 'lng': point.longitude, 'kind': kind},
+    )).json;
+    await refresh();
+    return body is Map ? '${body['state']}' : '';
   }
 
-  Future<bool> voteClosure(String closureId, {required bool blocked}) async {
-    try {
-      await api.post(
-        '/api/regions/${sync.regionSlug}/closures/$closureId/votes',
-        body: {'blocked': blocked},
-      );
-      await refresh();
-      return true;
-    } on ApiException {
-      return false;
-    }
+  Future<void> voteClosure(String closureId, {required bool blocked}) async {
+    await api.post(
+      '/api/regions/${sync.regionSlug}/closures/$closureId/votes',
+      body: {'blocked': blocked},
+    );
+    await refresh();
   }
+
+  List<RoadClosure> get roadClosures => sync.closures;
 
   @override
   void dispose() {
