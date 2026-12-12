@@ -20,6 +20,8 @@ const (
 	keyPress         = "press:"
 	keyPressAttempt  = "press_attempt"
 
+	feedMaxPages = 30
+
 	pressFresh = 24 * time.Hour
 	pathPress  = "/api/v2/press-release/"
 
@@ -44,6 +46,8 @@ var feedPaths = []struct{ name, path string }{
 	{"esdm", "/api/v2/home/esdm"},
 }
 
+var pagedFeeds = map[string]bool{"press-releases": true, "cctv": true, "seismograms": true}
+
 var ErrUnknownFeed = errors.New("magma: unknown feed")
 
 type Feed struct {
@@ -67,7 +71,7 @@ func (a *Aggregator) RefreshFeeds(ctx context.Context) error {
 		return err
 	}
 	for _, f := range feedPaths {
-		doc, err := a.API.Get(ctx, f.path, nil)
+		doc, err := a.fetchFeed(ctx, f.name, f.path)
 		if err == nil {
 			_, err = a.storeDoc(ctx, keyFeed+f.name, doc, feedFresh, MapRetain)
 		}
@@ -76,6 +80,86 @@ func (a *Aggregator) RefreshFeeds(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func (a *Aggregator) fetchFeed(ctx context.Context, name, path string) (any, error) {
+	doc, err := a.API.Get(ctx, path, nil)
+	if err != nil || !pagedFeeds[name] {
+		return doc, err
+	}
+	first, ok := unwrap(doc).([]any)
+	if !ok {
+		return doc, nil
+	}
+	old, err := a.Cache.Get(ctx, keyFeed+name)
+	if err != nil {
+		return nil, err
+	}
+	var saved []any
+	if old != nil && json.Unmarshal(old.Value, &saved) != nil {
+		saved = nil
+	}
+
+	seen := map[string]bool{}
+	var all []any
+	add := func(rows []any) int {
+		added := 0
+		for _, row := range rows {
+			m, _ := row.(map[string]any)
+			if id, ok := m["id"]; ok {
+				key := fmt.Sprint(id)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+			}
+			all = append(all, row)
+			added++
+		}
+		return added
+	}
+	total := listTotal(doc)
+	if total <= 0 {
+		return doc, nil
+	}
+	add(first)
+	if name == "press-releases" && len(saved) >= total {
+		add(saved)
+		return all[:min(len(all), total)], nil
+	}
+	for page := 1; page <= feedMaxPages && len(all) < total; page++ {
+		next, err := a.API.Get(ctx, path, url.Values{"page": {strconv.Itoa(page)}})
+		if err != nil {
+			if len(saved) > len(all) {
+				return nil, err
+			}
+			a.Log.Warn("magma feed page failed", "source", name, "page", page, "err", err)
+			break
+		}
+		rows, _ := unwrap(next).([]any)
+		if len(rows) == 0 || (add(rows) == 0 && page > 1) {
+			break
+		}
+	}
+	return all, nil
+}
+
+func listTotal(doc any) int {
+	for range 4 {
+		m, ok := doc.(map[string]any)
+		if !ok {
+			break
+		}
+		for _, holder := range []any{m, m["meta"]} {
+			h, _ := holder.(map[string]any)
+			if t, ok := h["total"]; ok {
+				n, _ := strconv.Atoi(fmt.Sprint(t))
+				return n
+			}
+		}
+		doc = m["data"]
+	}
+	return 0
 }
 
 func (a *Aggregator) Feed(ctx context.Context, name string) (*Feed, error) {

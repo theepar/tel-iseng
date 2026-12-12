@@ -61,10 +61,23 @@ func (a *Aggregator) Poll(ctx context.Context, every time.Duration, store *alert
 	t := time.NewTicker(every)
 	defer t.Stop()
 	go a.pollMap(ctx, every)
+	go a.pollFeeds(ctx, every)
 	for {
 		if err := a.PollOnce(ctx, store); err != nil {
 			a.Log.Warn("magma poll", "err", err)
 		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func (a *Aggregator) pollFeeds(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
 		if err := a.RefreshFeeds(ctx); err != nil {
 			a.Log.Warn("magma feeds", "err", err)
 		}

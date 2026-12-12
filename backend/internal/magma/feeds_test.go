@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,41 @@ func TestFeedsAreCachedCleanedAndSurviveOutage(t *testing.T) {
 	got := string(feed.Data)
 	if !strings.Contains(got, "Awan panas") || strings.Contains(got, "<p>") || strings.Contains(got, "token") || strings.Contains(got, "author") {
 		t.Fatalf("not cleaned: %s", got)
+	}
+}
+
+type feedPagesAPI struct {
+	total int
+	calls int
+}
+
+func (p *feedPagesAPI) Get(_ context.Context, _ string, query url.Values) (any, error) {
+	p.calls++
+	page, _ := strconv.Atoi(query.Get("page"))
+	var rows []any
+	for i := page * 10; i < min(page*10+10, p.total); i++ {
+		rows = append(rows, map[string]any{"id": i, "title": "t"})
+	}
+	return map[string]any{"success": true, "data": map[string]any{"total": p.total, "data": rows}}, nil
+}
+
+func TestPagedFeedsAreFetchedCompletely(t *testing.T) {
+	e := newEnv(t)
+	a := e.aggregator()
+	api := &feedPagesAPI{total: 25}
+	a.API = api
+
+	doc, err := a.fetchFeed(ctx, "cctv", "/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := doc.([]any); len(rows) != 25 || api.calls != 3 {
+		t.Fatalf("got %d rows in %d calls", len(rows), api.calls)
+	}
+
+	api.calls = 0
+	if _, err := a.fetchFeed(ctx, "vona", "/x"); err != nil || api.calls != 1 {
+		t.Fatalf("vona must stay on the first page: %d calls, %v", api.calls, err)
 	}
 }
 
