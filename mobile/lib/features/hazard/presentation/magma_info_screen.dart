@@ -223,13 +223,33 @@ class _MagmaItemCardState extends State<MagmaItemCard> {
                         ),
                       ),
                     ),
-                  if (item.link.isNotEmpty)
+                  if (item.link.isNotEmpty || item.route.isNotEmpty)
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: _openLink,
-                        icon: const Icon(Icons.open_in_new, size: 16),
-                        label: const Text(AppStrings.magmaOpenSource),
+                      child: Wrap(
+                        spacing: 4,
+                        children: [
+                          if (item.route.isNotEmpty)
+                            FilledButton.tonalIcon(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      PressReleaseScreen(item: item),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.article_outlined,
+                                size: 16,
+                              ),
+                              label: const Text(AppStrings.magmaRead),
+                            ),
+                          if (item.link.isNotEmpty)
+                            TextButton.icon(
+                              onPressed: _openLink,
+                              icon: const Icon(Icons.open_in_new, size: 16),
+                              label: const Text(AppStrings.magmaOpenSource),
+                            ),
+                        ],
                       ),
                     ),
                 ],
@@ -237,6 +257,86 @@ class _MagmaItemCardState extends State<MagmaItemCard> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class PressReleaseScreen extends StatefulWidget {
+  const PressReleaseScreen({super.key, required this.item, this.load});
+
+  final MagmaItem item;
+  final Future<String> Function(String route)? load;
+
+  @override
+  State<PressReleaseScreen> createState() => _PressReleaseScreenState();
+}
+
+class _PressReleaseScreenState extends State<PressReleaseScreen> {
+  late Future<String> _text = _load();
+
+  Future<String> _load() => (widget.load ?? fetchPressText)(widget.item.route);
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    return Scaffold(
+      backgroundColor: AppColors.surfaceWhite,
+      appBar: AppBar(
+        backgroundColor: AppColors.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
+        title: const Text(AppStrings.magmaPressTab),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+        children: [
+          Text(
+            item.title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            item.subtitle,
+            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 14),
+          FutureBuilder<String>(
+            future: _text,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Column(
+                  children: [
+                    Text(apiErrorText(snapshot.error!)),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _text = _load();
+                      }),
+                      child: const Text(AppStrings.forumRetry),
+                    ),
+                  ],
+                );
+              }
+              final text = snapshot.data ?? '';
+              return SelectableText(
+                text.isEmpty ? AppStrings.magmaEmpty : text,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: AppColors.textSecondary,
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          const MagmaAttribution(),
+        ],
       ),
     );
   }

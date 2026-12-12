@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,11 @@ const (
 	keyFeedAttempt   = "feed_attempt"
 	keyHazardAt      = "hazard_at:"
 	keyHazardAttempt = "hazard_at_attempt"
+	keyPress         = "press:"
+	keyPressAttempt  = "press_attempt"
+
+	pressFresh = 24 * time.Hour
+	pathPress  = "/api/v2/press-release/"
 
 	FeedEvery     = 30 * time.Minute
 	feedFresh     = time.Hour
@@ -118,6 +124,52 @@ func (a *Aggregator) HazardAt(ctx context.Context, lat, lng float64) (*Feed, err
 		return fallback(err)
 	}
 	e, err := a.storeDoc(ctx, key, doc, hazardFresh, hazardRetain)
+	if err != nil {
+		return fallback(err)
+	}
+	return a.feedFrom(e), nil
+}
+
+func (a *Aggregator) Press(ctx context.Context, route string) (*Feed, error) {
+	list, err := a.Feed(ctx, "press-releases")
+	if err != nil {
+		return nil, err
+	}
+	var known []struct {
+		Route string `json:"route"`
+	}
+	if json.Unmarshal(list.Data, &known) != nil || route == "" || !slices.ContainsFunc(known, func(p struct {
+		Route string `json:"route"`
+	}) bool {
+		return p.Route == route
+	}) {
+		return nil, ErrUnknownFeed
+	}
+	cached, err := a.Cache.Get(ctx, keyPress+route)
+	if err != nil {
+		return nil, err
+	}
+	if cached != nil && cached.Fresh(a.Now()) {
+		return a.feedFrom(cached), nil
+	}
+	fallback := func(cause error) (*Feed, error) {
+		if cached != nil {
+			return a.feedFrom(cached), nil
+		}
+		return nil, cause
+	}
+	allowed, err := a.Cache.reserve(ctx, keyPressAttempt, hazardSpacing)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return fallback(ErrNoData)
+	}
+	doc, err := a.API.Get(ctx, pathPress+url.PathEscape(route), nil)
+	if err != nil {
+		return fallback(err)
+	}
+	e, err := a.storeDoc(ctx, keyPress+route, doc, pressFresh, MapRetain)
 	if err != nil {
 		return fallback(err)
 	}

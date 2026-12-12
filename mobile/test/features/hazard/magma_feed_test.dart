@@ -90,4 +90,19 @@ void main() {
     expect(find.text('Laporan hari ini'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('press release text is read inside the app', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PressReleaseScreen(
+          item: const MagmaItem(title: 'Status Awu', route: 'status-awu'),
+          load: (route) async => 'Isi untuk $route',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Status Awu'), findsOneWidget);
+    expect(find.text('Isi untuk status-awu'), findsOneWidget);
+  });
 }

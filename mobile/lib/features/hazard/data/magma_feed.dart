@@ -8,6 +8,7 @@ class MagmaItem {
     this.body = '',
     this.imageUrl = '',
     this.link = '',
+    this.route = '',
   });
 
   final String title;
@@ -15,6 +16,7 @@ class MagmaItem {
   final String body;
   final String imageUrl;
   final String link;
+  final String route;
 }
 
 enum MagmaSection {
@@ -107,6 +109,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
             ]),
             imageUrl: _text(p['thumbnail']),
             link: _text(p['detail_url']),
+            route: _text(p['route']),
           ),
       ];
     case 'cctv':
@@ -207,4 +210,18 @@ Future<MagmaFeed> fetchMagmaFeed(MagmaSection section) async {
   return failure == null
       ? feed
       : MagmaFeed(feed.items, fetchedAt: feed.fetchedAt, stale: true);
+}
+
+Future<String> fetchPressText(String route) async {
+  final data = AppData.instance;
+  final key = 'magma.press.$route';
+  try {
+    final body = (await data.api.get(
+      '/api/magma/press/${Uri.encodeComponent(route)}',
+    )).json;
+    if (body is Map<String, dynamic>) await data.store.setJson(key, body);
+  } catch (e) {
+    if (data.store.getMap(key) == null) rethrow;
+  }
+  return _text(_map(data.store.getMap(key)?['data'])['content']);
 }

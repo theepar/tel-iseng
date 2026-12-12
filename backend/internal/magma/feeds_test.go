@@ -85,3 +85,42 @@ func TestHazardAtCachesByRoundedPointAndSpacesCalls(t *testing.T) {
 		t.Fatalf("next cell: %v %v", err, api.calls)
 	}
 }
+
+type pressAPI struct{ calls map[string]int }
+
+func (p *pressAPI) Get(_ context.Context, path string, _ url.Values) (any, error) {
+	p.calls[path]++
+	var doc any
+	body := `{"data":[{"route":"status-merapi"}]}`
+	if path == pathPress+"status-merapi" {
+		body = `{"data":{"title":"T","content":"<p>Isi laporan</p>","author":"x"}}`
+	}
+	err := json.Unmarshal([]byte(body), &doc)
+	return doc, err
+}
+
+func TestPressServesOnlyListedReleasesAndCaches(t *testing.T) {
+	e := newEnv(t)
+	a := e.aggregator()
+	api := &pressAPI{calls: map[string]int{}}
+	a.API = api
+	if err := a.RefreshFeeds(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Press(ctx, "../../login"); !errors.Is(err, ErrUnknownFeed) {
+		t.Fatalf("unlisted route: %v", err)
+	}
+	for range 2 {
+		feed, err := a.Press(ctx, "status-merapi")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := string(feed.Data)
+		if !strings.Contains(got, "Isi laporan") || strings.Contains(got, "<p>") || strings.Contains(got, "author") {
+			t.Fatalf("not cleaned: %s", got)
+		}
+	}
+	if api.calls[pathPress+"status-merapi"] != 1 {
+		t.Fatalf("calls = %v", api.calls)
+	}
+}

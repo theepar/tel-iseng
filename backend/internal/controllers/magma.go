@@ -56,6 +56,15 @@ func (c Magma) Feed(w http.ResponseWriter, r *http.Request) {
 	c.writeFeed(w, feed, err)
 }
 
+func (c Magma) Press(w http.ResponseWriter, r *http.Request) {
+	if c.Service == nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "magma_disabled", "")
+		return
+	}
+	feed, err := c.Service.Press(r.Context(), r.PathValue("route"))
+	c.writeFeed(w, feed, err)
+}
+
 func (c Magma) HazardAt(w http.ResponseWriter, r *http.Request) {
 	lat, errLat := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, errLng := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)

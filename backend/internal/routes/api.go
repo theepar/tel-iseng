@@ -128,6 +128,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/magma/history", magmaAPI.History)
 	mux.HandleFunc("GET /api/magma/feed/{name}", magmaAPI.Feed)
 	mux.HandleFunc("GET /api/magma/hazard-at", magmaAPI.HazardAt)
+	mux.HandleFunc("GET /api/magma/press/{route}", magmaAPI.Press)
 	if d.Magma == nil {
 		mux.HandleFunc("GET /api/magma/var/{code}", magmaAPI.VAR)
 	} else {
