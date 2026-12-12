@@ -45,7 +45,7 @@ class _HomeScreenState extends State<HomeScreen>
   );
 
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
-  HazardPeriod _selectedPeriod = HazardPeriod.today;
+  HazardPeriod _selectedPeriod = HazardPeriod.all;
   HazardSummary? _selectedHazard = AppData.instance.latestHazard;
   bool _userDismissed = false;
   bool _pointSelected = false;
@@ -69,7 +69,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   MapOptions _buildOptions(InteractionOptions interactions) => MapOptions(
     interactionOptions: interactions,
-    initialCenter: AppData.instance.gpsPosition ?? AppData.instance.mapCenter,
+    initialCenter:
+        AppData.instance.gpsPosition ??
+        AppData.instance.latestHazard?.center ??
+        AppData.instance.mapCenter,
     initialZoom: _initialZoom,
     minZoom: _minZoom,
     maxZoom: _maxZoom,
