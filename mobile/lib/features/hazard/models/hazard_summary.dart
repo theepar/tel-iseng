@@ -1,5 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/models/models.dart';
+
 enum HazardKind { volcano, earthquake, landslide, tsunami }
 
 class HazardSummary {
@@ -23,6 +25,7 @@ class HazardSummary {
     this.evacCapacity,
     this.shelterAddress,
     this.routeNote,
+    this.routeOption,
   });
 
   final String name;
@@ -44,4 +47,5 @@ class HazardSummary {
   final String? evacCapacity;
   final String? shelterAddress;
   final String? routeNote;
+  final RouteOption? routeOption;
 }

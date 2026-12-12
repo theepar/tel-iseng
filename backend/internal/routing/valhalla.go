@@ -36,6 +36,7 @@ type Leg struct {
 	DistanceM   int
 	DurationS   int
 	Coordinates [][2]float64
+	Steps       []Step
 }
 
 type Client struct {
@@ -129,7 +130,7 @@ func (c *Client) Route(ctx context.Context, costing string, from, to Point, excl
 	req := map[string]any{
 		"locations":       []vPoint{vp(from), vp(to)},
 		"costing":         costing,
-		"directions_type": "none",
+		"directions_type": "maneuvers",
 	}
 	if r := rings(exclude); r != nil {
 		req["exclude_polygons"] = r
@@ -141,7 +142,8 @@ func (c *Client) Route(ctx context.Context, costing string, from, to Point, excl
 				Time   float64 `json:"time"`
 			} `json:"summary"`
 			Legs []struct {
-				Shape string `json:"shape"`
+				Shape     string     `json:"shape"`
+				Maneuvers []maneuver `json:"maneuvers"`
 			} `json:"legs"`
 		} `json:"trip"`
 	}
@@ -155,6 +157,7 @@ func (c *Client) Route(ctx context.Context, costing string, from, to Point, excl
 		DistanceM:   int(res.Trip.Summary.Length*1000 + 0.5),
 		DurationS:   int(res.Trip.Summary.Time + 0.5),
 		Coordinates: decodePolyline6(res.Trip.Legs[0].Shape),
+		Steps:       steps(res.Trip.Legs[0].Maneuvers),
 	}, nil
 }
 

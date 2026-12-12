@@ -717,6 +717,30 @@ class RouteDestination {
   );
 }
 
+class RouteStep {
+  const RouteStep({
+    required this.kind,
+    required this.instruction,
+    required this.street,
+    required this.distanceM,
+    required this.index,
+  });
+
+  final String kind;
+  final String instruction;
+  final String street;
+  final int distanceM;
+  final int index;
+
+  factory RouteStep.fromJson(Map<String, dynamic> j) => RouteStep(
+    kind: _s(j['kind']),
+    instruction: _s(j['instruction']),
+    street: _s(j['street']),
+    distanceM: _i(j['distance_m']),
+    index: _i(j['index']),
+  );
+}
+
 class RouteOption {
   const RouteOption({
     required this.rank,
@@ -727,6 +751,7 @@ class RouteOption {
     required this.reasons,
     required this.warnings,
     required this.points,
+    this.steps = const [],
   });
 
   final int rank;
@@ -737,6 +762,7 @@ class RouteOption {
   final List<String> reasons;
   final List<String> warnings;
   final List<LatLng> points;
+  final List<RouteStep> steps;
 
   static List<String> _strings(Object? v) =>
       v is List ? v.whereType<String>().toList() : const [];
@@ -757,6 +783,10 @@ class RouteOption {
       points: [
         for (final c in coords)
           if (c is List && c.length >= 2) LatLng(_d(c[1]), _d(c[0])),
+      ],
+      steps: [
+        for (final s in (j['steps'] as List?) ?? const [])
+          if (s is Map) RouteStep.fromJson(s.cast<String, dynamic>()),
       ],
     );
   }

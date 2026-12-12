@@ -7,6 +7,8 @@ import '../../../core/utils/error_text.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/models/models.dart';
 import '../data/evac_tracker.dart';
+import '../data/nav_session.dart';
+import 'evacuation_navigation_screen.dart';
 import '../../../core/location/location_service.dart';
 import '../data/route_service.dart';
 import '../../../core/strings/app_strings.dart';
@@ -166,7 +168,18 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
     switch (result) {
       case EvacStartResult.ok:
         final caps = await tracker.capabilities();
-        if (mounted) navigator.maybePop();
+        if (mounted) {
+          navigator.pop();
+          unawaited(
+            navigator.push(
+              MaterialPageRoute<void>(
+                builder: (_) => EvacuationNavigationScreen(
+                  route: NavRoute.fromOption(option, mode: _mode),
+                ),
+              ),
+            ),
+          );
+        }
         messenger.showSnackBar(
           const SnackBar(content: Text(AppStrings.tripStarted)),
         );

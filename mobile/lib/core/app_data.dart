@@ -416,6 +416,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       evacCapacity: plan?.capacityLabel,
       shelterAddress: plan?.addressLabel,
       routeNote: plan?.noteLabel,
+      routeOption: plan?.option,
     );
   }
 
@@ -770,6 +771,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         evacCapacity: plan?.capacityLabel,
         shelterAddress: plan?.addressLabel,
         routeNote: plan?.noteLabel,
+      routeOption: plan?.option,
       );
     }
 
@@ -1041,6 +1043,7 @@ class _EvacPlan {
     required this.distanceKm,
     required this.minutes,
     required this.note,
+    this.option,
   });
 
   factory _EvacPlan.fromPack(Shelter shelter, EvacRoute? route) {
@@ -1077,6 +1080,7 @@ class _EvacPlan {
       distanceKm: option.distanceM / 1000.0,
       minutes: (option.durationS / 60).ceil(),
       note: note.isEmpty ? 'Rute disarankan server.' : note,
+      option: option,
     );
   }
 
@@ -1088,6 +1092,7 @@ class _EvacPlan {
   final double? distanceKm;
   final int? minutes;
   final String note;
+  final RouteOption? option;
 
   String get timeLabel => minutes == null ? '—' : '$minutes mnt';
 

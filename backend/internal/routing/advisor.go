@@ -120,6 +120,7 @@ type Option struct {
 	Reasons       []string    `json:"reasons"`
 	Warnings      []string    `json:"warnings"`
 	Geometry      Geometry    `json:"geometry"`
+	Steps         []Step      `json:"steps,omitempty"`
 }
 
 type Avoided struct {
@@ -465,6 +466,7 @@ func buildOption(slug string, c *candidate, leg *Leg, mode string, origin *float
 		Destination: dest, DistanceM: leg.DistanceM, DurationS: leg.DurationS, AvoidsHazards: c.avoids,
 		Score: math.Round(c.score*10) / 10, Reasons: reasons, Warnings: warnings,
 		Geometry: Geometry{Type: "LineString", Coordinates: leg.Coordinates},
+		Steps:    leg.Steps,
 	}
 }
 

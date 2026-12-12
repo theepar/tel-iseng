@@ -70,7 +70,15 @@ abstract final class AppStrings {
   static const String activeNavTitle = 'Navigasi Evakuasi Aktif';
   static const String activeNavDestUnknown = 'Titik aman terdekat';
   static const String activeNavRemainingSuffix = 'tersisa';
-  static const String activeNavSimulateNext = 'Simulasi Langkah Berikutnya';
+  static const String activeNavNoTurns =
+      'Petunjuk belok belum tersedia untuk jalur ini. Ikuti garis biru.';
+  static const String activeNavNoRoute = 'Belum ada rute jalan ke titik aman.';
+  static const String activeNavWaitingGps = 'Menunggu sinyal GPS...';
+  static const String activeNavOffRoute = 'Anda keluar dari jalur';
+  static const String activeNavArrived = 'Anda sudah sampai di titik aman';
+  static const String activeNavAhead = 'lagi';
+  static const String activeNavRecenter = 'Ikuti posisi saya';
+  static const String activeNavShowRoute = 'Lihat jalur';
   static const String activeNavMarkSafe = 'Tandai Sudah Aman di Posko';
   static const String activeNavMarkedSafeMsg = 'Status aman di posko tercatat.';
   static const String activeNavAllStepsTitle = 'Panduan Jalur Lengkap';

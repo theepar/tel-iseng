@@ -197,6 +197,7 @@ class EvacTracker extends ChangeNotifier {
 
   StreamSubscription<dynamic>? _sub;
   EvacTripState? _trip;
+  RouteOption? _route;
   String _lastError = '';
   bool _rerouting = false;
   DateTime? _lastReroute;
@@ -207,6 +208,8 @@ class EvacTracker extends ChangeNotifier {
 
   bool get supported => _supported;
   EvacTripState? get trip => _trip;
+  RouteOption? get route =>
+      _trip != null && _route?.destination.id == _trip!.destId ? _route : null;
   bool get active => _trip != null && !_trip!.arrived;
   String get lastError => _lastError;
 
@@ -289,6 +292,7 @@ class EvacTracker extends ChangeNotifier {
       if (result == EvacStartResult.ok) {
         _lastError = '';
         _lastReroute = null;
+        _route = option;
         _trip = EvacTripState(
           tripId: tripId,
           destId: dest.id,
@@ -421,6 +425,7 @@ class EvacTracker extends ChangeNotifier {
         'lats': [for (final p in points) p.latitude],
         'lngs': [for (final p in points) p.longitude],
       });
+      _route = option;
     } catch (e) {
       debugPrint(
         'evac reroute failed: '

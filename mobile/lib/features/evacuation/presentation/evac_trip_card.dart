@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/evac_tracker.dart';
+import '../data/nav_session.dart';
+import 'evacuation_navigation_screen.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../posko/presentation/posko_forum_screen.dart';
 import '../../../core/theme/app_theme.dart';
@@ -197,6 +199,26 @@ class _Card extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation<Color>(accent),
             ),
           ),
+          if (!arrived && tracker.route != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => EvacuationNavigationScreen(
+                      route: NavRoute.fromOption(
+                        tracker.route!,
+                        mode: trip.mode,
+                      ),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.map_outlined, size: 18),
+                label: const Text(AppStrings.activeNavShowRoute),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             children: [
@@ -204,10 +226,7 @@ class _Card extends StatelessWidget {
                 const Expanded(
                   child: Text(
                     '${AppStrings.tripLiveHint} ${AppStrings.tripRerouteNote}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                   ),
                 )
               else

@@ -115,7 +115,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.activeNavTitle), findsOneWidget);
     expect(find.textContaining('Barak A'), findsWidgets);
-    expect(find.text(AppStrings.activeNavSimulateNext), findsOneWidget);
     expect(find.text(AppStrings.activeNavMarkSafe), findsOneWidget);
     expect(find.text(AppStrings.activeNavAllStepsTitle), findsOneWidget);
 
