@@ -49,6 +49,22 @@ void main() {
     expect(mergeHistory(events, [events.first]).length, 2);
   });
 
+  test('keeps the coverage radius of a report and invents none', () {
+    final events = parseMagmaHistory({
+      'events': [
+        {
+          'id': 'v',
+          'kind': 'eruption',
+          'datetime': '2026-12-09T00:00:00Z',
+          'danger_radius_km': 3.5,
+        },
+        {'id': 'q', 'kind': 'earthquake', 'datetime': '2026-12-08T00:00:00Z'},
+      ],
+    }, now: DateTime.utc(2026, 12, 12));
+
+    expect(events.map((e) => e.summary.safeRadiusKm), [3.5, 0]);
+  });
+
   test('missing recommendation is said so, landslides get the BNPB guide', () {
     final events = parseMagmaHistory({
       'events': [

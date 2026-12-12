@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/accessibility/accessibility.dart';
 import '../../../core/app_data.dart';
+import '../../../core/theme/app_theme.dart';
 import '../models/hazard_style.dart';
 import 'hazard_text.dart';
 import '../models/hazard_summary.dart';
@@ -171,30 +172,69 @@ Map<int, Color> get _levelColors => Accessibility.instance.colorSafe
 Color magmaLevelColor(int level) => _levelColors[level] ?? Colors.grey;
 
 class MagmaCoverageLayer extends StatelessWidget {
-  const MagmaCoverageLayer({super.key, required this.filter});
+  const MagmaCoverageLayer({
+    super.key,
+    required this.filter,
+    this.hazards = const [],
+    this.selected,
+  });
 
   final HazardLayerFilter filter;
+  final Iterable<HazardSummary> hazards;
+  final HazardSummary? selected;
+
+  static String _at(LatLng p) =>
+      '${p.latitude.toStringAsFixed(3)},${p.longitude.toStringAsFixed(3)}';
+
+  static CircleMarker _circle(
+    LatLng point,
+    double km,
+    Color color, {
+    bool strong = false,
+  }) => CircleMarker(
+    point: point,
+    radius: km * 1000,
+    useRadiusInMeter: true,
+    color: color.withValues(alpha: strong ? 0.14 : 0.18),
+    borderColor: strong ? color.withValues(alpha: 0.6) : color,
+    borderStrokeWidth: strong ? 2 : 1.5,
+  );
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<List<MagmaPoint>>(
       valueListenable: MagmaMapStore.points,
-      builder: (context, all, _) => CircleLayer(
-        circles: [
+      builder: (context, all, _) {
+        final circles = <String, CircleMarker>{
           for (final p in all)
-            if (p.radiusKm > 0 && magmaKindVisible(p.kind, filter))
-              CircleMarker(
-                point: p.point,
-                radius: p.radiusKm * 1000,
-                useRadiusInMeter: true,
-                color: (_levelColors[p.level] ?? Colors.grey).withValues(
-                  alpha: 0.18,
-                ),
-                borderColor: _levelColors[p.level] ?? Colors.grey,
-                borderStrokeWidth: 1.5,
+            if (p.kind == MagmaPointKind.volcano &&
+                p.radiusKm > 0 &&
+                magmaKindVisible(p.kind, filter))
+              _at(p.point): _circle(
+                p.point,
+                p.radiusKm,
+                magmaLevelColor(p.level),
               ),
-        ],
-      ),
+        };
+        for (final h in hazards) {
+          if (h.safeRadiusKm > 0) {
+            circles.putIfAbsent(
+              _at(h.center),
+              () => _circle(h.center, h.safeRadiusKm, AppColors.iconRed),
+            );
+          }
+        }
+        final s = selected;
+        if (s != null && s.safeRadiusKm > 0) {
+          circles[_at(s.center)] = _circle(
+            s.center,
+            s.safeRadiusKm,
+            AppColors.iconRed,
+            strong: true,
+          );
+        }
+        return CircleLayer(circles: circles.values.toList());
+      },
     );
   }
 }

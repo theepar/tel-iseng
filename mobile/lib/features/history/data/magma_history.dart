@@ -103,6 +103,9 @@ List<HazardEvent> parseMagmaHistory(
           distanceValue: km == null ? '—' : formatKm(km),
           kind: kind,
           occurredMinutesAgo: now.difference(at).inMinutes.clamp(0, 1 << 30),
+          safeRadiusKm: row['danger_radius_km'] is num
+              ? (row['danger_radius_km'] as num).toDouble()
+              : 0,
         ),
         statusLabel: status,
         isAlertRed: red,

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/theepar/tel-iseng/backend/internal/geo"
 )
 
 const (
@@ -46,12 +48,13 @@ func markers(records []Record) []Event {
 }
 
 type Event struct {
-	ID       string   `json:"id"`
-	Datetime string   `json:"datetime"`
-	Title    string   `json:"title,omitempty"`
-	Lat      *float64 `json:"lat"`
-	Lng      *float64 `json:"lng"`
-	Tsunami  bool     `json:"tsunami,omitempty"`
+	ID             string   `json:"id"`
+	Datetime       string   `json:"datetime"`
+	Title          string   `json:"title,omitempty"`
+	Lat            *float64 `json:"lat"`
+	Lng            *float64 `json:"lng"`
+	Tsunami        bool     `json:"tsunami,omitempty"`
+	DangerRadiusKm *float64 `json:"danger_radius_km,omitempty"`
 }
 
 type MapData struct {
@@ -122,6 +125,13 @@ func (a *Aggregator) readEvents(ctx context.Context, name string) (eventLog, *En
 	e, err := a.Cache.Get(ctx, keyMapEvents+name)
 	if err != nil || e == nil || json.Unmarshal(e.Value, &log) != nil {
 		return eventLog{}, nil
+	}
+	if name == "eruption" {
+		for i := range log.Events {
+			if km, ok := geo.MaxRadiusKm(log.Events[i].Advice); ok {
+				log.Events[i].DangerRadiusKm = &km
+			}
+		}
 	}
 	return log, e
 }

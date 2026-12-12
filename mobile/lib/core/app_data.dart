@@ -813,7 +813,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         evacCapacity: plan?.capacityLabel,
         shelterAddress: plan?.addressLabel,
         routeNote: plan?.noteLabel,
-      routeOption: plan?.option,
+        routeOption: plan?.option,
       );
     }
 
@@ -986,6 +986,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     'lng': e.summary.center.longitude,
     'scale': e.summary.scaleValue,
     'kind': e.summary.kind.name,
+    'radius': e.summary.safeRadiusKm,
     'status': e.statusLabel,
     'red': e.isAlertRed,
     'at': e.occurredAt.millisecondsSinceEpoch,
@@ -1019,6 +1020,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         distanceValue: km == null ? '—' : formatKm(km),
         kind: kind,
         occurredMinutesAgo: now.difference(when).inMinutes.clamp(0, 1 << 20),
+        safeRadiusKm: j['radius'] is num ? (j['radius'] as num).toDouble() : 0,
       ),
       statusLabel: '${j['status'] ?? ''}',
       isAlertRed: j['red'] == true,

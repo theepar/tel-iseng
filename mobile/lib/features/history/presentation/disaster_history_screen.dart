@@ -6,6 +6,8 @@ import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/models/hazard_style.dart';
 import '../../hazard/models/hazard_summary.dart';
+import '../../hazard/data/magma_map.dart';
+import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../data/magma_history.dart';
 import 'hazard_zone_info.dart';
 import '../../../core/motion/motion.dart';
@@ -46,6 +48,7 @@ class _DisasterEvent {
     required this.distanceKm,
     required this.occurredMinutesAgo,
     this.area = '',
+    this.safeRadiusKm = 0,
   });
 
   final _HistoryFilter category;
@@ -65,6 +68,7 @@ class _DisasterEvent {
   final double? distanceKm;
   final int occurredMinutesAgo;
   final String area;
+  final double safeRadiusKm;
 
   bool get hasLocation => center != noLocation;
 
@@ -89,6 +93,7 @@ class _DisasterEvent {
           : '${s.regionLabel} · ${s.distanceValue}',
       description: s.advisoryText,
       area: s.area,
+      safeRadiusKm: s.safeRadiusKm,
       isRecent24h: DateTime.now().difference(e.occurredAt).inHours < 24,
       center: s.center,
       timeValue: s.timeValue,
@@ -122,6 +127,7 @@ class _DisasterEvent {
         _ => HazardKind.volcano,
       },
       occurredMinutesAgo: occurredMinutesAgo,
+      safeRadiusKm: safeRadiusKm,
     );
   }
 }
@@ -588,6 +594,20 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
 
   void _zoomBy(double delta) => _camera.zoomBy(delta, min: 4, max: 18);
 
+  CameraFit? _fitCoverage() {
+    final meters = widget.summary.safeRadiusKm * 1000;
+    if (meters <= 0) return null;
+    const distance = Distance();
+    return CameraFit.coordinates(
+      coordinates: [
+        for (final bearing in const [0, 90, 180, 270])
+          distance.offset(widget.summary.center, meters, bearing),
+      ],
+      padding: const EdgeInsets.all(40),
+      maxZoom: 12,
+    );
+  }
+
   @override
   void dispose() {
     _camera.dispose();
@@ -609,6 +629,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
               initialCenter: widget.summary.center,
               onTap: (_, _) => _dismissCard(),
               initialZoom: 12.0,
+              initialCameraFit: _fitCoverage(),
               minZoom: 4.0,
               maxZoom: 18.0,
             ),
@@ -618,6 +639,11 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                 userAgentPackageName: 'id.teliseng.tel_iseng',
                 tileProvider: _tileProvider,
               ),
+              if (widget.summary.safeRadiusKm > 0)
+                MagmaCoverageLayer(
+                  filter: HazardLayerFilter.all,
+                  selected: widget.summary,
+                ),
               MarkerLayer(
                 rotate: true,
                 markers: [

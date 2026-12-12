@@ -147,6 +147,7 @@ func (a *Aggregator) refresh(ctx context.Context) (*Status, error) {
 	}
 	if levelErr == nil {
 		a.enrichVolcanoLevels(ctx, st.VolcanoLevels)
+		a.fillRadii(ctx, st.VolcanoLevels)
 		a.saveRadii(ctx, st.VolcanoLevels)
 	}
 

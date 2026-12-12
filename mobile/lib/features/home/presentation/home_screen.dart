@@ -288,19 +288,11 @@ class _HomeScreenState extends State<HomeScreen>
               userAgentPackageName: 'id.teliseng.tel_iseng',
               tileProvider: _tileProvider,
             ),
-            if (selectedHazard != null && selectedHazard.safeRadiusKm > 0)
-              CircleLayer(
-                circles: [
-                  CircleMarker(
-                    point: selectedHazard.center,
-                    radius: selectedHazard.safeRadiusKm * 1000,
-                    useRadiusInMeter: true,
-                    color: AppColors.iconRed.withValues(alpha: 0.14),
-                    borderColor: AppColors.iconRed.withValues(alpha: 0.6),
-                    borderStrokeWidth: 2,
-                  ),
-                ],
-              ),
+            MagmaCoverageLayer(
+              filter: _selectedLayer,
+              hazards: visibleHazards,
+              selected: selectedHazard,
+            ),
             MagmaMapLayer(filter: _selectedLayer, onSelect: _selectPoint),
             MarkerLayer(
               rotate: true,

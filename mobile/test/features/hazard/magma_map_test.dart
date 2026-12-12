@@ -1,5 +1,9 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:tel_iseng/features/hazard/data/magma_map.dart';
+import 'package:tel_iseng/features/hazard/models/hazard_summary.dart';
 import 'package:tel_iseng/features/hazard/presentation/hazard_layer_sheet.dart';
 
 void main() {
@@ -60,6 +64,67 @@ void main() {
       magmaKindVisible(MagmaPointKind.movement, HazardLayerFilter.all),
       isTrue,
     );
+  });
+
+  testWidgets('draws coverage only where the data gives a radius', (
+    tester,
+  ) async {
+    addTearDown(() => MagmaMapStore.points.value = const []);
+    MagmaMapStore.points.value = parseMagmaMap({
+      'volcanoes': [
+        {
+          'name': 'Merapi',
+          'level': 3,
+          'lat': -7.54,
+          'lng': 110.44,
+          'danger_radius_km': 7,
+        },
+        {
+          'name': 'Semeru',
+          'level': 3,
+          'lat': -8.11,
+          'lng': 112.92,
+          'danger_radius_km': 13,
+        },
+        {'name': 'Kelud', 'level': 1, 'lat': -7.93, 'lng': 112.31},
+      ],
+      'eruptions': [
+        {'title': 'Merapi', 'lat': -7.5, 'lng': 110.4, 'danger_radius_km': 5},
+      ],
+      'earthquakes': [
+        {'title': 'M5', 'lat': -8.0, 'lng': 110.0},
+      ],
+    });
+    const picked = HazardSummary(
+      name: 'Gunung Merapi',
+      regionLabel: '',
+      coordsAndUpdated: '',
+      advisoryText: '',
+      center: LatLng(-7.54, 110.44),
+      timeValue: '-',
+      scaleValue: '-',
+      distanceValue: '-',
+      safeRadiusKm: 7,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FlutterMap(
+          options: const MapOptions(
+            initialCenter: LatLng(-7.54, 110.44),
+            initialZoom: 9,
+          ),
+          children: const [
+            MagmaCoverageLayer(filter: HazardLayerFilter.all, selected: picked),
+          ],
+        ),
+      ),
+    );
+
+    final circles = tester
+        .widget<CircleLayer>(find.byType(CircleLayer))
+        .circles;
+    expect(circles.map((c) => c.radius), [7000, 13000]);
+    expect(circles.first.borderStrokeWidth, 2);
   });
 
   test('shows tsunami quakes under the tsunami filter', () {

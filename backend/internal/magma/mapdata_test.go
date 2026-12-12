@@ -64,9 +64,9 @@ func (historyAPI) Get(_ context.Context, path string, query url.Values) (any, er
 		case pathMovementList:
 			body = `{"data":[{"id":"m","judul":"Laporan","local_datetime":"2025-01-02 10:00:00","time_zone":"WIB","latitude":0,"longitude":0,"kecamatan":"BATAHAN"}]}`
 		case pathQuakeList:
-			body = `{"data":[{"id":"q","lokasi":"X","magnitude":5.4,"kedalaman":10,"local_datetime":"2026-11-22 14:00:00","time_zone":"WIT","latitude":3.1,"longitude":126.5,"deskripsi":"<p>Analisis</p>"}]}`
+			body = `{"data":[{"id":"q","lokasi":"X","magnitude":5.4,"kedalaman":10,"local_datetime":"2026-11-22 14:00:00","time_zone":"WIT","latitude":3.1,"longitude":126.5,"deskripsi":"<p>Analisis</p>","rekomendasi":"Pusat gempa berjarak 297 km dari kota"}]}`
 		case pathVenList:
-			body = `{"data":[{"id":"new","nama_gunung_api":"Ibu","iso_datetime":"2026-12-09T00:00:00Z","latitude":1.4,"longitude":127.6,"tingkat_aktivitas":"Level II (Waspada)","deskripsi":{"visual":"Kolom abu"}},{"id":"old","nama_gunung_api":"Ibu","iso_datetime":"2020-01-01T00:00:00Z","latitude":1.4,"longitude":127.6}]}`
+			body = `{"data":[{"id":"new","nama_gunung_api":"Ibu","iso_datetime":"2026-12-09T00:00:00Z","latitude":1.4,"longitude":127.6,"tingkat_aktivitas":"Level II (Waspada)","deskripsi":{"visual":"Kolom abu"},"rekomendasi":["Tidak beraktivitas dalam radius 2 km.","Sektor utara sejauh 3,5 km."]},{"id":"old","nama_gunung_api":"Ibu","iso_datetime":"2020-01-01T00:00:00Z","latitude":1.4,"longitude":127.6}]}`
 		}
 	}
 	var doc any
@@ -100,6 +100,42 @@ func TestHistoryKeepsDetailAndDropsBadPoints(t *testing.T) {
 	data, err := a.Map(ctx)
 	if err != nil || len(data.GroundMovements) != 0 || len(data.Earthquakes) != 1 {
 		t.Fatalf("map = %+v %v", data, err)
+	}
+	if ven.DangerRadiusKm == nil || *ven.DangerRadiusKm != 3.5 || quake.DangerRadiusKm != nil || move.DangerRadiusKm != nil {
+		t.Fatalf("history radius: eruption %v earthquake %v movement %v", ven.DangerRadiusKm, quake.DangerRadiusKm, move.DangerRadiusKm)
+	}
+	if len(data.Eruptions) != 1 || data.Eruptions[0].DangerRadiusKm == nil || *data.Eruptions[0].DangerRadiusKm != 3.5 || data.Earthquakes[0].DangerRadiusKm != nil {
+		t.Fatalf("map radius: eruptions %+v earthquakes %+v", data.Eruptions, data.Earthquakes)
+	}
+}
+
+type calmVolcanoAPI struct{}
+
+func (calmVolcanoAPI) Get(_ context.Context, path string, _ url.Values) (any, error) {
+	body := `{"data":[]}`
+	if path == pathVolcanoList {
+		body = `{"data":[{"ga_code":"XYZ","ga_nama_gapi":"Uji","ga_status":2,"ga_lat_gapi":1.4,"ga_lon_gapi":127.6}]}`
+	}
+	var doc any
+	err := json.Unmarshal([]byte(body), &doc)
+	return doc, err
+}
+
+func TestStatusKeepsRadiusOfLevelTwoVolcanoFromItsReport(t *testing.T) {
+	e := newEnv(t)
+	a := e.aggregator()
+	a.API = calmVolcanoAPI{}
+	report := []byte(`{"code":"XYZ","rekomendasi":"Tidak mendekati kawah dalam radius 2 km."}`)
+	if err := a.Cache.Put(ctx, keyVarPref+"XYZ", report, e.now.Add(VarFresh), e.now.Add(MapRetain)); err != nil {
+		t.Fatal(err)
+	}
+
+	st, err := a.refresh(ctx)
+	if err != nil || st == nil || len(st.VolcanoLevels) != 1 {
+		t.Fatalf("status = %+v %v", st, err)
+	}
+	if got := st.VolcanoLevels[0].DangerRadiusKm; got == nil || *got != 2 {
+		t.Fatalf("radius = %v", got)
 	}
 }
 
