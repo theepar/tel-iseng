@@ -79,7 +79,37 @@ func (a *Aggregator) RefreshFeeds(ctx context.Context) error {
 			a.Log.Warn("magma feed fetch failed", "source", f.name, "err", err)
 		}
 	}
+	a.prefetchPress(ctx)
 	return nil
+}
+
+func (a *Aggregator) prefetchPress(ctx context.Context) {
+	list, err := a.Feed(ctx, "press-releases")
+	if err != nil {
+		return
+	}
+	var known []struct {
+		Route string `json:"route"`
+	}
+	if json.Unmarshal(list.Data, &known) != nil {
+		return
+	}
+	for _, p := range known {
+		if p.Route == "" {
+			continue
+		}
+		cached, err := a.Cache.Get(ctx, keyPress+p.Route)
+		if err != nil || cached != nil {
+			continue
+		}
+		doc, err := a.API.Get(ctx, pathPress+url.PathEscape(p.Route), nil)
+		if err == nil {
+			_, err = a.storeDoc(ctx, keyPress+p.Route, doc, pressFresh, MapRetain)
+		}
+		if err != nil {
+			a.Log.Warn("magma press prefetch failed", "route", p.Route, "err", err)
+		}
+	}
 }
 
 func (a *Aggregator) fetchFeed(ctx context.Context, name, path string) (any, error) {

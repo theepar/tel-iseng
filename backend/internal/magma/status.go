@@ -25,7 +25,7 @@ const (
 	VarFresh         = 10 * time.Minute
 	pollSlack        = 5 * time.Second
 
-	Retain = 24 * time.Hour
+	Retain = MapRetain
 
 	maxVarCalls = 12
 

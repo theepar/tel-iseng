@@ -143,6 +143,9 @@ func TestPressServesOnlyListedReleasesAndCaches(t *testing.T) {
 	if err := a.RefreshFeeds(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if api.calls[pathPress+"status-merapi"] != 1 {
+		t.Fatalf("release must be saved before anyone opens it: %v", api.calls)
+	}
 	if _, err := a.Press(ctx, "../../login"); !errors.Is(err, ErrUnknownFeed) {
 		t.Fatalf("unlisted route: %v", err)
 	}

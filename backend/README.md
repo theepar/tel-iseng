@@ -228,7 +228,7 @@ Ringkasan publik menghitung SOS yang masuk dalam 24 jam terakhir. Di klien, tamp
 
 `GET /api/magma/feed/{name}` (publik) mengembalikan salinan `vona`, `reports`, `press-releases`, `cctv`, `seismograms`, `highlights`, `statistics`, `volcano-summary`, atau `esdm`, diperbarui tiap 30 menit. `GET /api/magma/hazard-at?lat=&lng=` mengembalikan zona bahaya di satu titik, disimpan per sel sekitar 110 m, dengan jarak minimal 3 detik antar panggilan ke MAGMA.
 
-Backend mengambil status gunung api, kejadian letusan, gempa dan potensi tsunami, serta gerakan tanah. Poll status berjalan tiap 3 menit secara bawaan. Permintaan status membaca snapshot SQLite. Cache VAR per gunung berlaku 10 menit. Respons dapat memuat `partial: true` saat salah satu sumber gagal atau `stale: true` saat snapshot sudah melewati masa segar. Data cache dan peringatan disimpan hingga 24 jam.
+Backend mengambil status gunung api, kejadian letusan, gempa dan potensi tsunami, serta gerakan tanah. Poll status berjalan tiap 3 menit secara bawaan. Permintaan status membaca snapshot SQLite. Cache VAR per gunung berlaku 10 menit. Respons dapat memuat `partial: true` saat salah satu sumber gagal atau `stale: true` saat snapshot sudah melewati masa segar. Status terakhir, data peta, feed, dan siaran pers disimpan hingga 365 hari dan ditandai `stale` setelah lewat masa segar, jadi tetap terbaca saat MAGMA tidak bisa diakses. Peringatan berlaku 24 jam.
 
 Set `MAGMA_BASE_URL=https://vsi.esdm.go.id/data` di environment backend. Jika sudah memiliki token, impor nilainya lewat stdin ke database yang dipakai backend. Dari direktori `backend/` di PowerShell:
 
