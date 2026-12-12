@@ -45,6 +45,8 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   HazardSummary? _selectedHazard = AppData.instance.evacuationTarget;
   bool _userDismissed = false;
   bool _userPicked = false;
+  bool _mapReady = false;
+  bool _centerOnFirstFix = true;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
@@ -67,6 +69,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
 
   void _onDataChanged() {
     if (!mounted) return;
+    _showFirstFix();
     setState(() {
       final data = AppData.instance;
       if (!_userPicked && !_userDismissed) {
@@ -79,7 +82,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
             data.hazards.where((h) => h.name == current.name).firstOrNull ??
             (data.evacuationTarget.name == current.name
                 ? data.evacuationTarget
-                : null);
+                : current);
       }
       if (_selectedHazard == null && !_userDismissed) {
         _selectedHazard = data.evacuationTarget;
@@ -109,8 +112,21 @@ class _EvacuationScreenState extends State<EvacuationScreen>
     });
   }
 
-  void _zoomBy(double delta) =>
-      _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
+  void _showFirstFix() {
+    final point =
+        AppData.instance.gpsPosition ??
+        (_selectedHazard?.requiresEvacuation == true
+            ? _selectedHazard!.center
+            : null);
+    if (!_mapReady || !_centerOnFirstFix || point == null) return;
+    _centerOnFirstFix = false;
+    _camera.moveTo(point, _mapController.camera.zoom);
+  }
+
+  void _zoomBy(double delta) {
+    _centerOnFirstFix = false;
+    _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
+  }
 
   void _startNavigation() {
     Navigator.of(context).push(
@@ -140,10 +156,20 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           mapController: _mapController,
           options: MapOptions(
             interactionOptions: MapCompass.interactionsFor(context),
-            initialCenter: AppData.instance.mapCenter,
+            initialCenter:
+                gps ??
+                (hasActiveEvac ? selected.center : null) ??
+                AppData.instance.mapCenter,
             initialZoom: _initialZoom,
             minZoom: _minZoom,
             maxZoom: _maxZoom,
+            onMapReady: () {
+              _mapReady = true;
+              _showFirstFix();
+            },
+            onPositionChanged: (_, byGesture) {
+              if (byGesture) _centerOnFirstFix = false;
+            },
             onTap: (_, _) => _dismissCard(),
           ),
           children: [
@@ -168,10 +194,20 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                     _selectedFilter == EvacuationFilter.safeDistance) ||
                 (_userPicked && selected != null))
               HazardSelectionCircle(hazard: selected),
+            MagmaMapLayer(
+              filter: _selectedHazardLayer,
+              period: _selectedHazardPeriod,
+              onSelect: (p) => _selectHazard(AppData.instance.magmaSummary(p)),
+            ),
             MarkerLayer(
               rotate: true,
               markers: [
-                for (final hazard in visibleHazards)
+                for (final hazard in [
+                  ...visibleHazards,
+                  if (hasActiveEvac &&
+                      !visibleHazards.any((h) => h.name == selected.name))
+                    selected,
+                ])
                   Marker(
                     point: hazard.center,
                     width: 64,
@@ -325,7 +361,14 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           right: 16,
           child: MapControls(
             mapController: _mapController,
-            onLocate: (point) => _camera.moveTo(point, 14),
+            onLocate: (point) {
+              setState(() {
+                _userPicked = false;
+                _userDismissed = false;
+                _selectedHazard = AppData.instance.evacuationTarget;
+              });
+              _camera.moveTo(point, 14);
+            },
             onZoomIn: () => _zoomBy(1),
             onZoomOut: () => _zoomBy(-1),
             onLayersPressed: () => showHazardLayerSheet(

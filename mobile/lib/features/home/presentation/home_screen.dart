@@ -422,7 +422,15 @@ class _HomeScreenState extends State<HomeScreen>
             onZoomIn: () => _zoomBy(1),
             onZoomOut: () => _zoomBy(-1),
             onLayersPressed: _openLayersSheet,
-            onLocate: (point) => _camera.moveTo(point, 14),
+            onLocate: (point) {
+              setState(() {
+                _pointSelected = false;
+                _userDismissed = false;
+                _place = null;
+                _selectedHazard = AppData.instance.latestHazard;
+              });
+              _camera.moveTo(point, 14);
+            },
           ),
         ),
         Positioned(
