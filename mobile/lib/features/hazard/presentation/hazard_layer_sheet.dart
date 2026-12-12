@@ -41,8 +41,6 @@ void showHazardLayerSheet({
     builder: (context) {
       return StatefulBuilder(
         builder: (context, setModalState) {
-          // One filter at a time. Tapping the active one again clears it,
-          // which shows every hazard type (HazardLayerFilter.all).
           void selectLayer(HazardLayerFilter filter) {
             final next = current == filter ? HazardLayerFilter.all : filter;
             setModalState(() => current = next);

@@ -155,13 +155,16 @@ class _PoskoScreenState extends State<PoskoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final forums = [..._data.poskoForums]
-      ..sort((a, b) {
-        if (a.open != b.open) return a.open ? -1 : 1;
-        return _km(a.point).compareTo(_km(b.point));
-      });
+    final forums =
+        [for (final f in _data.poskoForums) (forum: f, km: _km(f.point))]
+          ..sort((a, b) {
+            if (a.forum.open != b.forum.open) return a.forum.open ? -1 : 1;
+            return a.km.compareTo(b.km);
+          });
     final mineIds = {for (final p in _mine) p.id};
-    final others = forums.where((f) => !mineIds.contains(f.poskoId)).toList();
+    final others = forums
+        .where((e) => !mineIds.contains(e.forum.poskoId))
+        .toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -186,8 +189,7 @@ class _PoskoScreenState extends State<PoskoScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          await _data.refresh();
-          await _loadMine();
+          await Future.wait([_data.refresh(), _loadMine()]);
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -239,18 +241,18 @@ class _PoskoScreenState extends State<PoskoScreen> {
             if (others.isEmpty && _mine.isEmpty)
               const _Empty()
             else
-              for (final f in others) ...[
+              for (final (:forum, :km) in others) ...[
                 Reveal(
-                  key: ValueKey('forum-${f.id}'),
+                  key: ValueKey('forum-${forum.id}'),
                   child: _PoskoCard(
-                    forum: f,
-                    km: _km(f.point),
+                    forum: forum,
+                    km: km,
                     onTap: () => _openForum(
-                      forumId: f.id,
-                      title: f.name,
-                      subtitle: f.address,
-                      needs: f.needs,
-                      closed: !f.open,
+                      forumId: forum.id,
+                      title: forum.name,
+                      subtitle: forum.address,
+                      needs: forum.needs,
+                      closed: !forum.open,
                     ),
                   ),
                 ),

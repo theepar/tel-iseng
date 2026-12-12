@@ -313,11 +313,13 @@ class Reveal extends StatelessWidget {
     required this.child,
     this.offset = 14,
     this.delay = Duration.zero,
+    this.animate = true,
   });
 
   final Widget child;
   final double offset;
   final Duration delay;
+  final bool animate;
 
   static const Duration _base = Duration(milliseconds: 260);
 
@@ -326,7 +328,7 @@ class Reveal extends StatelessWidget {
     if (!Motion.instance.enabled) return child;
     final total = _base + delay;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: animate ? 0 : 1, end: 1),
       duration: total,
       curve: Interval(
         delay.inMilliseconds / total.inMilliseconds,

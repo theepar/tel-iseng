@@ -35,15 +35,21 @@ IconData _sectionIcon(String section) => switch (section) {
   _ => Icons.shield_outlined,
 };
 
-/// Full text of a MAGMA item, read inside the app because the MAGMA website
-/// cannot be opened from a normal browser.
-class MagmaDetailScreen extends StatelessWidget {
+class MagmaDetailScreen extends StatefulWidget {
   const MagmaDetailScreen({super.key, required this.item});
 
   final MagmaItem item;
 
   @override
+  State<MagmaDetailScreen> createState() => _MagmaDetailScreenState();
+}
+
+class _MagmaDetailScreenState extends State<MagmaDetailScreen> {
+  final Set<int> _revealed = {};
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final (icon, color) = _detailStyle(item);
     final onColor = _onColor(color);
     final blocks = <Widget>[
@@ -176,10 +182,13 @@ class MagmaDetailScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
             sliver: SliverList.builder(
               itemCount: blocks.length,
-              itemBuilder: (context, i) => Reveal(
-                delay: Duration(milliseconds: 50 * i.clamp(0, 6)),
-                child: blocks[i],
-              ),
+              itemBuilder: (context, i) => i < 6
+                  ? Reveal(
+                      animate: _revealed.add(i),
+                      delay: Duration(milliseconds: 50 * i),
+                      child: blocks[i],
+                    )
+                  : blocks[i],
             ),
           ),
         ],
@@ -226,7 +235,10 @@ class _PressReleaseScreenState extends State<PressReleaseScreen> {
                   borderRadius: BorderRadius.circular(16),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: _NetworkPicture(url: item.imageUrl),
+                    child: _NetworkPicture(
+                      url: item.imageUrl,
+                      cacheWidth: _pressCacheWidth(context),
+                    ),
                   ),
                 ),
               ),
@@ -296,8 +308,6 @@ class _PressReleaseScreenState extends State<PressReleaseScreen> {
   }
 }
 
-/// Full-screen picture for CCTV and seismograms. Pinch to zoom, double tap to
-/// zoom in on that spot or reset.
 class MagmaImageViewer extends StatefulWidget {
   const MagmaImageViewer({super.key, required this.item});
 

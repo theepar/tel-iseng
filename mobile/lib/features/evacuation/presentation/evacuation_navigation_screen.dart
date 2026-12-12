@@ -92,9 +92,36 @@ class _EvacuationNavigationScreenState
     reroute: _fetchRoute,
   );
   final GlobalKey<_NavMapState> _map = GlobalKey<_NavMapState>();
+  bool _mapReady = false;
+  bool _stageChecked = false;
+  Animation<double>? _routeAnimation;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stageChecked) return;
+    _stageChecked = true;
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null ||
+        animation.status == AnimationStatus.completed ||
+        !Motion.instance.enabled) {
+      _mapReady = true;
+      return;
+    }
+    _routeAnimation = animation;
+    animation.addStatusListener(_onRouteStatus);
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _routeAnimation = null;
+    if (mounted) setState(() => _mapReady = true);
+  }
 
   @override
   void dispose() {
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
     _session.dispose();
     super.dispose();
   }
@@ -170,12 +197,14 @@ class _EvacuationNavigationScreenState
                   borderRadius: BorderRadius.circular(20),
                   child: SizedBox(
                     height: 340,
-                    child: _NavMap(
-                      key: _map,
-                      session: _session,
-                      expanded: false,
-                      onResize: _openExpandedMap,
-                    ),
+                    child: _mapReady
+                        ? _NavMap(
+                            key: _map,
+                            session: _session,
+                            expanded: false,
+                            onResize: _openExpandedMap,
+                          )
+                        : const ColoredBox(color: Color(0xFFE5E9F0)),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -346,6 +375,8 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
   late final _camera = MapCameraAnimator(_controller, this);
   bool _follow = true;
   LatLng? _followed;
+  List<LatLng>? _routePoints;
+  List<Widget> _routeLayers = const [];
 
   @override
   void initState() {
@@ -385,6 +416,37 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
   void _zoomBy(double delta) =>
       _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
 
+  List<Widget> _routeLayersFor(List<LatLng> points) {
+    if (!identical(points, _routePoints)) {
+      _routePoints = points;
+      _routeLayers = points.length >= 2
+          ? [
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: points,
+                    strokeWidth: 5,
+                    color: AppColors.primaryBlue,
+                  ),
+                ],
+              ),
+              MarkerLayer(
+                rotate: true,
+                markers: [
+                  Marker(
+                    point: points.last,
+                    width: 26,
+                    height: 26,
+                    child: const Icon(Icons.flag, color: AppColors.iconRed),
+                  ),
+                ],
+              ),
+            ]
+          : const [];
+    }
+    return _routeLayers;
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
@@ -416,28 +478,7 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
               userAgentPackageName: 'id.teliseng.tel_iseng',
               tileProvider: _tileProvider,
             ),
-            if (points.length >= 2) ...[
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: points,
-                    strokeWidth: 5,
-                    color: AppColors.primaryBlue,
-                  ),
-                ],
-              ),
-              MarkerLayer(
-                rotate: true,
-                markers: [
-                  Marker(
-                    point: points.last,
-                    width: 26,
-                    height: 26,
-                    child: const Icon(Icons.flag, color: AppColors.iconRed),
-                  ),
-                ],
-              ),
-            ],
+            ..._routeLayersFor(points),
             const DeviceLocationLayer(),
           ],
         ),

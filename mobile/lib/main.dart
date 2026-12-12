@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,6 +21,9 @@ import 'core/motion/motion.dart';
 import 'core/accessibility/accessibility.dart';
 
 void main() {
+  if (kReleaseMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -29,20 +35,24 @@ void main() {
 }
 
 Future<void> _initialize(Future<void> firstScreenVisible) async {
-  await AppData.init(firstScreenVisible: firstScreenVisible);
-  Motion.instance.load(AppData.instance.store);
-  Accessibility.instance.load(AppData.instance.store);
-  await _setupEvacTracker();
+  await Future.wait([
+    AppData.init(
+      firstScreenVisible: firstScreenVisible,
+      onStoreReady: (store) {
+        Motion.instance.load(store);
+        Accessibility.instance.load(store);
+      },
+    ),
+    _setupEvacTracker(),
+  ]);
+  EvacTracker.instance.rerouter = (from, mode) =>
+      AppData.instance.routes.advice(from, mode: mode, limit: 5);
 }
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> _setupEvacTracker() async {
   final tracker = EvacTracker.instance;
-  tracker.rerouter = (from, mode) {
-    final data = AppData.instance;
-    return data.routes.advice(from, mode: mode, limit: 5);
-  };
   tracker.onLaunch = _handleEvacLaunch;
   await tracker.init();
 }
@@ -110,11 +120,12 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
-  bool _settingsOpened = false;
+  final Set<int> _opened = {0};
+  Timer? _prewarm;
 
   void _select(int index) => setState(() {
     _currentIndex = index;
-    if (index == 4) _settingsOpened = true;
+    _opened.add(index);
   });
 
   @override
@@ -124,8 +135,28 @@ class _AppShellState extends State<AppShell> {
       final launch = _pendingEvacLaunch;
       _pendingEvacLaunch = null;
       if (launch != null) _handleEvacLaunch(launch);
+      _prewarm = Timer(const Duration(milliseconds: 1500), _prewarmNext);
     });
   }
+
+  void _prewarmNext() {
+    if (!mounted) return;
+    final next = [1, 2, 3].where((i) => !_opened.contains(i)).firstOrNull;
+    if (next == null) return;
+    setState(() => _opened.add(next));
+    _prewarm = Timer(const Duration(milliseconds: 400), _prewarmNext);
+  }
+
+  @override
+  void dispose() {
+    _prewarm?.cancel();
+    super.dispose();
+  }
+
+  Widget _tab(int index, Widget screen) => TickerMode(
+    enabled: _currentIndex == index,
+    child: _opened.contains(index) ? screen : const SizedBox.shrink(),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -134,22 +165,11 @@ class _AppShellState extends State<AppShell> {
       body: FadeIndexedStack(
         index: _currentIndex,
         children: [
-          TickerMode(enabled: _currentIndex == 0, child: const HomeScreen()),
-          TickerMode(
-            enabled: _currentIndex == 1,
-            child: const EvacuationScreen(),
-          ),
-          TickerMode(enabled: _currentIndex == 2, child: const PoskoScreen()),
-          TickerMode(
-            enabled: _currentIndex == 3,
-            child: const DisasterHistoryScreen(),
-          ),
-          TickerMode(
-            enabled: _currentIndex == 4,
-            child: _settingsOpened
-                ? const SettingsScreen(embedded: true)
-                : const SizedBox.shrink(),
-          ),
+          _tab(0, const HomeScreen()),
+          _tab(1, const EvacuationScreen()),
+          _tab(2, const PoskoScreen()),
+          _tab(3, const DisasterHistoryScreen()),
+          _tab(4, const SettingsScreen(embedded: true)),
         ],
       ),
       bottomNavigationBar: TelIsengBottomNav(

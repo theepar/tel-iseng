@@ -90,6 +90,7 @@ class _SectionListState extends State<_SectionList>
   late MagmaFeed _feed = savedMagmaFeed(widget.section);
   bool _loading = true;
   String _error = '';
+  final Set<int> _revealed = {};
 
   @override
   bool get wantKeepAlive => true;
@@ -134,9 +135,12 @@ class _SectionListState extends State<_SectionList>
         itemCount: groups.length + 1,
         itemBuilder: (context, i) {
           if (i > 0) {
+            final card = _card(context, groups[i - 1]);
+            if (i > 6) return card;
             return Reveal(
-              delay: Duration(milliseconds: 45 * (i - 1).clamp(0, 6)),
-              child: _card(context, groups[i - 1]),
+              animate: _revealed.add(i),
+              delay: Duration(milliseconds: 45 * (i - 1)),
+              child: card,
             );
           }
           return Padding(

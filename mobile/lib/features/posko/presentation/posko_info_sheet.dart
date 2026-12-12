@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/platform/maps_launcher.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
@@ -134,6 +135,7 @@ class _PoskoInfoSheetState extends State<PoskoInfoSheet> {
     final controller = TextEditingController(text: initial);
     final result = await showDialog<String>(
       context: context,
+      animationStyle: Motion.instance.overlayStyle,
       builder: (ctx) => AlertDialog(
         title: Text(title),
         content: TextField(

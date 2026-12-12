@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
@@ -114,9 +115,43 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return data;
   }
 
-  static Future<void> init({Future<void>? firstScreenVisible}) async {
+  static Future<void> init({
+    Future<void>? firstScreenVisible,
+    void Function(LocalStore store)? onStoreReady,
+  }) async {
     if (_initialized) return;
     final store = await LocalStore.open();
+    onStoreReady?.call(store);
+    final tiles = createOfflineTiles(
+      regionSlug: AppConfig.defaultRegionSlug,
+      apiBaseUrl: AppConfig.apiBaseUrl,
+      store: store,
+    );
+    final (core, _) = await (_loadCore(store), _initTiles(tiles)).wait;
+    final (identity, api, sync) = core;
+    final data = AppData._(
+      store: store,
+      api: api,
+      identity: identity,
+      sync: sync,
+      sos: SosService(api, store),
+      forums: ForumService(api, store),
+      poskos: PoskoService(api),
+      routes: RouteService(api, store),
+      location: LocationService(),
+      notifications: NotificationService(),
+      push: PushService(store: store),
+      tiles: tiles,
+    );
+    instance = data;
+    _initialized = true;
+    data._rebuild();
+    data._start(firstScreenVisible);
+  }
+
+  static Future<(DeviceIdentity, ApiClient, SyncService)> _loadCore(
+    LocalStore store,
+  ) async {
     DeviceIdentity identity;
     try {
       identity = await DeviceIdentity.loadOrCreate(
@@ -129,50 +164,42 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       identity = DeviceIdentity.ephemeral();
     }
     final api = ApiClient(identity: identity);
-    final bundledPack = await loadBundledPack(AppConfig.defaultRegionSlug);
-    final data = AppData._(
-      store: store,
-      api: api,
-      identity: identity,
-      sync: SyncService(api, store, bundledPack: bundledPack),
-      sos: SosService(api, store),
-      forums: ForumService(api, store),
-      poskos: PoskoService(api),
-      routes: RouteService(api, store),
-      location: LocationService(),
-      notifications: NotificationService(),
-      push: PushService(store: store),
-      tiles: createOfflineTiles(
-        regionSlug: AppConfig.defaultRegionSlug,
-        apiBaseUrl: AppConfig.apiBaseUrl,
-        store: store,
-      ),
-    );
+    final sync = SyncService(api, store);
+    sync.pack ??= await loadBundledPack(AppConfig.defaultRegionSlug);
+    return (identity, api, sync);
+  }
+
+  static Future<void> _initTiles(OfflineTiles tiles) async {
     try {
-      await data.tiles.init();
+      await tiles.init();
     } catch (e) {
       debugPrint('offline tiles init failed: $e');
     }
-    instance = data;
-    _initialized = true;
-    data._rebuild();
-    data._start(firstScreenVisible);
   }
 
   void _start(Future<void>? firstScreenVisible) {
     location.addListener(_onLocation);
-    tiles.addListener(notifyListeners);
+    var lastTiles = (tiles.state, tiles.installedBytes);
+    tiles.addListener(() {
+      final now = (tiles.state, tiles.installedBytes);
+      if (now == lastTiles) return;
+      lastTiles = now;
+      notifyListeners();
+    });
     WidgetsBinding.instance.addObserver(this);
     unawaited(_bootstrap(firstScreenVisible));
     _timer = Timer.periodic(AppConfig.syncInterval, (_) => refresh());
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {
       final nowOnline = results.any((r) => r != ConnectivityResult.none);
+      if (nowOnline == online) return;
       final cameBack = nowOnline && !online;
       online = nowOnline;
       notifyListeners();
       if (cameBack) refresh();
     });
   }
+
+  Future<void> _notifyGate = Future<void>.value();
 
   Future<void> _bootstrap(Future<void>? firstScreenVisible) async {
     await notifications.init();
@@ -183,13 +210,16 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (useGps && access == LocationAccess.granted) unawaited(location.start());
     // Keep system permission prompts off the launch screen.
     if (firstScreenVisible != null) await firstScreenVisible;
-    await notifications.requestPermission();
+    final synced = refresh();
+    final asked = notifications.requestPermission();
+    _notifyGate = asked.then((_) {}, onError: (Object _) {});
+    await asked;
     unawaited(restoreSimulation());
     if (useGps &&
         (access == LocationAccess.denied || access == LocationAccess.unknown)) {
       unawaited(location.request());
     }
-    await refresh();
+    await synced;
   }
 
   @override
@@ -260,19 +290,34 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> refresh() async {
     if (_syncing) return;
     _syncing = true;
+    var notify = false;
     try {
+      final wasOnline = online;
+      final asOf = sync.statusAsOf;
       final result = await sync.sync();
       lastSyncError = result.error;
       if (result.error == null) online = true;
-      if (result.changed || _hazards.isEmpty) _rebuild();
-      await notifyNewAlerts(notifications, result.newAlerts);
+      if (online != wasOnline || sync.statusAsOf != asOf) notify = true;
+      if (result.changed || _hazards.isEmpty) {
+        _rebuild();
+        notify = true;
+      }
+      if (result.newAlerts.isNotEmpty) {
+        unawaited(
+          _notifyGate
+              .then((_) => notifyNewAlerts(notifications, result.newAlerts))
+              .catchError((Object e) {
+                debugPrint('alert notification failed: $e');
+              }),
+        );
+      }
       await sos.flush();
       await forums.flushOutbox();
       unawaited(refreshRouteAdvice());
       unawaited(tiles.ensure(sync.tiles));
     } finally {
       _syncing = false;
-      notifyListeners();
+      if (notify) notifyListeners();
       if (_pushRefreshPending) {
         _pushRefreshPending = false;
         unawaited(refresh());
@@ -729,8 +774,17 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     ),
   ];
 
-  List<Shelter> get shelters =>
-      sync.pack?.shelters.where((s) => s.active).toList() ?? const [];
+  RegionPack? _sheltersFor;
+  List<Shelter> _shelters = const [];
+
+  List<Shelter> get shelters {
+    final pack = sync.pack;
+    if (!identical(pack, _sheltersFor)) {
+      _sheltersFor = pack;
+      _shelters = pack?.shelters.where((s) => s.active).toList() ?? const [];
+    }
+    return _shelters;
+  }
 
   List<PoskoForum> get poskoForums => sync.forums;
 
@@ -1034,21 +1088,27 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
   }
 
+  Map<String, Map<String, dynamic>>? _storedHistory;
+  String? _lastHistoryJson;
+
   List<HazardEvent> _mergeHistory(List<HazardEvent> current) {
-    final stored = store.getMapList('history.events');
-    final byId = <String, Map<String, dynamic>>{
-      for (final e in stored) '${e['id']}': e,
+    final byId = _storedHistory ??= {
+      for (final e in store.getMapList('history.events')) '${e['id']}': e,
     };
+    _lastHistoryJson ??= store.getString('history.events');
     for (final e in current) {
       byId[e.id] = _eventJson(e);
     }
     final cutoff = DateTime.now()
         .subtract(const Duration(days: 60))
         .millisecondsSinceEpoch;
-    final kept = byId.values
-        .where((e) => ((e['at'] as num?) ?? 0) >= cutoff)
-        .toList();
-    unawaited(store.setJson('history.events', kept));
+    byId.removeWhere((_, e) => ((e['at'] as num?) ?? 0) < cutoff);
+    final kept = byId.values.toList();
+    final encoded = jsonEncode(kept);
+    if (encoded != _lastHistoryJson) {
+      _lastHistoryJson = encoded;
+      unawaited(store.setString('history.events', encoded));
+    }
     final user = gpsPosition;
     final now = DateTime.now();
     return [for (final j in kept) ?_eventFromJson(j, user, now)];
@@ -1112,6 +1172,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       await store.remove('sync.${sync.regionSlug}.$k');
     }
     await store.remove('history.events');
+    _storedHistory = null;
+    _lastHistoryJson = null;
     await store.remove('magma.history');
     sync.magma = null;
     _rebuild();

@@ -106,22 +106,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
             (label: '${item['label'] ?? ''}', checked: item['checked'] == true),
         ]);
     }
+    _savedBypassDnd = _bypassDnd;
+    _savedFlashAndVibrate = _flashAndVibrate;
+    _savedChecklist = List.of(_checklist);
   }
+
+  bool _savedBypassDnd = true;
+  bool _savedFlashAndVibrate = true;
+  List<({String label, bool checked})> _savedChecklist = const [];
 
   @override
   void setState(VoidCallback fn) {
     final wasPrecise = _preciseLocationEnabled;
     super.setState(fn);
     final store = AppData.instance.store;
-    store.setBool('settings.bypass_dnd', _bypassDnd);
-    store.setBool('settings.flash_vibrate', _flashAndVibrate);
-    store.setJson('settings.checklist', [
-      for (final item in _checklist)
-        {'label': item.label, 'checked': item.checked},
-    ]);
+    if (_savedBypassDnd != _bypassDnd) {
+      _savedBypassDnd = _bypassDnd;
+      store.setBool('settings.bypass_dnd', _bypassDnd);
+    }
+    if (_savedFlashAndVibrate != _flashAndVibrate) {
+      _savedFlashAndVibrate = _flashAndVibrate;
+      store.setBool('settings.flash_vibrate', _flashAndVibrate);
+    }
+    if (!_sameChecklist(_savedChecklist, _checklist)) {
+      _savedChecklist = List.of(_checklist);
+      store.setJson('settings.checklist', [
+        for (final item in _checklist)
+          {'label': item.label, 'checked': item.checked},
+      ]);
+    }
     if (wasPrecise != _preciseLocationEnabled) {
       AppData.instance.setUseGps(_preciseLocationEnabled);
     }
+  }
+
+  static bool _sameChecklist(
+    List<({String label, bool checked})> a,
+    List<({String label, bool checked})> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   final List<({String label, bool checked})> _checklist = [
@@ -150,10 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _showSnack(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
-      ),
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
     );
   }
 
@@ -198,8 +222,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor:
-                    isDestructive ? AppColors.iconRed : AppColors.primaryBlue,
+                backgroundColor: isDestructive
+                    ? AppColors.iconRed
+                    : AppColors.primaryBlue,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -220,8 +245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmTestAlarm() async {
     final ok = await _confirmAction(
       title: 'Uji Simulasi Alarm Darurat',
-      message:
-          'Perangkat akan membunyikan sirine dan getaran pola SOS untuk menguji kesiapan alarm.',
+      message: 'Perangkat akan membunyikan sirine dan getaran pola SOS untuk menguji kesiapan alarm.',
     );
     if (!mounted || !ok) return;
     final notifications = AppData.instance.notifications;
@@ -238,8 +262,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmPurgeMagma() async {
     final ok = await _confirmAction(
       title: AppStrings.settingsPurgeMagma,
-      message:
-          'Semua cache status gunung api, VAR, dan peringatan MAGMA lokal akan dihapus dari perangkat. Lanjutkan?',
+      message: 'Semua cache status gunung api, VAR, dan peringatan MAGMA lokal akan dihapus dari perangkat. Lanjutkan?',
       confirmLabel: AppStrings.settingsConfirmDelete,
       isDestructive: true,
     );
@@ -435,7 +458,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 14),
                     _SwitchSettingRow(
                       title: 'Aktifkan GPS Presisi Tinggi',
-                      subtitle: 'Hanya menyimpan posisi terakhir, tanpa riwayat.',
+                      subtitle:
+                          'Hanya menyimpan posisi terakhir, tanpa riwayat.',
                       value: _preciseLocationEnabled,
                       onChanged: (v) {
                         setModalState(() => _preciseLocationEnabled = v);
@@ -618,7 +642,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Text(
                     switch (selection.nextAfter(DateTime.now())) {
                       null => 'Tidak ada pengingat simulasi otomatis.',
-                      final next => 'Simulasi berikutnya sekitar ${formatDayClock(next)}.',
+                      final next =>
+                        'Simulasi berikutnya sekitar ${formatDayClock(next)}.',
                     },
                     style: const TextStyle(
                       fontSize: 13,
@@ -634,7 +659,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  onPressed: selection == data.simulationSchedule &&
+                  onPressed:
+                      selection == data.simulationSchedule &&
                           (selection == SimulationSchedule.off ||
                               data.simulationIssue == null)
                       ? null
@@ -681,7 +707,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         leading: widget.embedded
             ? null
             : IconButton(
-                icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+                icon: const Icon(
+                  Icons.arrow_back,
+                  color: AppColors.textPrimary,
+                ),
                 onPressed: () => Navigator.of(context).pop(),
               ),
         titleSpacing: widget.embedded ? 16 : 0,
@@ -761,7 +790,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Reveal(
               key: ValueKey(_selectedTab),
               offset: 8,
-              child: _selectedTab == 0 ? _buildAlarmTab() : _buildChecklistTab(),
+              child: _selectedTab == 0
+                  ? _buildAlarmTab()
+                  : _buildChecklistTab(),
             ),
           ],
         ),
@@ -1028,7 +1059,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
-              value: _checklist.isEmpty ? 0 : completedCount / _checklist.length,
+              value: _checklist.isEmpty
+                  ? 0
+                  : completedCount / _checklist.length,
               minHeight: 7,
               backgroundColor: const Color(0xFFF1F5F9),
               valueColor: const AlwaysStoppedAnimation<Color>(
@@ -1368,11 +1401,7 @@ class _CallCenterDarkBox extends StatelessWidget {
                   color: AppColors.primaryBlue,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
-                  Icons.call,
-                  size: 20,
-                  color: Colors.white,
-                ),
+                child: const Icon(Icons.call, size: 20, color: Colors.white),
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -1390,10 +1419,7 @@ class _CallCenterDarkBox extends StatelessWidget {
                     SizedBox(height: 2),
                     Text(
                       AppStrings.settingsEmergencyContactsSubtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF94A3B8),
-                      ),
+                      style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                     ),
                   ],
                 ),

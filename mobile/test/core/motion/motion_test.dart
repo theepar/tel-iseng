@@ -260,6 +260,16 @@ void main() {
     expect(find.text('card'), findsOneWidget);
   });
 
+  testWidgets('reveal with animate off shows its child at full opacity', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Reveal(animate: false, child: Text('card'))),
+    );
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+    expect(find.text('card'), findsOneWidget);
+  });
+
   group('map camera animation', () {
     Future<MapController> pumpMap(WidgetTester tester) async {
       final controller = MapController();

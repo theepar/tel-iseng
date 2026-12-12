@@ -58,6 +58,24 @@ class _HomeScreenState extends State<HomeScreen>
   static const double _maxZoom = 18.0;
   static const double _initialZoom = 9.8;
 
+  late final MapOptions _options = MapOptions(
+    interactionOptions: MapCompass.interactions,
+    initialCenter: AppData.instance.gpsPosition ?? AppData.instance.mapCenter,
+    initialZoom: _initialZoom,
+    minZoom: _minZoom,
+    maxZoom: _maxZoom,
+    onMapReady: () {
+      _mapReady = true;
+      _showFirstFix();
+    },
+    onPositionChanged: (_, byGesture) {
+      if (byGesture) _centerOnFirstFix = false;
+    },
+    onTap: (_, point) =>
+        _pickingClosure ? _reportClosure(point) : _dismissCard(),
+    onLongPress: (_, point) => _reportClosure(point),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -265,24 +283,7 @@ class _HomeScreenState extends State<HomeScreen>
       children: [
         FlutterMap(
           mapController: _mapController,
-          options: MapOptions(
-            interactionOptions: MapCompass.interactions,
-            initialCenter:
-                AppData.instance.gpsPosition ?? AppData.instance.mapCenter,
-            initialZoom: _initialZoom,
-            minZoom: _minZoom,
-            maxZoom: _maxZoom,
-            onMapReady: () {
-              _mapReady = true;
-              _showFirstFix();
-            },
-            onPositionChanged: (_, byGesture) {
-              if (byGesture) _centerOnFirstFix = false;
-            },
-            onTap: (_, point) =>
-                _pickingClosure ? _reportClosure(point) : _dismissCard(),
-            onLongPress: (_, point) => _reportClosure(point),
-          ),
+          options: _options,
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -295,8 +296,9 @@ class _HomeScreenState extends State<HomeScreen>
             MarkerLayer(
               rotate: true,
               markers: [
-                for (final hazard in visibleHazards)
+                for (final (index, hazard) in visibleHazards.indexed)
                   Marker(
+                    key: ValueKey((hazard.name, hazard.center, index)),
                     point: hazard.center,
                     width: 64,
                     height: 64,

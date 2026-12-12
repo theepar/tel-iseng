@@ -52,9 +52,12 @@ String _titleWord(String word) {
   return '${word[0]}${word.substring(1).toLowerCase()}';
 }
 
+final _magnitudePrefix = RegExp(r'^M\s?\d+(\.\d+)?\s+');
+final _hyphenCaps = RegExp(r'^[A-Z-]+$');
+
 String prettyArea(String raw) {
-  var text = raw.trim().replaceFirst(RegExp(r'^M\s?\d+(\.\d+)?\s+'), '');
-  if (!text.contains(', ') && RegExp(r'^[A-Z-]+$').hasMatch(text)) {
+  var text = raw.trim().replaceFirst(_magnitudePrefix, '');
+  if (!text.contains(', ') && _hyphenCaps.hasMatch(text)) {
     final parts = <String>[];
     var prefix = '';
     for (final part in text.split('-')) {
@@ -87,6 +90,7 @@ final _runInHeading = RegExp(
 );
 final _numbered = RegExp(r'^(\d{1,2}|[a-z])[.)]\s+(.*)$');
 final _bulleted = RegExp(r'^[-•*]\s+(.*)$');
+final _sentenceEnd = RegExp(r'[.!?;,]$');
 
 List<AdviceBlock> parseAdvice(String raw) {
   final out = <AdviceBlock>[];
@@ -104,7 +108,7 @@ List<AdviceBlock> parseAdvice(String raw) {
         out.add((kind: AdviceKind.item, marker: number[1]!, text: number[2]!));
       } else if (bullet != null) {
         out.add((kind: AdviceKind.item, marker: '', text: bullet[1]!));
-      } else if (line.length <= 40 && !RegExp(r'[.!?;,]$').hasMatch(line)) {
+      } else if (line.length <= 40 && !_sentenceEnd.hasMatch(line)) {
         out.add((kind: AdviceKind.heading, marker: '', text: line));
       } else {
         out.add((kind: AdviceKind.text, marker: '', text: line));

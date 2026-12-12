@@ -161,21 +161,50 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
     if (mounted) setState(() {});
   }
 
+  static const _eventsTtl = Duration(minutes: 1);
+
+  List<HazardEvent>? _sourceFull;
+  List<HazardEvent>? _sourceRecent;
+  List<_DisasterEvent> _eventsCache = const [];
+  DateTime _eventsBuiltAt = DateTime.fromMillisecondsSinceEpoch(0);
+  List<_DisasterEvent>? _filteredCache;
+  _HistoryFilter? _filteredFilter;
+  int _filteredRadius = -1;
+
   List<_DisasterEvent> get _events {
-    return mergeHistory(
-      MagmaHistoryStore.events.value,
-      AppData.instance.history,
-    ).map(_DisasterEvent.fromLive).toList();
+    final full = MagmaHistoryStore.events.value;
+    final recent = AppData.instance.history;
+    final now = DateTime.now();
+    if (!identical(full, _sourceFull) ||
+        !identical(recent, _sourceRecent) ||
+        now.difference(_eventsBuiltAt) >= _eventsTtl) {
+      _sourceFull = full;
+      _sourceRecent = recent;
+      _eventsBuiltAt = now;
+      _eventsCache = mergeHistory(
+        full,
+        recent,
+      ).map(_DisasterEvent.fromLive).toList();
+      _filteredCache = null;
+    }
+    return _eventsCache;
   }
 
   int get _nearestRadiusKm => AppData.instance.nearestRadiusKm;
 
   List<_DisasterEvent> get _filteredEvents {
+    final events = _events;
+    final cached = _filteredCache;
+    if (cached != null &&
+        _filteredFilter == _selectedFilter &&
+        _filteredRadius == _nearestRadiusKm) {
+      return cached;
+    }
     final list = switch (_selectedFilter) {
-      _HistoryFilter.all => [..._events],
-      _HistoryFilter.recent => _events.where((e) => e.isRecent24h).toList(),
+      _HistoryFilter.all => [...events],
+      _HistoryFilter.recent => events.where((e) => e.isRecent24h).toList(),
       _HistoryFilter.nearest =>
-        _events
+        events
             .where((e) => (e.distanceKm ?? double.infinity) <= _nearestRadiusKm)
             .toList()
           ..sort((a, b) => a.distanceKm!.compareTo(b.distanceKm!)),
@@ -183,12 +212,15 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
       _HistoryFilter.earthquake ||
       _HistoryFilter.landslide ||
       _HistoryFilter.tsunami =>
-        _events.where((e) => e.category == _selectedFilter).toList(),
+        events.where((e) => e.category == _selectedFilter).toList(),
     };
 
     if (_selectedFilter != _HistoryFilter.nearest) {
       list.sort((a, b) => a.occurredMinutesAgo.compareTo(b.occurredMinutesAgo));
     }
+    _filteredCache = list;
+    _filteredFilter = _selectedFilter;
+    _filteredRadius = _nearestRadiusKm;
     return list;
   }
 

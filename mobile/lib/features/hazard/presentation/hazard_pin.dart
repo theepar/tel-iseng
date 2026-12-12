@@ -101,9 +101,9 @@ class _HazardPinState extends State<HazardPin>
     duration: const Duration(milliseconds: 1800),
   );
 
-  bool get _inTest => WidgetsBinding.instance.runtimeType
-      .toString()
-      .contains('TestWidgetsFlutterBinding');
+  bool get _inTest => WidgetsBinding.instance.runtimeType.toString().contains(
+    'TestWidgetsFlutterBinding',
+  );
 
   @override
   void initState() {
@@ -134,7 +134,8 @@ class _HazardPinState extends State<HazardPin>
 
   void _syncAnimation() {
     if (!mounted) return;
-    final shouldRun = widget.animate &&
+    final shouldRun =
+        widget.animate &&
         !_inTest &&
         Motion.instance.enabled &&
         TickerMode.valuesOf(context).enabled;
@@ -157,20 +158,16 @@ class _HazardPinState extends State<HazardPin>
     return Center(
       child: SizedBox.square(
         dimension: effectiveSize,
-        child: AnimatedBuilder(
-          animation: _pulse,
-          builder: (context, _) {
-            final progress = _pulse.isAnimating ? _pulse.value : 0.35;
-            return CustomPaint(
-              size: Size.square(effectiveSize),
-              painter: _HazardIconPainter(
-                kind: widget.kind,
-                color: widget.colorOverride,
-                progress: progress,
-                animate: widget.animate,
-              ),
-            );
-          },
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size.square(effectiveSize),
+            painter: _HazardIconPainter(
+              kind: widget.kind,
+              color: widget.colorOverride,
+              pulse: _pulse,
+              animate: widget.animate,
+            ),
+          ),
         ),
       ),
     );
@@ -178,17 +175,19 @@ class _HazardPinState extends State<HazardPin>
 }
 
 class _HazardIconPainter extends CustomPainter {
-  const _HazardIconPainter({
+  _HazardIconPainter({
     required this.kind,
     required this.color,
-    required this.progress,
+    required this.pulse,
     required this.animate,
-  });
+  }) : super(repaint: pulse);
 
   final HazardKind kind;
   final Color color;
-  final double progress;
+  final AnimationController pulse;
   final bool animate;
+
+  double get progress => pulse.isAnimating ? pulse.value : 0.35;
 
   static final Paint _haloStroke = Paint()
     ..color = Colors.white.withValues(alpha: 0.92)
@@ -376,6 +375,6 @@ class _HazardIconPainter extends CustomPainter {
   bool shouldRepaint(_HazardIconPainter oldDelegate) =>
       oldDelegate.kind != kind ||
       oldDelegate.color != color ||
-      oldDelegate.progress != progress ||
+      oldDelegate.pulse != pulse ||
       oldDelegate.animate != animate;
 }

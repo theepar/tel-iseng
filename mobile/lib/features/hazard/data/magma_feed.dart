@@ -365,19 +365,28 @@ MagmaFeed savedMagmaFeed(MagmaSection section) =>
 Future<MagmaFeed> fetchMagmaFeed(MagmaSection section) async {
   final data = AppData.instance;
   Object? failure;
-  for (final name in section.feeds) {
-    try {
-      final body = (await data.api.get('/api/magma/feed/$name')).json;
-      if (body is Map<String, dynamic>) {
-        await data.store.setJson(_key(name), body);
-      }
-    } catch (e) {
-      failure = e;
-    }
-  }
-  final feed = savedMagmaFeed(section);
-  if (failure != null && feed.items.isEmpty) throw failure;
-  return failure == null
+  final fresh = <String, Map<String, dynamic>>{};
+  await Future.wait([
+    for (final name in section.feeds)
+      () async {
+        try {
+          final body = (await data.api.get('/api/magma/feed/$name')).json;
+          if (body is Map<String, dynamic>) {
+            fresh[name] = body;
+            await data.store.setJson(_key(name), body);
+          }
+        } catch (e) {
+          failure = e;
+        }
+      }(),
+  ]);
+  final feed = _build(
+    section,
+    (name) => fresh[name] ?? data.store.getMap(_key(name)),
+  );
+  final error = failure;
+  if (error != null && feed.items.isEmpty) throw error;
+  return error == null
       ? feed
       : MagmaFeed(feed.items, fetchedAt: feed.fetchedAt, stale: true);
 }

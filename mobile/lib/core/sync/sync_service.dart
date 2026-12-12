@@ -169,6 +169,7 @@ class SyncService {
           final a = (j['alerts'] as Map).cast<String, dynamic>();
           final verifier = await _verifier();
           if (verifier != null) {
+            var accepted = 0;
             for (final item
                 in ((a['items'] as List?) ?? const []).whereType<Map>()) {
               final alert = await verifier.verify(item.cast<String, dynamic>());
@@ -176,15 +177,19 @@ class SyncService {
                 debugPrint('alert signature rejected');
                 continue;
               }
+              accepted++;
               if (!_alerts.containsKey(alert.id)) fresh.add(alert);
               _alerts[alert.id] = alert;
             }
-            await _saveAlerts();
-            await _store.setInt(
-              '$_k.alerts_cursor',
-              (a['cursor'] as num?)?.toInt() ?? 0,
-            );
-            changed = true;
+            final cursor = (a['cursor'] as num?)?.toInt() ?? 0;
+            final cursorChanged = cursor != _store.getInt('$_k.alerts_cursor');
+            if (accepted > 0 || cursorChanged) {
+              await _saveAlerts();
+              if (cursorChanged) {
+                await _store.setInt('$_k.alerts_cursor', cursor);
+              }
+              changed = true;
+            }
             more = more || a['more'] == true;
           }
         }
@@ -193,11 +198,15 @@ class SyncService {
             (j['closures'] as Map).cast(),
             RoadClosure.fromJson,
           );
-          if (_apply(_closures, d, (c) => c.id)) changed = true;
-          await _store.setJson('$_k.closures', [
-            for (final c in _closures.values) _closureJson(c),
-          ]);
-          await _store.setInt('$_k.closures_cursor', d.cursor);
+          if (_apply(_closures, d, (c) => c.id)) {
+            changed = true;
+            await _store.setJson('$_k.closures', [
+              for (final c in _closures.values) _closureJson(c),
+            ]);
+          }
+          if (d.cursor != _store.getInt('$_k.closures_cursor')) {
+            await _store.setInt('$_k.closures_cursor', d.cursor);
+          }
           more = more || d.more;
         }
         if (j['forums'] is Map) {
@@ -205,11 +214,15 @@ class SyncService {
             (j['forums'] as Map).cast(),
             PoskoForum.fromJson,
           );
-          if (_apply(_forums, d, (f) => f.id)) changed = true;
-          await _store.setJson('$_k.forums', [
-            for (final f in _forums.values) _forumJson(f),
-          ]);
-          await _store.setInt('$_k.forums_cursor', d.cursor);
+          if (_apply(_forums, d, (f) => f.id)) {
+            changed = true;
+            await _store.setJson('$_k.forums', [
+              for (final f in _forums.values) _forumJson(f),
+            ]);
+          }
+          if (d.cursor != _store.getInt('$_k.forums_cursor')) {
+            await _store.setInt('$_k.forums_cursor', d.cursor);
+          }
           more = more || d.more;
         }
         if (!more) break;

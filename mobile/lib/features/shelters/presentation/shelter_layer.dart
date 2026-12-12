@@ -18,7 +18,7 @@ IconData shelterIcon(String type) => switch (type) {
   _ => Icons.groups,
 };
 
-class ShelterLayer extends StatelessWidget {
+class ShelterLayer extends StatefulWidget {
   const ShelterLayer({
     super.key,
     required this.shelters,
@@ -31,14 +31,28 @@ class ShelterLayer extends StatelessWidget {
   final String? selectedId;
 
   @override
-  Widget build(BuildContext context) {
-    if (MapCamera.of(context).zoom < shelterMinZoom) {
-      return const SizedBox.shrink();
+  State<ShelterLayer> createState() => _ShelterLayerState();
+}
+
+class _ShelterLayerState extends State<ShelterLayer> {
+  late Widget _layer = _buildLayer();
+
+  @override
+  void didUpdateWidget(covariant ShelterLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.shelters, widget.shelters) ||
+        oldWidget.shelters.length != widget.shelters.length ||
+        oldWidget.selectedId != widget.selectedId) {
+      _layer = _buildLayer();
     }
+  }
+
+  Widget _buildLayer() {
+    final selectedId = widget.selectedId;
     return MarkerLayer(
       rotate: true,
       markers: [
-        for (final s in shelters)
+        for (final s in widget.shelters)
           if (s.type != 'posko')
             Marker(
               point: s.point,
@@ -48,7 +62,7 @@ class ShelterLayer extends StatelessWidget {
                 button: true,
                 label: s.name,
                 child: GestureDetector(
-                  onTap: () => onSelect(s),
+                  onTap: () => widget.onSelect(s),
                   child: Container(
                     decoration: BoxDecoration(
                       color: s.id == selectedId ? shelterColor : Colors.white,
@@ -66,6 +80,14 @@ class ShelterLayer extends StatelessWidget {
             ),
       ],
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MapCamera.of(context).zoom < shelterMinZoom) {
+      return const SizedBox.shrink();
+    }
+    return _layer;
   }
 }
 

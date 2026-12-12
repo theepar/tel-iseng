@@ -126,6 +126,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
       _loading = true;
       _loadFailed = false;
     });
+    unawaited(_loadPoints());
     try {
       var after = 0;
       while (true) {
@@ -164,7 +165,6 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
       setState(() => _loading = false);
       _scrollToEnd(jump: true);
       _watch();
-      unawaited(_loadPoints());
     } catch (e) {
       if (e is ApiException && e.code == 'forum_closed') _closed = true;
       if (!mounted) return;
@@ -380,6 +380,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
   void _showInfo() {
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: AppColors.surfaceWhite,
@@ -942,9 +943,6 @@ class _RenameDialogState extends State<_RenameDialog> {
   }
 }
 
-/// Drag a message a short way to the right to reply. The bubble follows the
-/// finger only a little and snaps back; the reply icon fills in as it nears
-/// the trigger point.
 class _SwipeToReply extends StatefulWidget {
   const _SwipeToReply({required this.onReply, required this.child});
 

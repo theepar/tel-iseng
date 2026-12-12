@@ -747,17 +747,27 @@ class _MagmaReportCardState extends State<MagmaReportCard> {
   }
 }
 
+int _pressCacheWidth(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+        .round();
+
 class _NetworkPicture extends StatelessWidget {
-  const _NetworkPicture({required this.url, this.fit = BoxFit.cover});
+  const _NetworkPicture({
+    required this.url,
+    this.fit = BoxFit.cover,
+    this.cacheWidth,
+  });
 
   final String url;
   final BoxFit fit;
+  final int? cacheWidth;
 
   @override
   Widget build(BuildContext context) {
     return Image.network(
       url,
       fit: fit,
+      cacheWidth: cacheWidth,
       loadingBuilder: (context, child, progress) => progress == null
           ? child
           : const ColoredBox(
@@ -896,7 +906,10 @@ class MagmaPressCard extends StatelessWidget {
               tag: item,
               child: AspectRatio(
                 aspectRatio: 16 / 9,
-                child: _NetworkPicture(url: item.imageUrl),
+                child: _NetworkPicture(
+                  url: item.imageUrl,
+                  cacheWidth: _pressCacheWidth(context),
+                ),
               ),
             ),
           Padding(

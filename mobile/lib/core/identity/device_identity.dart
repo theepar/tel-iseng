@@ -10,6 +10,7 @@ class DeviceIdentity {
   DeviceIdentity._(this._privateKey, this.publicKey, this.deviceId);
 
   static const _storageKey = 'device_private_key_v1';
+  static const _publicStorageKey = 'device_public_key_v1';
   static const _signPrefix = 'tel-iseng-v1';
   static final _curve = ECCurve_secp256r1();
 
@@ -26,11 +27,50 @@ class DeviceIdentity {
   ) async {
     final stored = await storage.read(key: _storageKey);
     if (stored != null && stored.isNotEmpty) {
-      return _fromPrivate(BigInt.parse(stored, radix: 16));
+      final d = BigInt.parse(stored, radix: 16);
+      final cached = await _readPublic(storage);
+      if (cached != null) {
+        return DeviceIdentity._(
+          ECPrivateKey(d, _curve),
+          cached,
+          deviceIdFor(cached),
+        );
+      }
+      final identity = _fromPrivate(d);
+      await _writePublic(storage, identity);
+      return identity;
     }
     final d = _generate();
     await storage.write(key: _storageKey, value: d.toRadixString(16));
-    return _fromPrivate(d);
+    final identity = _fromPrivate(d);
+    await _writePublic(storage, identity);
+    return identity;
+  }
+
+  static Future<Uint8List?> _readPublic(FlutterSecureStorage storage) async {
+    try {
+      final raw = await storage.read(key: _publicStorageKey);
+      if (raw == null || raw.isEmpty) return null;
+      final bytes = base64.decode(raw);
+      if (bytes.length != 65 || bytes.first != 0x04) return null;
+      return Uint8List.fromList(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _writePublic(
+    FlutterSecureStorage storage,
+    DeviceIdentity identity,
+  ) async {
+    try {
+      await storage.write(
+        key: _publicStorageKey,
+        value: identity.publicKeyBase64,
+      );
+    } catch (_) {
+      return;
+    }
   }
 
   static DeviceIdentity ephemeral() => _fromPrivate(_generate());
