@@ -343,6 +343,10 @@ func sweepTx(ctx context.Context, tx *sql.Tx, now int64, maxTotal int) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM forum_messages WHERE created_at <= ?`, cutoff); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM forum_presence WHERE updated_at <= ?`,
+		now-int64(PresenceRetention/time.Second)); err != nil {
+		return err
+	}
 	return capTotalMessages(ctx, tx, maxTotal)
 }
 

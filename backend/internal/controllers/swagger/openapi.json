@@ -1775,6 +1775,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
+                  },
+                  "reply_to": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Opsional. ID pesan di forum yang sama. ID yang tidak dikenal diabaikan."
                   }
                 },
                 "required": [
@@ -3962,6 +3967,308 @@
         },
         "operationId": "get_api_forums_id_ws"
       }
+    },
+    "/api/forums/{id}/members": {
+      "get": {
+        "tags": [
+          "Forum Posko"
+        ],
+        "summary": "Daftar orang di forum posko",
+        "description": "Perangkat yang pernah menulis dalam 30 hari atau sedang membagikan lokasi. Pembaca yang belum menulis atau berbagi tidak tercatat. Lokasi hanya dikirim ke perangkat yang juga sudah menulis atau berbagi di forum ini, dan hanya selama forum terbuka. Lokasi hilang 6 jam setelah diperbarui.\n\nWajib bertanda tangan.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ID forum posko, `<slug wilayah>:<posko_id>`.",
+            "example": "magelang-sleman:shl-posko-1"
+          }
+        ],
+        "security": [
+          {
+            "DeviceID": [],
+            "Timestamp": [],
+            "Signature": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perangkat peminta di urutan pertama, lalu yang terbaru.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 200,
+                      "items": {
+                        "$ref": "#/components/schemas/ForumMember"
+                      }
+                    },
+                    "locations_hidden": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "locations_hidden"
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "name": "Budi",
+                      "tag": "5SE3",
+                      "mine": true,
+                      "last_seen": 1797000100,
+                      "lat": -7.55,
+                      "lng": 110.44,
+                      "located_at": 1797000100
+                    }
+                  ],
+                  "locations_hidden": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "unsigned"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Forum tidak ditemukan, sudah dihapus, atau arsipnya kedaluwarsa. Kode error: forum_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "forum_not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tanda tangan terulang. Kode error: replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "replayed"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai (per menit atau per hari), atau teks yang sama dikirim ulang dalam 10 detik. Kode error: rate_limited, duplicate_text.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan. Kode error: internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "get_api_forums_id_members"
+      }
+    },
+    "/api/forums/{id}/presence": {
+      "put": {
+        "tags": [
+          "Forum Posko"
+        ],
+        "summary": "Bagikan atau hentikan berbagi lokasi di forum",
+        "description": "Sukarela dan mati sampai diminta. `share: true` menyimpan satu titik terakhir per perangkat per forum. `share: false` menghapusnya. Forum ini publik, jadi anggota lain bisa melihat titik itu selama 6 jam setelah diperbarui.\n\nWajib bertanda tangan.\n\n**Batas:** 20 per menit per perangkat.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ID forum posko, `<slug wilayah>:<posko_id>`.",
+            "example": "magelang-sleman:shl-posko-1"
+          }
+        ],
+        "security": [
+          {
+            "DeviceID": [],
+            "Timestamp": [],
+            "Signature": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "share": {
+                    "type": "boolean"
+                  },
+                  "display_name": {
+                    "type": "string",
+                    "maxLength": 24
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lng": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                },
+                "required": [
+                  "share"
+                ]
+              },
+              "example": {
+                "share": true,
+                "display_name": "Budi",
+                "lat": -7.55,
+                "lng": 110.44
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Tersimpan atau dihapus."
+          },
+          "400": {
+            "description": "Body atau koordinat tidak valid. Kode error: bad_message, bad_body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "bad_message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "unsigned"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Forum tidak ditemukan, sudah dihapus, atau arsipnya kedaluwarsa. Kode error: forum_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "forum_not_found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Forum sudah tertutup, atau tanda tangan terulang. Kode error: forum_closed, replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "forum_closed"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai (per menit atau per hari), atau teks yang sama dikirim ulang dalam 10 detik. Kode error: rate_limited, duplicate_text.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan. Kode error: internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "put_api_forums_id_presence"
+      }
     }
   },
   "components": {
@@ -4933,6 +5240,9 @@
             "type": "integer",
             "format": "int64",
             "description": "Waktu diterima server, detik UNIX."
+          },
+          "reply_to": {
+            "$ref": "#/components/schemas/ForumQuote"
           }
         },
         "required": [
@@ -5433,6 +5743,66 @@
           "type"
         ],
         "description": "Satu bingkai teks dari `/api/forums/{id}/ws`."
+      },
+      "ForumQuote": {
+        "type": "object",
+        "description": "Kutipan pesan yang dibalas. Teks dipotong sampai 120 karakter. Tidak ada bila pesan yang dibalas sudah terhapus.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "text"
+        ]
+      },
+      "ForumMember": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "Perangkat yang meminta."
+          },
+          "last_seen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "located_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "name",
+          "tag",
+          "mine",
+          "last_seen"
+        ]
       }
     },
     "securitySchemes": {

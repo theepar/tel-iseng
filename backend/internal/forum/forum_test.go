@@ -269,3 +269,71 @@ func TestMessageLimits(t *testing.T) {
 		t.Fatalf("old messages expire: %+v", page.Items)
 	}
 }
+
+func TestReplyQuotesTheMessageInTheSameForum(t *testing.T) {
+	e := newEnv(t, posko("a", "Posko A"), posko("b", "Posko B"))
+	ctx := context.Background()
+	a, b := ForumID(testRegion, "a"), ForumID(testRegion, "b")
+	first, err := e.s.Post(ctx, "aaaa1111", a, NewMessage{ClientID: "client-0001", DisplayName: "Sari", Text: strings.Repeat("x", 200)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := e.s.Post(ctx, "bbbb2222", a, NewMessage{ClientID: "client-0002", Text: "siap", ReplyTo: first.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply.ReplyTo == nil || reply.ReplyTo.ID != first.ID || reply.ReplyTo.Name != "Sari" || len([]rune(reply.ReplyTo.Text)) != quoteRunes+1 {
+		t.Fatalf("quote: %+v", reply.ReplyTo)
+	}
+	again, err := e.s.Post(ctx, "bbbb2222", a, NewMessage{ClientID: "client-0002", Text: "siap", ReplyTo: first.ID})
+	if err != nil || again.ReplyTo == nil {
+		t.Fatalf("retry: %+v %v", again, err)
+	}
+	other, err := e.s.Post(ctx, "cccc3333", b, NewMessage{ClientID: "client-0003", Text: "halo", ReplyTo: first.ID})
+	if err != nil || other.ReplyTo != nil {
+		t.Fatalf("reply across forums: %+v %v", other, err)
+	}
+	page, err := e.s.Messages(ctx, a, 0, 10)
+	if err != nil || len(page.Items) != 2 || page.Items[0].ReplyTo != nil || page.Items[1].ReplyTo == nil || page.Items[1].ReplyTo.ID != first.ID {
+		t.Fatalf("page: %+v %v", page, err)
+	}
+}
+
+func TestMembersShareLocationOnlyWithParticipants(t *testing.T) {
+	e := newEnv(t, posko("a", "Posko A"))
+	ctx := context.Background()
+	a := ForumID(testRegion, "a")
+	if _, err := e.s.Post(ctx, "aaaa1111", a, NewMessage{ClientID: "client-0001", DisplayName: "Sari", Text: "halo"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.SetPresence(ctx, "bbbb2222", a, "Budi", -7.55, 110.44); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.SetPresence(ctx, "bbbb2222", a, "Budi", 0, 0); !errors.Is(err, ErrBadMessage) {
+		t.Fatalf("zero point: %v", err)
+	}
+	outsider, err := e.s.Members(ctx, "cccc3333", a)
+	if err != nil || len(outsider.Items) != 2 || !outsider.LocationsHidden {
+		t.Fatalf("outsider: %+v %v", outsider, err)
+	}
+	for _, m := range outsider.Items {
+		if m.Lat != nil || m.Lng != nil {
+			t.Fatalf("location leaked: %+v", m)
+		}
+	}
+	member, err := e.s.Members(ctx, "aaaa1111", a)
+	if err != nil || member.LocationsHidden || !member.Items[0].Mine {
+		t.Fatalf("member: %+v %v", member, err)
+	}
+	if m := member.Items[1]; m.Name != "Budi" || m.Lat == nil || *m.Lat != -7.55 {
+		t.Fatalf("shared location: %+v", m)
+	}
+	e.clock.advance(PresenceRetention + time.Second)
+	later, err := e.s.Members(ctx, "aaaa1111", a)
+	if err != nil || len(later.Items) != 1 {
+		t.Fatalf("expired presence: %+v %v", later, err)
+	}
+	if err := e.s.ClearPresence(ctx, "bbbb2222", a); err != nil {
+		t.Fatal(err)
+	}
+}

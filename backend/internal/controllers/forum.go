@@ -20,6 +20,7 @@ type Forums struct {
 	PostDeviceLimit *ratelimit.Limiter
 	PostIPLimit     *ratelimit.Limiter
 	PostIPDayLimit  *ratelimit.Limiter
+	PresenceLimit   *ratelimit.Limiter
 	ConnectLimit    *ratelimit.Limiter
 	Sockets         *SocketGuard
 	PingEvery       time.Duration
@@ -30,6 +31,14 @@ type forumPost struct {
 	ClientID    string `json:"client_id"`
 	DisplayName string `json:"display_name"`
 	Text        string `json:"text"`
+	ReplyTo     int64  `json:"reply_to"`
+}
+
+type forumPresence struct {
+	DisplayName string   `json:"display_name"`
+	Lat         *float64 `json:"lat"`
+	Lng         *float64 `json:"lng"`
+	Share       bool     `json:"share"`
 }
 
 func (c Forums) Index(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +95,7 @@ func (c Forums) Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m, err := c.Store.Post(r.Context(), device, r.PathValue("id"), forum.NewMessage{
-		ClientID: body.ClientID, DisplayName: body.DisplayName, Text: body.Text,
+		ClientID: body.ClientID, DisplayName: body.DisplayName, Text: body.Text, ReplyTo: body.ReplyTo,
 	})
 	if err != nil {
 		if errors.Is(err, forum.ErrDuplicateText) {
@@ -96,6 +105,41 @@ func (c Forums) Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, m)
+}
+
+func (c Forums) Members(w http.ResponseWriter, r *http.Request) {
+	members, err := c.Store.Members(r.Context(), auth.DeviceFrom(r.Context()), r.PathValue("id"))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, members)
+}
+
+func (c Forums) Presence(w http.ResponseWriter, r *http.Request) {
+	device := auth.DeviceFrom(r.Context())
+	if !allowLimits(w, r, c.TrustProxy, c.PresenceLimit, nil, device) {
+		return
+	}
+	var body forumPresence
+	if err := httpx.Decode(r, &body); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "bad_body", err.Error())
+		return
+	}
+	var err error
+	switch {
+	case !body.Share:
+		err = c.Store.ClearPresence(r.Context(), device, r.PathValue("id"))
+	case body.Lat == nil || body.Lng == nil:
+		err = forum.ErrBadMessage
+	default:
+		err = c.Store.SetPresence(r.Context(), device, r.PathValue("id"), body.DisplayName, *body.Lat, *body.Lng)
+	}
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (c Forums) fail(w http.ResponseWriter, err error) {

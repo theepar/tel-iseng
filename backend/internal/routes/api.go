@@ -78,7 +78,7 @@ func New(d Deps) http.Handler {
 		Store: d.Forum, Log: d.Log, TrustProxy: d.TrustProxy,
 		PostDeviceLimit: ratelimit.New(20, time.Minute), PostIPLimit: ratelimit.New(2000, time.Minute),
 		ConnectLimit: ratelimit.New(2000, time.Minute), Sockets: &controllers.SocketGuard{Max: d.SocketsPerIP},
-		PingEvery: d.SocketPing,
+		PingEvery: d.SocketPing, PresenceLimit: ratelimit.New(20, time.Minute),
 	}
 	routeAPI := controllers.Routes{
 		Advisor: d.Route, Log: d.Log, TrustProxy: d.TrustProxy, IPLimit: ratelimit.New(RouteAdvicePerIPPerMinute, time.Minute),
@@ -153,6 +153,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/forums/{id}/messages", forumAPI.Messages)
 	mux.HandleFunc("GET /api/forums/{id}/ws", forumAPI.Socket)
 	signed("POST /api/forums/{id}/messages", forumAPI.Post)
+	signed("GET /api/forums/{id}/members", forumAPI.Members)
+	signed("PUT /api/forums/{id}/presence", forumAPI.Presence)
 
 	mux.HandleFunc("GET /api/regions/{slug}/hazard-check", communityAPI.HazardCheck)
 	signed("POST /api/regions/{slug}/poskos", communityAPI.Create)

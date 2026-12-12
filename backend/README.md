@@ -134,7 +134,9 @@ Setiap posko otomatis punya satu forum terbuka. Tidak ada forum keluarga atau fo
 | `GET /api/regions/{slug}/forums?since=<cursor>` | Publik | Daftar forum posko. |
 | `GET /api/forums/{id}/messages?after=<id>&limit=<n>` | Publik | Baca pesan dari yang terlama. |
 | `GET /api/forums/{id}/ws?after=<id>` | Publik | WebSocket: pesan masuk dikirim langsung ke semua pembaca. |
-| `POST /api/forums/{id}/messages` | Tanda tangan | Kirim pesan: `client_id`, `text`, opsional `display_name`. Balasan `201`. |
+| `POST /api/forums/{id}/messages` | Tanda tangan | Kirim pesan: `client_id`, `text`, opsional `display_name` dan `reply_to` (ID pesan yang dibalas). Balasan `201`. |
+| `GET /api/forums/{id}/members` | Tanda tangan | Daftar orang yang menulis atau berbagi lokasi di forum. |
+| `PUT /api/forums/{id}/presence` | Tanda tangan | Bagikan lokasi (`share: true`, `lat`, `lng`) atau hentikan (`share: false`). Balasan `204`. |
 
 **Objek forum:** `id` (`<slug wilayah>:<posko_id>`), `region`, `posko_id`, `name`, `address`, `description`, `needs`, `lat`, `lng`, `status` (`open` atau `closed`), `created_at`, `updated_at` (berubah saat posko berubah atau forum ditutup, tidak karena pesan), dan `message_count`.
 
@@ -150,6 +152,10 @@ Setiap posko otomatis punya satu forum terbuka. Tidak ada forum keluarga atau fo
 - Setiap pesan menampilkan `name` dan `tag`, yaitu 4 karakter pertama ID perangkat pengirim dalam huruf besar.
 - Teks yang sama (tanpa peduli huruf besar atau kecil) dari perangkat yang sama dalam 10 detik dijawab `429 duplicate_text` dengan `Retry-After: 10`.
 - Forum yang ditutup menolak pesan baru dengan `409 forum_closed`. Forum yang tidak dikenal dijawab `404 forum_not_found`.
+
+**Balas pesan.** Pesan yang membalas membawa `reply_to`: `{"id","name","tag","text"}` dengan teks dipotong sampai 120 karakter. `reply_to` yang menunjuk forum lain atau pesan yang sudah terhapus diabaikan.
+
+**Berbagi lokasi.** Sukarela, mati sampai pengguna menyalakannya. Server menyimpan satu titik terakhir per perangkat per forum dan menghapusnya 6 jam setelah diperbarui. Lokasi hanya dikirim ke perangkat yang sudah menulis atau berbagi di forum itu. Ini bukan perlindungan kuat: forum terbuka, jadi siapa pun bisa ikut lalu melihatnya.
 
 **Daftar dan cursor.** Pola yang sama dengan penutupan jalan: `{"cursor","reset","items","removed","more"}` atau `204` bila tidak ada perubahan (juga `204` bila wilayah belum punya posko). `since` yang tidak valid dijawab `400 bad_cursor` dan wilayah yang tidak dikenal `404 region_not_found`. Cursor kosong, lebih lama dari 3 hari, atau lebih besar dari cursor tertinggi server menghasilkan daftar lengkap (paling banyak 500 forum) dengan `reset: true`. Halaman perubahan berisi 200 baris, dan `more: true` berarti panggil lagi dengan cursor baru. Forum yang ditutup dilaporkan di `removed` selama 3 hari. Pesan baru tidak mengubah cursor, jadi `message_count` hanya akurat saat item dikirim.
 
