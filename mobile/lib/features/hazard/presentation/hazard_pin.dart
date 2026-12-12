@@ -34,9 +34,8 @@ Color hazardPinColor(HazardSummary hazard) => Accessibility.instance.colorSafe
         HazardKind.tsunami => const Color(0xFF0284C7),
       };
 
-/// Circular highlight rendered around the currently selected hazard pinpoint.
-/// Uses the hazard's real danger radius in meters when available, otherwise a
-/// fixed screen-pixel ring so the selection indicator stays visible at any zoom.
+/// Circle drawn at the hazard's real danger radius in meters, so it grows and
+/// shrinks with the map. Nothing is drawn when the data states no radius.
 class HazardSelectionCircle extends StatelessWidget {
   const HazardSelectionCircle({super.key, required this.hazard});
 
@@ -44,16 +43,16 @@ class HazardSelectionCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (hazard.safeRadiusKm <= 0) return const SizedBox.shrink();
     final color = hazard.requiresEvacuation
         ? AppColors.iconRed
         : hazardPinColor(hazard);
-    final hasRealRadius = hazard.safeRadiusKm > 0;
     return CircleLayer(
       circles: [
         CircleMarker(
           point: hazard.center,
-          radius: hasRealRadius ? hazard.safeRadiusKm * 1000 : 42,
-          useRadiusInMeter: hasRealRadius,
+          radius: hazard.safeRadiusKm * 1000,
+          useRadiusInMeter: true,
           color: color.withValues(alpha: 0.14),
           borderColor: color.withValues(alpha: 0.6),
           borderStrokeWidth: 2,
@@ -63,7 +62,7 @@ class HazardSelectionCircle extends StatelessWidget {
   }
 }
 
-/// Sleek, fixed-size map marker for a hazard with a disaster-specific icon
+/// Map marker for a hazard whose size follows the map scale when a real radius is known with a disaster-specific icon
 /// (erupting lava, seismic tremor, sliding debris, or surging tsunami wave).
 class HazardPin extends StatefulWidget {
   HazardPin({
@@ -73,7 +72,9 @@ class HazardPin extends StatefulWidget {
     this.size = 24,
     this.animate = true,
   }) : kind = hazard.kind,
-       colorOverride = hazardPinColor(hazard);
+       colorOverride = hazardPinColor(hazard),
+       radiusMeters = hazard.safeRadiusKm * 1000,
+       latitude = hazard.center.latitude;
 
   const HazardPin.raw({
     super.key,
@@ -82,10 +83,14 @@ class HazardPin extends StatefulWidget {
     this.selected = false,
     this.size = 24,
     this.animate = true,
-  }) : colorOverride = color;
+  }) : colorOverride = color,
+       radiusMeters = 0,
+       latitude = 0;
 
   final HazardKind kind;
   final Color colorOverride;
+  final double radiusMeters;
+  final double latitude;
   final bool selected;
   final double size;
   final bool animate;
@@ -150,10 +155,20 @@ class _HazardPinState extends State<HazardPin>
   @override
   Widget build(BuildContext context) {
     final zoom = MapCamera.maybeOf(context)?.zoom;
-    final zoomFactor = zoom == null
-        ? 1.0
-        : (1.0 + ((zoom - 8.5) / 5.5) * 1.4).clamp(1.0, 2.4);
-    final effectiveSize = widget.size * zoomFactor;
+    final double effectiveSize;
+    if (zoom == null) {
+      effectiveSize = widget.size;
+    } else if (widget.radiusMeters > 0) {
+      final metersPerPixel =
+          156543.03392 *
+          math.cos(widget.latitude * math.pi / 180) /
+          math.pow(2, zoom);
+      final radiusPixels = widget.radiusMeters / metersPerPixel;
+      effectiveSize = (radiusPixels * 0.3).clamp(18.0, 56.0);
+    } else {
+      final zoomFactor = (1.0 + ((zoom - 8.5) / 5.5) * 1.4).clamp(1.0, 2.4);
+      effectiveSize = widget.size * zoomFactor;
+    }
 
     return Center(
       child: SizedBox.square(
