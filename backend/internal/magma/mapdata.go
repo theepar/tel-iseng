@@ -25,6 +25,14 @@ const (
 	pathVenList      = "/api/v2/volcano/ven"
 )
 
+func validPoint(lat, lng *float64) bool {
+	return lat != nil && lng != nil && *lat >= -13 && *lat <= 9 && *lng >= 92 && *lng <= 143
+}
+
+func inArea(events []Event) []Event {
+	return slices.DeleteFunc(events, func(e Event) bool { return !validPoint(e.Lat, e.Lng) })
+}
+
 type Event struct {
 	ID       string   `json:"id"`
 	Datetime string   `json:"datetime"`
@@ -201,7 +209,7 @@ func (a *Aggregator) Map(ctx context.Context) (*MapData, error) {
 	for name, dst := range map[string]*[]Event{"movement": &data.GroundMovements, "earthquake": &data.Earthquakes, "eruption": &data.Eruptions} {
 		log, e := a.readEvents(ctx, name)
 		if len(log.Events) > 0 {
-			*dst = log.Events
+			*dst = inArea(log.Events)
 			keep(e)
 		}
 	}

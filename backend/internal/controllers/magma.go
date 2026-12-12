@@ -1,9 +1,11 @@
 package controllers
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
@@ -43,6 +45,42 @@ func (c Magma) Map(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, data)
+}
+
+func (c Magma) Feed(w http.ResponseWriter, r *http.Request) {
+	if c.Service == nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "magma_disabled", "")
+		return
+	}
+	feed, err := c.Service.Feed(r.Context(), r.PathValue("name"))
+	c.writeFeed(w, feed, err)
+}
+
+func (c Magma) HazardAt(w http.ResponseWriter, r *http.Request) {
+	lat, errLat := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, errLng := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	if errLat != nil || errLng != nil || !(lat >= -11.5 && lat <= 6.5 && lng >= 94.5 && lng <= 141.5) {
+		httpx.Error(w, http.StatusBadRequest, "bad_location", "")
+		return
+	}
+	if c.Service == nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "magma_disabled", "")
+		return
+	}
+	feed, err := c.Service.HazardAt(r.Context(), lat, lng)
+	c.writeFeed(w, feed, err)
+}
+
+func (c Magma) writeFeed(w http.ResponseWriter, feed *magma.Feed, err error) {
+	switch {
+	case errors.Is(err, magma.ErrUnknownFeed):
+		httpx.Error(w, http.StatusNotFound, "unknown_feed", "")
+	case err != nil:
+		c.Log.Warn("magma feed", "err", err)
+		httpx.Error(w, http.StatusServiceUnavailable, "magma_unavailable", "")
+	default:
+		httpx.JSON(w, http.StatusOK, feed)
+	}
 }
 
 func (c Magma) VAR(w http.ResponseWriter, r *http.Request) {

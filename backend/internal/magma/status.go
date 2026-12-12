@@ -355,7 +355,7 @@ func mapGroundMovement(m map[string]any) *GroundMovement {
 	if report == nil {
 		report = m
 	}
-	return &GroundMovement{
+	movement := &GroundMovement{
 		ID:            str(report, keysID),
 		Datetime:      str(report, keysDatetime),
 		Lat:           num(report, keysLat),
@@ -363,4 +363,8 @@ func mapGroundMovement(m map[string]any) *GroundMovement {
 		KabupatenKota: str(report, keysRegency),
 		Rekomendasi:   plainText(recommendations(m)),
 	}
+	if !validPoint(movement.Lat, movement.Lng) {
+		movement.Lat, movement.Lng = nil, nil
+	}
+	return movement
 }
