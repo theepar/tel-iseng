@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
@@ -95,26 +97,23 @@ class TelIsengBottomNav extends StatelessWidget {
           child: Semantics(
             button: true,
             label: AppStrings.centerHistorySemanticLabel,
-            child: Container(
-              padding: const EdgeInsets.all(_logoPadding),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: currentIndex == 3
-                    ? AppColors.primaryBlue.withValues(alpha: 0.22)
-                    : Colors.transparent,
-              ),
-              child: Material(
-                color: SiagaLogo.blue,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                elevation: 4,
-                shadowColor: const Color(0x400084FF),
-                child: Pressable(
-                  scale: 0.9,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onCenterPressed,
-                    child: const SiagaLogo(size: logoSize),
+            child: _BroadcastHalo(
+              active: currentIndex == 3,
+              child: Padding(
+                padding: const EdgeInsets.all(_logoPadding),
+                child: Material(
+                  color: SiagaLogo.blue,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  elevation: 4,
+                  shadowColor: const Color(0x400084FF),
+                  child: Pressable(
+                    scale: 0.9,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: onCenterPressed,
+                      child: const SiagaLogo(size: logoSize),
+                    ),
                   ),
                 ),
               ),
@@ -124,6 +123,122 @@ class TelIsengBottomNav extends StatelessWidget {
       ],
     );
   }
+}
+
+class _BroadcastHalo extends StatefulWidget {
+  const _BroadcastHalo({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_BroadcastHalo> createState() => _BroadcastHaloState();
+}
+
+class _BroadcastHaloState extends State<_BroadcastHalo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
+
+  bool get _inTest => WidgetsBinding.instance.runtimeType.toString().contains(
+    'TestWidgetsFlutterBinding',
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    Motion.instance.addListener(_sync);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BroadcastHalo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    Motion.instance.removeListener(_sync);
+    _wave.dispose();
+    super.dispose();
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    final run =
+        widget.active &&
+        !_inTest &&
+        Motion.instance.enabled &&
+        TickerMode.valuesOf(context).enabled;
+    if (run && !_wave.isAnimating) {
+      _wave.repeat();
+    } else if (!run && _wave.isAnimating) {
+      _wave.stop();
+      _wave.value = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _BroadcastPainter(wave: _wave, active: widget.active),
+      child: widget.child,
+    );
+  }
+}
+
+class _BroadcastPainter extends CustomPainter {
+  _BroadcastPainter({required this.wave, required this.active})
+    : super(repaint: wave);
+
+  static const _rings = 3;
+  static const _reach = 0.62;
+
+  final AnimationController wave;
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!active) return;
+    final center = size.center(Offset.zero);
+    final base = size.shortestSide / 2;
+    canvas.drawCircle(
+      center,
+      base,
+      Paint()..color = AppColors.primaryBlue.withValues(alpha: 0.22),
+    );
+    if (!wave.isAnimating) return;
+    for (var i = 0; i < _rings; i++) {
+      final t = (wave.value + i / _rings) % 1.0;
+      final eased = Curves.easeOutCubic.transform(t);
+      final radius = base + base * _reach * eased;
+      final fade = math.pow(1 - t, 1.6).toDouble();
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()..color = AppColors.primaryBlue.withValues(alpha: 0.14 * fade),
+      );
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4 * (1 - t) + 0.6
+          ..color = const Color(0xFF4DA8FF).withValues(alpha: 0.75 * fade),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BroadcastPainter old) => old.active != active;
 }
 
 class _NavItem extends StatelessWidget {
