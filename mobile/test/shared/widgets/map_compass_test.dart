@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:tel_iseng/core/motion/motion.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
 import 'package:tel_iseng/shared/widgets/map_compass.dart';
 
@@ -20,6 +21,16 @@ void main() {
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    addTearDown(Motion.instance.reset);
+
+    Future<void> heading(double value) async {
+      await messenger.handlePlatformMessage(
+        channel.name,
+        codec.encodeSuccessEnvelope(value),
+        (_) {},
+      );
+      await tester.pump();
+    }
 
     final controller = MapController();
     await tester.pumpWidget(
@@ -58,16 +69,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(methods, ['listen']);
 
-    await messenger.handlePlatformMessage(
-      channel.name,
-      codec.encodeSuccessEnvelope(90.0),
-      (_) {},
+    await heading(90);
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(controller.camera.rotation, inExclusiveRange(270, 360));
+    expect(
+      tester.getCenter(north).dy,
+      inExclusiveRange(northUp.dy, arrowCenter.dy),
     );
-    await tester.pump();
+    expect(tester.getCenter(arrow), arrowCenter);
+    await tester.pumpAndSettle();
     expect(controller.camera.rotation % 360, 270);
     expect(controller.camera.center, const LatLng(-7.6, 110.4));
     expect(tester.getCenter(north).dx, lessThan(arrowCenter.dx));
-    expect(tester.getCenter(east), northUp);
+    expect((tester.getCenter(east) - northUp).distance, lessThan(0.001));
     expect(tester.getCenter(arrow), arrowCenter);
     expect(
       find.ancestor(
@@ -84,9 +98,33 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.byType(MapCompass));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(controller.camera.rotation, inExclusiveRange(270, 360));
     await tester.pumpAndSettle();
     expect(controller.camera.rotation, 0);
     expect(tester.getCenter(north), northUp);
     expect(methods, ['listen', 'cancel']);
+
+    await tester.tap(find.byType(MapCompass));
+    await tester.pump();
+    await heading(355);
+    await tester.pumpAndSettle();
+    expect(controller.camera.rotation, 5);
+    await heading(5);
+    await tester.pump(const Duration(milliseconds: 60));
+    final angle = controller.camera.rotation;
+    expect(angle, anyOf(lessThan(5), greaterThan(355)));
+    await heading(80);
+    expect(controller.camera.rotation, closeTo(angle, 0.001));
+    await tester.pumpAndSettle();
+    expect(controller.camera.rotation, 280);
+
+    await Motion.instance.setEnabled(false);
+    await heading(120);
+    expect(controller.camera.rotation, 240);
+    await tester.tap(find.byType(MapCompass));
+    await tester.pump();
+    expect(controller.camera.rotation, 0);
   });
 }
