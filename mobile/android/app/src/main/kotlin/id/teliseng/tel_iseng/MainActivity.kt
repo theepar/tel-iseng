@@ -38,7 +38,20 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun openMaps(lat: Double, lng: Double): Boolean =
-        openWeb("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
+        startNavigation("google.navigation:q=$lat,$lng&mode=d", "com.google.android.apps.maps") ||
+            startNavigation("geo:0,0?q=$lat,$lng", null) ||
+            openWeb("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving&dir_action=navigate")
+
+    private fun startNavigation(uri: String, pkg: String?): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+        if (pkg != null) intent.setPackage(pkg)
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
+    }
 
     private fun openWeb(url: String): Boolean {
         val uri = Uri.parse(url)
