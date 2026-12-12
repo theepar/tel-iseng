@@ -39,10 +39,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.layerTsunami));
     await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.layerEarthquake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tampilkan Semua'));
+    await tester.pumpAndSettle();
 
     expect(selections, [
       HazardLayerFilter.volcano,
       HazardLayerFilter.tsunami,
+      HazardLayerFilter.all,
+      HazardLayerFilter.earthquake,
       HazardLayerFilter.all,
     ]);
   });
