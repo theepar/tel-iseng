@@ -1,0 +1,17 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+const _channel = MethodChannel('tel_iseng/maps');
+
+Future<bool> openInGoogleMaps(double lat, double lng) async {
+  try {
+    return await _channel.invokeMethod<bool>('open', {
+          'lat': lat,
+          'lng': lng,
+        }) ??
+        false;
+  } catch (e) {
+    debugPrint('open maps failed: $e');
+    return false;
+  }
+}

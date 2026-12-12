@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tel_iseng/core/app_data.dart';
+import 'package:tel_iseng/core/models/models.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
+import 'package:tel_iseng/features/posko/presentation/forum_members_sheet.dart';
 import 'package:tel_iseng/features/posko/presentation/posko_editor_screen.dart';
 import 'package:tel_iseng/features/posko/presentation/posko_forum_screen.dart';
+import 'package:tel_iseng/features/posko/presentation/posko_map_layer.dart';
 import 'package:tel_iseng/features/evacuation/presentation/route_advice_sheet.dart';
 
 import '../../support/fixtures.dart';
@@ -33,6 +37,169 @@ void main() {
     expect(find.text('selimut'), findsOneWidget);
     expect(find.text(AppStrings.forumLoadFailed), findsOneWidget);
     expect(find.text(AppStrings.forumRetry), findsOneWidget);
+  });
+
+  testWidgets('posko map marker opens a card for open poskos only', (
+    tester,
+  ) async {
+    PoskoForum? picked;
+    PoskoForum forum(String id, String status) => PoskoForum.fromJson({
+      'id': id,
+      'name': 'Posko $id',
+      'lat': -7.6,
+      'lng': 110.4,
+      'status': status,
+      'needs': '- Indomie\n- Popok',
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FlutterMap(
+            options: const MapOptions(
+              initialCenter: LatLng(-7.6, 110.4),
+              initialZoom: 12,
+            ),
+            children: [
+              PoskoMapLayer(
+                forums: [forum('A', 'open'), forum('B', 'closed')],
+                onSelect: (f) => picked = f,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byIcon(Icons.home_work), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.home_work));
+    expect(picked?.name, 'Posko A');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PoskoPeekCard(forum: picked!, distanceKm: 2, onOpen: () {}),
+        ),
+      ),
+    );
+    expect(find.text('Posko A'), findsOneWidget);
+    expect(find.textContaining('Indomie, Popok'), findsOneWidget);
+    expect(find.text(AppStrings.poskoOpenForum), findsOneWidget);
+  });
+
+  testWidgets('chat bubbles fit short text and name both sides', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              ForumBubble(
+                name: 'Budi',
+                tag: 'AB12',
+                text: 'ok',
+                status: '10:00',
+                mine: false,
+              ),
+              ForumBubble(
+                name: 'Sari',
+                tag: 'CD34',
+                text: 'ya',
+                status: '10:01',
+                mine: true,
+              ),
+              ForumBubble(
+                name: 'Budi',
+                tag: 'AB12',
+                text: 'Kami butuh selimut, air bersih, obat-obatan dan makanan bayi untuk posko malam ini.',
+                status: '10:02',
+                mine: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    double width(String text) => tester
+        .getSize(
+          find.ancestor(
+            of: find.text(text),
+            matching: find.byType(IntrinsicWidth),
+          ),
+        )
+        .width;
+
+    expect(find.text('Budi · AB12'), findsNWidgets(2));
+    expect(find.text('Sari'), findsOneWidget);
+    expect(width('ok'), lessThan(160));
+    expect(width('ya'), lessThan(160));
+    expect(width('10:02'), greaterThan(400));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chat bubble shows the quoted message and reacts to a tap', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ForumBubble(
+            name: 'Sari',
+            tag: 'CD34',
+            text: 'siap',
+            status: '10:01',
+            mine: false,
+            replyName: 'Budi',
+            replyText: 'butuh selimut',
+            onTap: () => taps++,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Budi'), findsOneWidget);
+    expect(find.text('butuh selimut'), findsOneWidget);
+    await tester.tap(find.text('siap'));
+    expect(taps, 1);
+  });
+
+  testWidgets('member tile shows the distance and offers Google Maps', (
+    tester,
+  ) async {
+    var opened = 0;
+    ForumMember member(String name, [double? lat]) => ForumMember.fromJson({
+      'name': name,
+      'tag': 'AB12',
+      'mine': false,
+      'last_seen': 1797000000,
+      'lat': lat,
+      'lng': lat == null ? null : 110.44,
+      'located_at': lat == null ? 0 : 1797000000,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              for (final m in [member('Budi', -7.55), member('Sari')])
+                ForumMemberTile(
+                  member: m,
+                  from: const LatLng(-7.60, 110.44),
+                  onOpenMaps: () => opened++,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('5.5 km'), findsOneWidget);
+    expect(find.byTooltip(AppStrings.forumOpenMaps), findsOneWidget);
+    await tester.tap(find.byTooltip(AppStrings.forumOpenMaps));
+    expect(opened, 1);
   });
 
   testWidgets('forum screen shows closed banner', (tester) async {
@@ -79,9 +246,7 @@ void main() {
     expect(find.text(AppStrings.errGeneric), findsNothing);
   });
 
-  testWidgets('route sheet shows profile controls', (
-    tester,
-  ) async {
+  testWidgets('route sheet shows profile controls', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

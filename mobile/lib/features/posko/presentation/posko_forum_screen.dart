@@ -11,6 +11,7 @@ import '../data/forum_service.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
+import 'forum_members_sheet.dart';
 
 class PoskoForumScreen extends StatefulWidget {
   const PoskoForumScreen({
@@ -40,6 +41,7 @@ class _Entry {
       tag = m.tag,
       text = m.text,
       createdAt = m.createdAt,
+      replyTo = m.replyTo,
       failed = false;
 
   _Entry.pending({
@@ -47,6 +49,7 @@ class _Entry {
     required this.name,
     required this.text,
     required this.tag,
+    this.replyTo,
   }) : id = 0,
        createdAt = DateTime.now().millisecondsSinceEpoch ~/ 1000,
        failed = false;
@@ -57,6 +60,7 @@ class _Entry {
   final String tag;
   final String text;
   final int createdAt;
+  final ForumQuote? replyTo;
   bool failed;
 
   bool get pending => id == 0;
@@ -78,6 +82,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
   int _lastId = 0;
   String _name = '';
   String _myTag = '';
+  ForumQuote? _replyTo;
 
   AppData get _data => AppData.instance;
 
@@ -132,6 +137,13 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
               name: '${item['display_name']}',
               text: '${item['text']}',
               tag: _myTag,
+              replyTo: item['reply_to'] == null
+                  ? null
+                  : ForumQuote(
+                      id: (item['reply_to'] as num).toInt(),
+                      name: '${item['reply_name']}',
+                      text: '${item['reply_text']}',
+                    ),
             ),
           );
         }
@@ -153,33 +165,29 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
   void _add(ForumMessage m) {
     if (!_seen.add(m.id)) return;
     _entries.removeWhere(
-      (e) => e.pending && e.text == m.text && m.tag == _myTag && e.name == m.name,
+      (e) =>
+          e.pending && e.text == m.text && m.tag == _myTag && e.name == m.name,
     );
     _entries.add(_Entry.sent(m));
   }
 
   void _watch() {
     _sub?.cancel();
-    _sub = _data.forums
-        .watch(widget.forumId, after: _lastId)
-        .listen(
-          (event) {
-            if (!mounted) return;
-            switch (event.type) {
-              case ForumEventType.message:
-                final m = event.message;
-                if (m == null) return;
-                if (m.id > _lastId) _lastId = m.id;
-                setState(() => _add(m));
-                if (_nearBottom || m.tag == _myTag) _scrollToEnd();
-              case ForumEventType.ready:
-                break;
-              case ForumEventType.closed:
-                setState(() => _closed = true);
-            }
-          },
-          onError: (Object e) => debugPrint('forum stream: $e'),
-        );
+    _sub = _data.forums.watch(widget.forumId, after: _lastId).listen((event) {
+      if (!mounted) return;
+      switch (event.type) {
+        case ForumEventType.message:
+          final m = event.message;
+          if (m == null) return;
+          if (m.id > _lastId) _lastId = m.id;
+          setState(() => _add(m));
+          if (_nearBottom || m.tag == _myTag) _scrollToEnd();
+        case ForumEventType.ready:
+          break;
+        case ForumEventType.closed:
+          setState(() => _closed = true);
+      }
+    }, onError: (Object e) => debugPrint('forum stream: $e'));
   }
 
   void _scrollToEnd({bool jump = false}) {
@@ -209,7 +217,9 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
           controller: controller,
           autofocus: true,
           maxLength: 24,
-          decoration: const InputDecoration(hintText: AppStrings.forumRenameHint),
+          decoration: const InputDecoration(
+            hintText: AppStrings.forumRenameHint,
+          ),
         ),
         actions: [
           TextButton(
@@ -230,8 +240,57 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
     return result;
   }
 
-  Future<void> _rename() async {
-    await _askName();
+  Future<void> _messageActions(_Entry entry) async {
+    final canReply = !_closed && !entry.pending;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (canReply)
+              ListTile(
+                leading: const Icon(Icons.reply),
+                title: const Text(AppStrings.forumReply),
+                onTap: () => Navigator.pop(ctx, 'reply'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text(AppStrings.forumChangeName),
+              subtitle: _name.isEmpty ? null : Text(_name),
+              onTap: () => Navigator.pop(ctx, 'rename'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'rename') await _askName();
+    if (action == 'reply') {
+      setState(
+        () => _replyTo = ForumQuote(
+          id: entry.id,
+          name: entry.name,
+          text: entry.text,
+        ),
+      );
+    }
+  }
+
+  void _showMembers() {
+    showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => ForumMembersSheet(
+        forumId: widget.forumId,
+        displayName: _name,
+        closed: _closed,
+      ),
+    );
   }
 
   Future<void> _send() async {
@@ -244,16 +303,19 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
       name = chosen;
     }
     final clientId = ForumService.newClientId();
+    final replyTo = _replyTo;
     final entry = _Entry.pending(
       clientId: clientId,
       name: name,
       text: text,
       tag: _myTag,
+      replyTo: replyTo,
     );
     setState(() {
       _sending = true;
       _entries.add(entry);
       _controller.clear();
+      _replyTo = null;
     });
     _scrollToEnd();
     try {
@@ -262,6 +324,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
         displayName: name,
         text: text,
         clientId: clientId,
+        replyTo: replyTo,
       );
       if (!mounted) return;
       final stillQueued = _data.forums.outbox.any(
@@ -291,7 +354,6 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final nameLabel = _name.isEmpty ? AppStrings.forumRename : _name;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
@@ -326,9 +388,9 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: nameLabel,
-            onPressed: _rename,
-            icon: const Icon(Icons.person_outline),
+            tooltip: AppStrings.forumMembers,
+            onPressed: _showMembers,
+            icon: const Icon(Icons.people_outline),
           ),
         ],
       ),
@@ -338,6 +400,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
           if (widget.needs.isNotEmpty) _NeedsStrip(needs: widget.needs),
           if (_closed) const _ClosedBanner(),
           Expanded(child: _body()),
+          if (!_closed && _replyTo != null) _replyBar(_replyTo!),
           if (!_closed) _composer(),
         ],
       ),
@@ -367,8 +430,65 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
       itemBuilder: (context, i) {
         final e = _entries[i];
         final mine = e.tag == _myTag && _myTag.isNotEmpty;
-        return _Bubble(entry: e, mine: mine);
+        return ForumBubble(
+          name: e.name,
+          tag: e.tag,
+          text: e.text,
+          mine: mine,
+          replyName: e.replyTo?.name,
+          replyText: e.replyTo?.text,
+          onTap: () => _messageActions(e),
+          status: e.pending
+              ? AppStrings.forumQueued
+              : formatClock(
+                  DateTime.fromMillisecondsSinceEpoch(e.createdAt * 1000),
+                ),
+        );
       },
+    );
+  }
+
+  Widget _replyBar(ForumQuote quote) {
+    return Container(
+      color: AppColors.surfaceWhite,
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 0),
+      child: Row(
+        children: [
+          const Icon(Icons.reply, size: 18, color: AppColors.primaryBlue),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  quote.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryBlue,
+                  ),
+                ),
+                Text(
+                  quote.text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: AppStrings.forumReplyCancel,
+            onPressed: () => setState(() => _replyTo = null),
+            icon: const Icon(Icons.close, size: 18),
+          ),
+        ],
+      ),
     );
   }
 
@@ -559,67 +679,116 @@ class _Centered extends StatelessWidget {
   }
 }
 
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.entry, required this.mine});
+class ForumBubble extends StatelessWidget {
+  const ForumBubble({
+    super.key,
+    required this.name,
+    required this.tag,
+    required this.text,
+    required this.status,
+    required this.mine,
+    this.replyName,
+    this.replyText,
+    this.onTap,
+  });
 
-  final _Entry entry;
+  final String? replyName;
+  final String? replyText;
+  final VoidCallback? onTap;
+  final String name;
+  final String tag;
+  final String text;
+  final String status;
   final bool mine;
 
   @override
   Widget build(BuildContext context) {
-    final time = formatClock(
-      DateTime.fromMillisecondsSinceEpoch(entry.createdAt * 1000),
-    );
     final bg = mine ? AppColors.primaryBlue : AppColors.surfaceWhite;
     final fg = mine ? Colors.white : AppColors.textPrimary;
     final sub = mine ? const Color(0xCCFFFFFF) : AppColors.textMuted;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 3),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+      child: GestureDetector(
+        onTap: onTap,
+        child: _bubble(context, bg, fg, sub),
+      ),
+    );
+  }
+
+  Widget _bubble(BuildContext context, Color bg, Color fg, Color sub) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 7),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(16),
+          topRight: const Radius.circular(16),
+          bottomLeft: Radius.circular(mine ? 16 : 4),
+          bottomRight: Radius.circular(mine ? 4 : 16),
         ),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 7),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(mine ? 16 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0B0F172A),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0B0F172A),
-              blurRadius: 6,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
+        ],
+      ),
+      child: IntrinsicWidth(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (!mine)
-              Text(
-                entry.tag.isEmpty ? entry.name : '${entry.name} · ${entry.tag}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryBlue,
+            Text(
+              mine || tag.isEmpty ? name : '$name · $tag',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: mine ? Colors.white : AppColors.primaryBlue,
+              ),
+            ),
+            if (replyName != null)
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 3),
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                decoration: BoxDecoration(
+                  color: mine
+                      ? const Color(0x33FFFFFF)
+                      : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      replyName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                    Text(
+                      replyText ?? '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: sub),
+                    ),
+                  ],
                 ),
               ),
-            Text(
-              entry.text,
-              style: TextStyle(fontSize: 14, height: 1.3, color: fg),
-            ),
+            Text(text, style: TextStyle(fontSize: 14, height: 1.3, color: fg)),
             const SizedBox(height: 2),
             Align(
               alignment: Alignment.centerRight,
-              child: Text(
-                entry.pending ? AppStrings.forumQueued : time,
-                style: TextStyle(fontSize: 12, color: sub),
-              ),
+              child: Text(status, style: TextStyle(fontSize: 12, color: sub)),
             ),
           ],
         ),

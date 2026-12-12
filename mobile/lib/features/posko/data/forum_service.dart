@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/network/api_client.dart';
@@ -68,6 +69,7 @@ class ForumService {
     required String displayName,
     required String text,
     String? clientId,
+    int replyTo = 0,
   }) async {
     final j = (await _api.post(
       '/api/forums/$forumId/messages',
@@ -75,10 +77,40 @@ class ForumService {
         'client_id': clientId ?? newClientId(),
         'display_name': displayName.trim(),
         'text': text.trim(),
+        if (replyTo > 0) 'reply_to': replyTo,
       },
     )).json;
     return j is Map ? ForumMessage.fromJson(j.cast<String, dynamic>()) : null;
   }
+
+  Future<ForumMembers> members(String forumId) async {
+    final j = (await _api.get(
+      '/api/forums/$forumId/members',
+      signed: true,
+    )).json;
+    if (j is! Map) return const ForumMembers([], true);
+    final items = ((j['items'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => ForumMember.fromJson(e.cast<String, dynamic>()))
+        .toList();
+    return ForumMembers(items, j['locations_hidden'] == true);
+  }
+
+  Future<void> setPresence(
+    String forumId, {
+    required String displayName,
+    LatLng? point,
+  }) => _api.put(
+    '/api/forums/$forumId/presence',
+    body: {
+      'share': point != null,
+      if (point != null) ...{
+        'display_name': displayName.trim(),
+        'lat': point.latitude,
+        'lng': point.longitude,
+      },
+    },
+  );
 
   List<Map<String, dynamic>> get outbox => _store.getMapList(_outboxKey);
 
@@ -87,6 +119,7 @@ class ForumService {
     required String displayName,
     required String text,
     String? clientId,
+    ForumQuote? replyTo,
   }) async {
     final id = clientId ?? newClientId();
     await _store.setJson(_outboxKey, [
@@ -96,6 +129,11 @@ class ForumService {
         'client_id': id,
         'display_name': displayName.trim(),
         'text': text.trim(),
+        if (replyTo != null) ...{
+          'reply_to': replyTo.id,
+          'reply_name': replyTo.name,
+          'reply_text': replyTo.text,
+        },
       },
     ]);
     final sent = await flushOutbox();
@@ -115,6 +153,7 @@ class ForumService {
           displayName: '${item['display_name']}',
           text: '${item['text']}',
           clientId: clientId,
+          replyTo: (item['reply_to'] as num?)?.toInt() ?? 0,
         );
         if (m != null) sent[clientId] = m;
       } on ApiException catch (e) {

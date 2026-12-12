@@ -504,6 +504,7 @@ class ForumMessage {
     required this.tag,
     required this.text,
     required this.createdAt,
+    this.replyTo,
   });
 
   final int id;
@@ -511,6 +512,7 @@ class ForumMessage {
   final String tag;
   final String text;
   final int createdAt;
+  final ForumQuote? replyTo;
 
   factory ForumMessage.fromJson(Map<String, dynamic> j) => ForumMessage(
     id: _i(j['id']),
@@ -518,7 +520,60 @@ class ForumMessage {
     tag: _s(j['tag']),
     text: _s(j['text']),
     createdAt: _i(j['created_at']),
+    replyTo: j['reply_to'] is Map
+        ? ForumQuote.fromJson((j['reply_to'] as Map).cast<String, dynamic>())
+        : null,
   );
+}
+
+class ForumQuote {
+  const ForumQuote({required this.id, required this.name, required this.text});
+
+  final int id;
+  final String name;
+  final String text;
+
+  factory ForumQuote.fromJson(Map<String, dynamic> j) =>
+      ForumQuote(id: _i(j['id']), name: _s(j['name']), text: _s(j['text']));
+}
+
+class ForumMember {
+  const ForumMember({
+    required this.name,
+    required this.tag,
+    required this.mine,
+    required this.lastSeen,
+    this.lat,
+    this.lng,
+    this.locatedAt = 0,
+  });
+
+  final String name;
+  final String tag;
+  final bool mine;
+  final int lastSeen;
+  final double? lat;
+  final double? lng;
+  final int locatedAt;
+
+  bool get hasPoint => lat != null && lng != null;
+
+  factory ForumMember.fromJson(Map<String, dynamic> j) => ForumMember(
+    name: _s(j['name']),
+    tag: _s(j['tag']),
+    mine: j['mine'] == true,
+    lastSeen: _i(j['last_seen']),
+    lat: (j['lat'] as num?)?.toDouble(),
+    lng: (j['lng'] as num?)?.toDouble(),
+    locatedAt: _i(j['located_at']),
+  );
+}
+
+class ForumMembers {
+  const ForumMembers(this.items, this.locationsHidden);
+
+  final List<ForumMember> items;
+  final bool locationsHidden;
 }
 
 class Delta<T> {

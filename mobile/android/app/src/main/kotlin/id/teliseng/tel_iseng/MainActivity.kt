@@ -1,11 +1,14 @@
 package id.teliseng.tel_iseng
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import id.teliseng.tel_iseng.evac.EvacBridge
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val mapHeading by lazy { MapHeading(this) }
@@ -19,6 +22,26 @@ class MainActivity : FlutterActivity() {
         EvacBridge.attach(flutterEngine, applicationContext)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/map_heading")
             .setStreamHandler(mapHeading)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/maps")
+            .setMethodCallHandler { call, result ->
+                val lat = call.argument<Double>("lat")
+                val lng = call.argument<Double>("lng")
+                if (call.method != "open" || lat == null || lng == null) {
+                    result.notImplemented()
+                } else {
+                    result.success(openMaps(lat, lng))
+                }
+            }
+    }
+
+    private fun openMaps(lat: Double, lng: Double): Boolean {
+        val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
     }
 
     override fun onResume() {
