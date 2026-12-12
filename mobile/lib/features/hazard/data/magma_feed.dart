@@ -29,7 +29,10 @@ class MagmaItem {
     this.count = 0,
     this.names = const [],
     this.sections = const [],
+    this.fields = const [],
   });
+
+  final List<(String, String)> fields;
 
   final MagmaKind kind;
   final String headline;
@@ -51,7 +54,7 @@ class MagmaItem {
 }
 
 enum MagmaSection {
-  summary(['volcano-summary', 'statistics', 'highlights']),
+  summary(['volcano-summary', 'statistics', 'highlights', 'esdm']),
   vona(['vona']),
   reports(['reports']),
   press(['press-releases']),
@@ -85,6 +88,79 @@ String _text(Object? v) => switch (v) {
   _ => '$v'.trim(),
 };
 
+const _fieldLabels = {
+  'gempa_bumi.date': 'Tanggal',
+  'issued': 'Waktu terbit (lokal)',
+  'issued_utc': 'Waktu terbit (UTC)',
+  'noticenumber': 'Nomor laporan',
+  'volcano': 'Gunung api',
+  'code_id': 'Kode gunung',
+  'cu_code': 'Kode warna sekarang',
+  'prev_code': 'Kode warna sebelumnya',
+  'location': 'Lokasi',
+  'vas': 'Ringkasan aktivitas (VAS)',
+  'vch_summit': 'Tinggi abu dari puncak (VCH)',
+  'vch_asl': 'Tinggi abu dari permukaan laut (VCH)',
+  'vch_other': 'Keterangan abu lainnya',
+  'description': 'Deskripsi',
+  'remarks': 'Catatan',
+  'gunung_api.code': 'Kode gunung',
+  'gunung_api.nama': 'Gunung api',
+  'gunung_api.deskripsi': 'Letak',
+  'gunung_api.status': 'Tingkat aktivitas',
+  'gunung_api.elevation': 'Ketinggian',
+  'gunung_api.koordinat.latitude': 'Lintang',
+  'gunung_api.koordinat.longitude': 'Bujur',
+  'volcano_information.code': 'Kode gunung',
+  'volcano_information.name': 'Nama gunung',
+  'volcano_information.elevation': 'Ketinggian',
+  'volcano_information.latitude': 'Lintang',
+  'volcano_information.longitude': 'Bujur',
+  'laporan_terakhir.tanggal': 'Tanggal laporan',
+  'laporan_terakhir.noticenumber': 'Nomor laporan',
+  'laporan_terakhir.dibuat_oleh': 'Dibuat oleh',
+  'laporan_terakhir.visual.deskripsi': 'Visual',
+  'laporan_terakhir.visual.lainnya': 'Visual lainnya',
+  'laporan_terakhir.visual.foto': 'Foto',
+  'laporan_terakhir.klimatologi.deskripsi': 'Klimatologi',
+  'laporan_terakhir.gempa.deskripsi': 'Kegempaan',
+  'laporan_terakhir.rekomendasi': 'Rekomendasi',
+  'letter_number': 'Nomor surat',
+  'title': 'Judul',
+  'date': 'Tanggal',
+  'volcano.code': 'Kode gunung',
+  'volcano.name': 'Gunung api',
+  'volcano_code': 'Kode gunung',
+  'volcano_name': 'Gunung api',
+  'station': 'Stasiun',
+  'sensor': 'Sensor',
+  'channel': 'Kanal',
+  'network': 'Jaringan',
+  'captured_at': 'Waktu gambar',
+  'categories': 'Kategori',
+  'tags': 'Tag',
+};
+
+String magmaFieldLabel(String path) {
+  final parts = path.split('.');
+  final index = parts.where((p) => int.tryParse(p) != null).join('.');
+  final key = parts.where((p) => int.tryParse(p) == null).join('.');
+  final label = _fieldLabels[key] ?? key;
+  return index.isEmpty ? label : '$label $index';
+}
+
+List<(String, String)> magmaFields(Object? raw, [String path = '']) {
+  String at(Object key) => path.isEmpty ? '$key' : '$path.$key';
+  if (raw is Map) {
+    return [for (final e in raw.entries) ...magmaFields(e.value, at(e.key))];
+  }
+  if (raw is List && raw.any((v) => v is Map || v is List)) {
+    return [for (final (i, v) in raw.indexed) ...magmaFields(v, at(i + 1))];
+  }
+  final text = _text(raw);
+  return text.isEmpty ? const [] : [(path, text)];
+}
+
 String _when(Object? v) {
   final raw = _text(v);
   final at = parseMagmaTime(raw);
@@ -102,6 +178,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
         for (final v in _rows(data))
           MagmaItem(
             kind: MagmaKind.vona,
+            fields: magmaFields(v),
             headline: _text(v['volcano']),
             badge: _text(v['cu_code']),
             title: _join([_text(v['volcano']), _text(v['cu_code'])]),
@@ -120,9 +197,13 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
             return MagmaItem(
               kind: MagmaKind.report,
               level: level,
+              fields: magmaFields(r),
+              imageUrl: _text(_map(report['visual'])['foto']),
               sections: [
                 for (final (label, value) in [
                   ('Visual', _map(report['visual'])['deskripsi']),
+                  ('Visual lainnya', _map(report['visual'])['lainnya']),
+                  ('Klimatologi', _map(report['klimatologi'])['deskripsi']),
                   ('Kegempaan', _map(report['gempa'])['deskripsi']),
                   ('Rekomendasi', report['rekomendasi']),
                 ])
@@ -147,6 +228,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
         for (final p in _rows(data))
           MagmaItem(
             kind: MagmaKind.press,
+            fields: magmaFields(p),
             badge: _text(_map(p['volcano'])['name']),
             time: _when(p['date']),
             title: _text(p['title']),
@@ -164,6 +246,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
         for (final c in _rows(data))
           MagmaItem(
             kind: MagmaKind.cctv,
+            fields: magmaFields(c),
             title: _text(c['volcano_name']),
             subtitle: _join([_when(c['captured_at']), _text(c['station'])]),
             imageUrl: ((c['urls'] as List?)?.firstOrNull ?? '').toString(),
@@ -174,6 +257,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
         for (final s in _rows(data))
           MagmaItem(
             kind: MagmaKind.seismogram,
+            fields: magmaFields(s),
             title: _text(s['volcano_name']),
             subtitle: _join([_text(s['station']), _text(s['channel'])]),
             imageUrl: _text(_map(s['preview'])['url']),
@@ -190,12 +274,33 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
           if (_map(_map(data)[entry.key]).isNotEmpty)
             MagmaItem(
               kind: MagmaKind.highlight,
+              fields: magmaFields(_map(data)[entry.key]),
               badge: entry.key,
               title: entry.value,
               subtitle: _when(_map(_map(data)[entry.key])['date']),
               body: _text(_map(_map(data)[entry.key])['context']),
               link: _text(_map(_map(data)[entry.key])['url']),
             ),
+      ];
+    case 'esdm':
+      final quake = _map(_map(data)['gempa_bumi']);
+      final volcanoes = _map(_map(data)['gunung_api']);
+      return [
+        if (quake.isNotEmpty)
+          MagmaItem(
+            kind: MagmaKind.highlight,
+            badge: 'gempa-bumi',
+            title: 'Gempa bumi',
+            subtitle: _when(quake['date']),
+            body: _text(quake['lokasi']),
+            link: _text(quake['url']),
+            fields: magmaFields(quake, 'gempa_bumi'),
+          ),
+        if (volcanoes.isNotEmpty)
+          MagmaItem(
+            title: 'Daftar gunung api (ESDM)',
+            fields: magmaFields(volcanoes),
+          ),
       ];
     case 'statistics':
       final s = _map(data);
@@ -204,11 +309,11 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
         MagmaItem(
           kind: MagmaKind.stats,
           sections: [
-            ('Aktivitas', _text(s['var'])),
-            ('Letusan', _text(s['ven'])),
+            ('Aktivitas (VAR)', _text(s['var'])),
+            ('Letusan (VEN)', _text(s['ven'])),
             ('VONA', _text(s['vona'])),
           ],
-          title: 'Laporan hari ini',
+          title: 'Statistik MAGMA',
           body:
               'Aktivitas: ${_text(s['var'])}\nLetusan: ${_text(s['ven'])}\nVONA: ${_text(s['vona'])}',
         ),
@@ -219,6 +324,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
         for (final l in _rows(levels))
           MagmaItem(
             kind: MagmaKind.levels,
+            headline: _text(l['status']),
             level: int.tryParse(_text(l['level'])) ?? 0,
             count: int.tryParse(_text(l['jumlah'])) ?? 0,
             names: [
@@ -276,7 +382,7 @@ Future<MagmaFeed> fetchMagmaFeed(MagmaSection section) async {
       : MagmaFeed(feed.items, fetchedAt: feed.fetchedAt, stale: true);
 }
 
-Future<String> fetchPressText(String route) async {
+Future<Map<String, dynamic>> fetchPressDetail(String route) async {
   final data = AppData.instance;
   final key = 'magma.press.$route';
   try {
@@ -287,5 +393,5 @@ Future<String> fetchPressText(String route) async {
   } catch (e) {
     if (data.store.getMap(key) == null) rethrow;
   }
-  return _text(_map(data.store.getMap(key)?['data'])['content']);
+  return _map(data.store.getMap(key)?['data']);
 }

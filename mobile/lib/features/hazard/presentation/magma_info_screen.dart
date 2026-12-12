@@ -183,7 +183,15 @@ Widget _card(BuildContext context, List<MagmaItem> items) {
     ),
     MagmaKind.cctv => MagmaCctvCard(item: item),
     MagmaKind.seismogram => MagmaSeismogramCard(item: item),
-    MagmaKind.note => MagmaPanel(child: Text(item.title)),
+    MagmaKind.note => MagmaPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          MagmaAllData(fields: item.fields),
+        ],
+      ),
+    ),
   };
 }
 

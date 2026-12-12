@@ -78,6 +78,26 @@ void main() {
     expect(formatDay(parseMagmaTime('2026-12-06')!, now), '6 Des 2026');
   });
 
+  test('every upstream field is kept', () {
+    final report = parseMagmaFeed('reports', [
+      {
+        'gunung_api': {'nama': 'Awu', 'status': 3, 'elevation': '1318.0'},
+        'laporan_terakhir': {
+          'dibuat_oleh': 'Petugas',
+          'klimatologi': {'deskripsi': 'Cerah'},
+          'visual': {'foto': 'https://example.test/f.png'},
+        },
+        'field_baru': 'tetap tampil',
+      },
+    ]).single;
+    final fields = {for (final (path, value) in report.fields) path: value};
+    expect(fields.length, 7);
+    expect(fields['field_baru'], 'tetap tampil');
+    expect(fields['laporan_terakhir.dibuat_oleh'], 'Petugas');
+    expect(report.imageUrl, 'https://example.test/f.png');
+    expect(magmaFieldLabel('field_baru'), 'field_baru');
+  });
+
   testWidgets('every section renders at large text on a narrow phone', (
     tester,
   ) async {
@@ -129,7 +149,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Siaga'));
+    await tester.tap(find.text('Level III (Siaga)'));
     await tester.pump();
     expect(find.text('Merapi'), findsOneWidget);
     await tester.tap(find.text('Baca selengkapnya'));
@@ -148,7 +168,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppStrings.magmaInfo), findsOneWidget);
-    expect(find.text('Laporan hari ini'), findsOneWidget);
+    expect(find.text('Statistik MAGMA'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -157,7 +177,13 @@ void main() {
       MaterialApp(
         home: PressReleaseScreen(
           item: const MagmaItem(title: 'Status Awu', route: 'status-awu'),
-          load: (route) async => 'Isi untuk $route',
+          load: (route) async => {
+            'content': 'Isi untuk $route',
+            'letter_number': 'Nomor : 1',
+            'documents': [
+              {'name': 'Lapsus.pdf', 'url': 'https://example.test/l.pdf'},
+            ],
+          },
         ),
       ),
     );
@@ -165,5 +191,9 @@ void main() {
 
     expect(find.text('Status Awu'), findsOneWidget);
     expect(find.text('Isi untuk status-awu'), findsOneWidget);
+    expect(find.text('Lapsus.pdf'), findsOneWidget);
+    await tester.tap(find.text('Semua data (1)'));
+    await tester.pump();
+    expect(find.text('Nomor surat'), findsOneWidget);
   });
 }

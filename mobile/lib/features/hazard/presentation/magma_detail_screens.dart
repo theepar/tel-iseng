@@ -1,5 +1,7 @@
 part of 'magma_info_cards.dart';
 
+const _detailLevelNames = {1: 'Normal', 2: 'Waspada', 3: 'Siaga', 4: 'Awas'};
+
 Future<void> openMagmaDetail(BuildContext context, MagmaItem item) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => MagmaDetailScreen(item: item)),
@@ -27,7 +29,8 @@ Future<void> openPressRelease(BuildContext context, MagmaItem item) =>
 };
 
 IconData _sectionIcon(String section) => switch (section) {
-  'Visual' => Icons.visibility_outlined,
+  'Visual' || 'Visual lainnya' => Icons.visibility_outlined,
+  'Klimatologi' => Icons.cloud_outlined,
   'Kegempaan' => Icons.monitor_heart_outlined,
   _ => Icons.shield_outlined,
 };
@@ -44,24 +47,28 @@ class MagmaDetailScreen extends StatelessWidget {
     final (icon, color) = _detailStyle(item);
     final onColor = _onColor(color);
     final blocks = <Widget>[
-      Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (item.kind == MagmaKind.report && item.level > 0)
-            _Chip(
-              label: 'Level ${_roman[item.level]} · ${_levelNames[item.level]}',
-              color: color,
-            ),
-          if (item.kind == MagmaKind.vona && item.badge.isNotEmpty)
-            _Chip(label: item.badge, color: color, icon: Icons.flight),
-          if (item.subtitle.isNotEmpty)
-            Text(
-              item.subtitle,
-              style: const TextStyle(fontSize: 12.5, color: _muted),
-            ),
-        ],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 2, 4, 14),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (item.kind == MagmaKind.report && item.level > 0)
+              _Chip(
+                label:
+                    'Level ${_roman[item.level]} · ${_detailLevelNames[item.level]}',
+                color: color,
+              ),
+            if (item.kind == MagmaKind.vona && item.badge.isNotEmpty)
+              _Chip(label: item.badge, color: color, icon: Icons.flight),
+            if (item.subtitle.isNotEmpty)
+              Text(
+                item.subtitle,
+                style: const TextStyle(fontSize: 12.5, color: _muted),
+              ),
+          ],
+        ),
       ),
       if (item.sections.isNotEmpty)
         for (final (title, text) in item.sections)
@@ -83,12 +90,12 @@ class MagmaDetailScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 SelectableText(
                   text,
                   style: const TextStyle(
                     fontSize: 14,
-                    height: 1.55,
+                    height: 1.6,
                     color: _soft,
                   ),
                 ),
@@ -107,7 +114,19 @@ class MagmaDetailScreen extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: 24),
           child: Center(child: Text(AppStrings.magmaEmpty)),
         ),
-      if (item.link.isNotEmpty) _SourceButton(link: item.link),
+      if (item.imageUrl.isNotEmpty &&
+          item.kind != MagmaKind.cctv &&
+          item.kind != MagmaKind.seismogram)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _ZoomPicture(url: item.imageUrl, title: item.name),
+        ),
+      if (item.fields.isNotEmpty) MagmaAllData(fields: item.fields),
+      if (item.link.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _SourceButton(link: item.link),
+        ),
       const MagmaAttribution(),
     ];
 
@@ -173,16 +192,17 @@ class PressReleaseScreen extends StatefulWidget {
   const PressReleaseScreen({super.key, required this.item, this.load});
 
   final MagmaItem item;
-  final Future<String> Function(String route)? load;
+  final Future<Map<String, dynamic>> Function(String route)? load;
 
   @override
   State<PressReleaseScreen> createState() => _PressReleaseScreenState();
 }
 
 class _PressReleaseScreenState extends State<PressReleaseScreen> {
-  late Future<String> _text = _load();
+  late Future<Map<String, dynamic>> _text = _load();
 
-  Future<String> _load() => (widget.load ?? fetchPressText)(widget.item.route);
+  Future<Map<String, dynamic>> _load() =>
+      (widget.load ?? fetchPressDetail)(widget.item.route);
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +251,7 @@ class _PressReleaseScreenState extends State<PressReleaseScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          FutureBuilder<String>(
+          FutureBuilder<Map<String, dynamic>>(
             future: _text,
             builder: (context, snapshot) {
               final Widget child;
@@ -255,15 +275,9 @@ class _PressReleaseScreenState extends State<PressReleaseScreen> {
                   ],
                 );
               } else {
-                final text = snapshot.data ?? '';
-                child = SelectableText(
-                  text.isEmpty ? AppStrings.magmaEmpty : text,
+                child = KeyedSubtree(
                   key: const ValueKey('text'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.55,
-                    color: _soft,
-                  ),
+                  child: MagmaPressDetail(data: snapshot.data ?? const {}),
                 );
               }
               return AnimatedSwitcher(

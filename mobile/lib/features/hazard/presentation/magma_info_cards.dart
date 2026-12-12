@@ -17,7 +17,6 @@ const _soft = AppColors.textSecondary;
 const _muted = AppColors.textMuted;
 const _line = Color(0xFFE8EDF3);
 
-const _levelNames = {1: 'Normal', 2: 'Waspada', 3: 'Siaga', 4: 'Awas'};
 const _roman = {1: 'I', 2: 'II', 3: 'III', 4: 'IV'};
 
 Color _onColor(Color c) => c.computeLuminance() > 0.35 ? _ink : Colors.white;
@@ -122,6 +121,87 @@ class _Chip extends StatelessWidget {
   }
 }
 
+class MagmaAllData extends StatefulWidget {
+  const MagmaAllData({super.key, required this.fields});
+
+  final List<(String, String)> fields;
+
+  @override
+  State<MagmaAllData> createState() => _MagmaAllDataState();
+}
+
+class _MagmaAllDataState extends State<MagmaAllData> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.fields.isEmpty) return const SizedBox.shrink();
+    return MagmaPanel(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.list_alt,
+                    size: 18,
+                    color: AppColors.primaryBlue,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Semua data (${widget.fields.length})',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryBlue,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    _open ? Icons.expand_less : Icons.expand_more,
+                    color: AppColors.primaryBlue,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_open)
+            for (final (path, value) in widget.fields) ...[
+              const Divider(height: 1, thickness: 1, color: _line),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      magmaFieldLabel(path),
+                      style: const TextStyle(fontSize: 11.5, color: _muted),
+                    ),
+                    const SizedBox(height: 3),
+                    SelectableText(
+                      value,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        color: _ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
 class _LevelBadge extends StatelessWidget {
   const _LevelBadge({required this.level});
 
@@ -206,7 +286,6 @@ class _MagmaLevelsCardState extends State<MagmaLevelsCard> {
   @override
   Widget build(BuildContext context) {
     final rows = [...widget.items]..sort((a, b) => b.level.compareTo(a.level));
-    final total = rows.fold<int>(0, (sum, i) => sum + i.count);
     return MagmaPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,10 +297,6 @@ class _MagmaLevelsCardState extends State<MagmaLevelsCard> {
               fontWeight: FontWeight.w800,
               color: _ink,
             ),
-          ),
-          Text(
-            '$total gunung api dipantau PVMBG',
-            style: const TextStyle(fontSize: 12.5, color: _muted),
           ),
           const SizedBox(height: 12),
           LayoutBuilder(
@@ -289,7 +364,7 @@ class _MagmaLevelsCardState extends State<MagmaLevelsCard> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    _levelNames[item.level] ?? item.title,
+                    item.name,
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -379,6 +454,7 @@ class MagmaStatsCard extends StatelessWidget {
               ],
             ],
           ),
+          MagmaAllData(fields: item.fields),
         ],
       ),
     );
@@ -467,8 +543,6 @@ class MagmaHighlightCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   item.body,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 13.5,
                     height: 1.35,
@@ -481,6 +555,7 @@ class MagmaHighlightCard extends StatelessWidget {
                   item.subtitle,
                   style: const TextStyle(fontSize: 12, color: _muted),
                 ),
+                MagmaAllData(fields: item.fields),
               ],
             ),
           ),
@@ -750,6 +825,10 @@ class MagmaCctvCard extends StatelessWidget {
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+            child: MagmaAllData(fields: item.fields),
+          ),
         ],
       ),
     );
@@ -796,6 +875,7 @@ class MagmaSeismogramCard extends StatelessWidget {
               ),
             ),
           ),
+          MagmaAllData(fields: item.fields),
         ],
       ),
     );
@@ -858,6 +938,7 @@ class MagmaPressCard extends StatelessWidget {
                     color: _ink,
                   ),
                 ),
+                MagmaAllData(fields: item.fields),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(
@@ -883,6 +964,111 @@ class MagmaPressCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ZoomPicture extends StatelessWidget {
+  const _ZoomPicture({required this.url, required this.title});
+
+  final String url;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: () => openMagmaImage(
+          context,
+          MagmaItem(kind: MagmaKind.cctv, title: title, imageUrl: url),
+        ),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: _NetworkPicture(url: url, fit: BoxFit.contain),
+        ),
+      ),
+    );
+  }
+}
+
+class MagmaPressDetail extends StatelessWidget {
+  const MagmaPressDetail({super.key, required this.data});
+
+  final Map<String, dynamic> data;
+
+  static const _shown = {'content', 'images', 'maps', 'documents'};
+
+  List<Map<String, dynamic>> _files(String key) => [
+    for (final f in (data[key] as List?) ?? const [])
+      if (f is Map) f.cast<String, dynamic>(),
+  ];
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 10, left: 4),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w800,
+        color: _ink,
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final content = '${data['content'] ?? ''}'.trim();
+    final documents = _files('documents');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MagmaPanel(
+          child: SelectableText(
+            content.isEmpty ? AppStrings.magmaEmpty : content,
+            style: const TextStyle(fontSize: 14, height: 1.6, color: _soft),
+          ),
+        ),
+        for (final (key, title) in const [
+          ('images', 'Gambar'),
+          ('maps', 'Peta'),
+        ])
+          if (_files(key).isNotEmpty) ...[
+            _heading(title),
+            for (final file in _files(key)) ...[
+              _ZoomPicture(
+                url: '${file['url'] ?? ''}',
+                title: '${file['name'] ?? title}',
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 16, left: 4),
+                child: Text(
+                  [file['name'], file['caption']].nonNulls.join(' · '),
+                  style: const TextStyle(fontSize: 12, color: _muted),
+                ),
+              ),
+            ],
+          ],
+        if (documents.isNotEmpty) ...[
+          _heading('Dokumen'),
+          for (final file in documents)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OutlinedButton.icon(
+                onPressed: () => openMagmaLink(context, '${file['url'] ?? ''}'),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text('${file['name'] ?? 'Dokumen'}'),
+              ),
+            ),
+          const SizedBox(height: 8),
+        ],
+        MagmaAllData(
+          fields: magmaFields({
+            for (final e in data.entries)
+              if (!_shown.contains(e.key)) e.key: e.value,
+          }),
+        ),
+      ],
     );
   }
 }

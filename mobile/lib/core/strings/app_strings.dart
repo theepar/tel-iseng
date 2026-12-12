@@ -131,7 +131,7 @@ abstract final class AppStrings {
   static const String poskoNoNeeds = 'Belum ada kebutuhan.';
   static const String poskoNeedsHint = 'Centang yang sudah terpenuhi.';
   static const String poskoNeedsTooLong = 'Daftar kebutuhan terlalu panjang.';
-  static const String magmaInfo = 'Info MAGMA';
+  static const String magmaInfo = 'Info Geologi';
   static const String magmaSummaryTab = 'Ringkasan';
   static const String magmaVonaTab = 'VONA';
   static const String magmaReportsTab = 'Aktivitas';
