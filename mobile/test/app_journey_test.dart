@@ -32,6 +32,7 @@ void main() {
     expect(find.text(AppStrings.feltButtonLabel), findsNothing);
 
     expect(find.text(AppStrings.magmaAttribution), findsNothing);
+    expect(find.textContaining(AppStrings.freshnessPrefix), findsOneWidget);
 
     final circles = find.byType(CircleLayer);
     expect(circles, findsOneWidget);

@@ -661,8 +661,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       sync.pack?.shelters.where((s) => s.id == id).firstOrNull;
 
   String _updatedLabel() {
-    final t = sync.magma?.fetchedAt ?? sync.lastSuccess;
-    return t == null ? 'belum tersinkron' : 'Diperbarui ${formatClock(t)}';
+    final t = sync.statusAsOf ?? sync.lastSuccess;
+    return t == null ? 'belum tersinkron' : 'Diperbarui ${formatDayClock(t)}';
   }
 
   double _km(LatLng a, LatLng b) =>
@@ -824,7 +824,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       bool red,
       DateTime? at,
     ) {
-      final when = at ?? magma?.fetchedAt ?? now;
+      final when = at ?? sync.statusAsOf ?? now;
       events.add(
         HazardEvent(
           id: id,

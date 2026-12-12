@@ -24,6 +24,7 @@ import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
+import '../../../shared/widgets/freshness_badge.dart';
 import '../../../core/motion/motion.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -377,6 +378,23 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
               ),
+              if (AppData.instance.sync.magma case final status?) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: FreshnessBadge(
+                    fetchedAt: AppData.instance.sync.statusAsOf,
+                    stale: status.stale,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -404,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen>
                     key: ValueKey((selectedHazard.name, selectedHazard.center)),
                     summary: selectedHazard,
                     startMinimized: true,
-                    fetchedAt: AppData.instance.sync.magma?.fetchedAt,
+                    fetchedAt: AppData.instance.sync.statusAsOf,
                     stale: AppData.instance.sync.magma?.stale ?? false,
                     onSwipeDown: _dismissCard,
                   ),

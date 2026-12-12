@@ -44,6 +44,15 @@ class SyncService {
   Map<String, dynamic>? tiles;
   DateTime? lastSuccess;
 
+  DateTime? get statusAsOf {
+    final status = magma;
+    if (status == null) return null;
+    final fetched = status.fetchedAt;
+    final seen = lastSuccess;
+    if (status.stale || seen == null) return fetched;
+    return fetched == null || seen.isAfter(fetched) ? seen : fetched;
+  }
+
   List<Alert> get alerts =>
       _alerts.values.toList()..sort((a, b) => b.ts.compareTo(a.ts));
   List<RoadClosure> get closures => _closures.values.toList();

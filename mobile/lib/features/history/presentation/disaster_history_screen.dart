@@ -742,7 +742,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
               child: _cardVisible
                   ? HazardInfoCard(
                       summary: widget.summary,
-                      fetchedAt: AppData.instance.sync.magma?.fetchedAt,
+                      fetchedAt: AppData.instance.sync.statusAsOf,
                       stale: AppData.instance.sync.magma?.stale ?? false,
                       onSwipeDown: _dismissCard,
                     )
