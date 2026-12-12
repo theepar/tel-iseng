@@ -639,11 +639,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                 userAgentPackageName: 'id.teliseng.tel_iseng',
                 tileProvider: _tileProvider,
               ),
-              if (widget.summary.safeRadiusKm > 0)
-                MagmaCoverageLayer(
-                  filter: HazardLayerFilter.all,
-                  selected: widget.summary,
-                ),
+              if (_cardVisible) HazardSelectionCircle(hazard: widget.summary),
               MarkerLayer(
                 rotate: true,
                 markers: [

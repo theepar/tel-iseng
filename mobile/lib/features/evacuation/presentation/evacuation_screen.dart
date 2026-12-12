@@ -157,21 +157,10 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                   ),
                 ],
               ),
-            if (hasActiveEvac &&
-                _selectedFilter == EvacuationFilter.safeDistance &&
-                selected.safeRadiusKm > 0)
-              CircleLayer(
-                circles: [
-                  CircleMarker(
-                    point: selected.center,
-                    radius: selected.safeRadiusKm * 1000,
-                    useRadiusInMeter: true,
-                    color: AppColors.iconRed.withValues(alpha: 0.14),
-                    borderColor: AppColors.iconRed.withValues(alpha: 0.55),
-                    borderStrokeWidth: 2,
-                  ),
-                ],
-              ),
+            if ((hasActiveEvac &&
+                    _selectedFilter == EvacuationFilter.safeDistance) ||
+                (_userPicked && selected != null))
+              HazardSelectionCircle(hazard: selected),
             MarkerLayer(
               rotate: true,
               markers: [

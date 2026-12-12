@@ -289,11 +289,8 @@ class _HomeScreenState extends State<HomeScreen>
               userAgentPackageName: 'id.teliseng.tel_iseng',
               tileProvider: _tileProvider,
             ),
-            MagmaCoverageLayer(
-              filter: _selectedLayer,
-              hazards: visibleHazards,
-              selected: selectedHazard,
-            ),
+            if (selectedHazard != null)
+              HazardSelectionCircle(hazard: selectedHazard),
             MagmaMapLayer(filter: _selectedLayer, onSelect: _selectPoint),
             MarkerLayer(
               rotate: true,

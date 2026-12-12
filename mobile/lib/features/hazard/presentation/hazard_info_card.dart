@@ -47,8 +47,14 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
   @override
   Widget build(BuildContext context) {
     final summary = widget.summary;
+    final screenHeight = MediaQuery.sizeOf(context).height;
     final maxDetailsHeight =
-        MediaQuery.sizeOf(context).height * (_isExpanded ? 0.64 : 0.48);
+        screenHeight *
+        switch (_stage) {
+          _CardStage.minimized => 0.18,
+          _CardStage.normal => 0.46,
+          _CardStage.expanded => 0.62,
+        };
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -175,15 +181,8 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                       color: AppColors.divider,
                     ),
                   ),
-                  AnimatedPadding(
-                    duration: Motion.selectionDuration,
-                    curve: Curves.easeOutCubic,
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      12,
-                      16,
-                      _isMinimized ? 14 : 6,
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                     child: Text(
                       prettyArea(summary.name),
                       style: const TextStyle(
@@ -193,25 +192,38 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                       ),
                     ),
                   ),
-                  _CardSection(
-                    visible: !_isMinimized,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: maxDetailsHeight),
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            HazardDetails(summary: summary),
-                            const SizedBox(height: 8),
-                            FreshnessBadge(
-                              fetchedAt: widget.fetchedAt,
-                              stale: widget.stale,
+                  AnimatedContainer(
+                    duration: Motion.selectionDuration,
+                    curve: Curves.easeOutCubic,
+                    constraints: BoxConstraints(maxHeight: maxDetailsHeight),
+                    child: SingleChildScrollView(
+                      physics: _isMinimized
+                          ? const NeverScrollableScrollPhysics()
+                          : null,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          HazardDetails(summary: summary),
+                          _CardSection(
+                            visible: !_isMinimized,
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 8),
+                                  FreshnessBadge(
+                                    fetchedAt: widget.fetchedAt,
+                                    stale: widget.stale,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  const MagmaAttribution(),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 4),
-                            const MagmaAttribution(),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
