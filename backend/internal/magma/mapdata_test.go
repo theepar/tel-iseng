@@ -109,6 +109,25 @@ func TestHistoryKeepsDetailAndDropsBadPoints(t *testing.T) {
 	}
 }
 
+func TestMapTakesRadiusOfQuietVolcanoFromReportList(t *testing.T) {
+	e := newEnv(t)
+	a := e.aggregator()
+	a.storeVolcanoes(ctx, []VolcanoLevel{{Code: "KLD", Level: 1}, {Code: "CIR", Level: 1}})
+	reports := []byte(`[{"gunung_api":{"code":"KLD"},"laporan_terakhir":{"rekomendasi":["Tidak memasuki kawah dalam radius 500 meter."]}},{"gunung_api":{"code":"CIR"},"laporan_terakhir":{"rekomendasi":"Waspada gas."}}]`)
+	if err := a.Cache.Put(ctx, keyFeed+"reports", reports, e.now.Add(feedFresh), e.now.Add(MapRetain)); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := a.Map(ctx)
+	if err != nil || len(data.Volcanoes) != 2 {
+		t.Fatalf("map = %+v %v", data, err)
+	}
+	stated, silent := data.Volcanoes[0].DangerRadiusKm, data.Volcanoes[1].DangerRadiusKm
+	if stated == nil || *stated != 0.5 || silent != nil {
+		t.Fatalf("radius: stated %v silent %v", stated, silent)
+	}
+}
+
 type calmVolcanoAPI struct{}
 
 func (calmVolcanoAPI) Get(_ context.Context, path string, _ url.Values) (any, error) {

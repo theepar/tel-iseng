@@ -170,9 +170,30 @@ func (a *Aggregator) refreshAdvisories(ctx context.Context) {
 	}
 }
 
+func (a *Aggregator) listedRadii(ctx context.Context) map[string]float64 {
+	radii := map[string]float64{}
+	e, err := a.Cache.Get(ctx, keyFeed+"reports")
+	var doc any
+	if err != nil || e == nil || json.Unmarshal(e.Value, &doc) != nil {
+		return radii
+	}
+	for _, m := range asList(doc) {
+		code := str(obj(m, []string{"gunung_api"}), keysCode)
+		text := plainText(recommendations(obj(m, []string{"laporan_terakhir"})))
+		if km, ok := geo.MaxRadiusKm(text); ok && code != "" {
+			radii[code] = km
+		}
+	}
+	return radii
+}
+
 func (a *Aggregator) fillRadii(ctx context.Context, levels []VolcanoLevel) {
+	listed := a.listedRadii(ctx)
 	for i := range levels {
 		v := &levels[i]
+		if km, ok := listed[v.Code]; ok && v.DangerRadiusKm == nil {
+			v.DangerRadiusKm = &km
+		}
 		if v.Level < 2 {
 			continue
 		}
