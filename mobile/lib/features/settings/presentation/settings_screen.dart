@@ -9,6 +9,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
 import 'usage_guide_screen.dart';
+import 'accessibility_screen.dart';
 
 class _EmergencyContact {
   const _EmergencyContact({
@@ -702,6 +703,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _QuickActionTile(
+              icon: Icons.accessibility_new,
+              title: AccessibilityScreen.title,
+              subtitle: 'Ukuran teks, buta warna, kontras, tombol besar',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AccessibilityScreen(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             _QuickActionTile(
               icon: Icons.menu_book_rounded,
               title: UsageGuideScreen.title,

@@ -14,6 +14,7 @@ import 'features/posko/presentation/posko_screen.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/widgets/tel_iseng_bottom_nav.dart';
 import 'core/motion/motion.dart';
+import 'core/accessibility/accessibility.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,7 @@ Future<void> main() async {
   );
   await AppData.init();
   Motion.instance.load(AppData.instance.store);
+  Accessibility.instance.load(AppData.instance.store);
   await _setupEvacTracker();
   runApp(const TelIsengApp());
 }
@@ -73,13 +75,15 @@ class TelIsengApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Motion.instance,
+      listenable: Listenable.merge([Motion.instance, Accessibility.instance]),
       child: const AppShell(),
       builder: (context, shell) => MaterialApp(
         navigatorKey: appNavigatorKey,
         title: AppStrings.appName,
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
+        theme: Accessibility.instance.theme(AppTheme.light),
+        builder: (context, child) =>
+            Accessibility.instance.apply(context, child!),
         themeAnimationDuration: Motion.d(const Duration(milliseconds: 160)),
         home: shell,
       ),
