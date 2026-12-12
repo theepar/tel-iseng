@@ -271,7 +271,7 @@ class _PressReleaseScreenState extends State<PressReleaseScreen> {
                 child = const Padding(
                   key: ValueKey('loading'),
                   padding: EdgeInsets.symmetric(vertical: 32),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: MotionSpinner()),
                 );
               } else if (snapshot.hasError) {
                 child = Column(

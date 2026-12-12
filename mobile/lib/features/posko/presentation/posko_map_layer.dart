@@ -6,6 +6,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/needs.dart';
+import '../../../core/motion/motion.dart';
 
 const poskoMarkerColor = Color(0xFF15803D);
 
@@ -37,32 +38,35 @@ class PoskoMapLayer extends StatelessWidget {
                 label: 'Posko ${f.name}',
                 child: GestureDetector(
                   onTap: () => onSelect(f),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: f.id == selectedId
-                          ? poskoMarkerColor
-                          : AppColors.surfaceWhite,
-                      shape: BoxShape.circle,
-                      border: Border.all(
+                  child: Pressable(
+                    scale: 0.85,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: f.id == selectedId
+                            ? poskoMarkerColor
+                            : AppColors.surfaceWhite,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: f.id == selectedId
+                              ? Colors.white
+                              : poskoMarkerColor,
+                          width: 2.5,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: AppColors.shadow,
+                            blurRadius: 8,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.home_work,
+                        size: 19,
                         color: f.id == selectedId
                             ? Colors.white
                             : poskoMarkerColor,
-                        width: 2.5,
                       ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.shadow,
-                          blurRadius: 8,
-                          offset: Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      Icons.home_work,
-                      size: 19,
-                      color: f.id == selectedId
-                          ? Colors.white
-                          : poskoMarkerColor,
                     ),
                   ),
                 ),

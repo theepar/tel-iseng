@@ -402,7 +402,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showNotice(SnackBar(content: Text(text)));
   }
 
   @override
@@ -466,7 +466,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
 
   Widget _body() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: MotionSpinner());
     }
     if (_loadFailed && _entries.isEmpty) {
       return _Centered(
@@ -489,7 +489,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
         final mine = e.tag == _myTag && _myTag.isNotEmpty;
         final latest = !_entries.skip(i + 1).any((o) => o.tag == e.tag);
         final point = latest ? _points[e.tag] : null;
-        return ForumBubble(
+        final bubble = ForumBubble(
           name: e.name,
           tag: e.tag,
           text: e.text,
@@ -505,6 +505,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
                   DateTime.fromMillisecondsSinceEpoch(e.createdAt * 1000),
                 ),
         );
+        return i >= _entries.length - 8 ? Reveal(child: bubble) : bubble;
       },
     );
   }
@@ -791,9 +792,12 @@ class ForumBubble extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: GestureDetector(
-              onTap: onTap,
-              child: _bubble(context, bg, fg, sub),
+            child: Pressable(
+              scale: 0.97,
+              child: GestureDetector(
+                onTap: onTap,
+                child: _bubble(context, bg, fg, sub),
+              ),
             ),
           ),
           if (onOpenMaps != null)

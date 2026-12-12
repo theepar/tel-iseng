@@ -175,7 +175,7 @@ class _UsageGuideScreenState extends State<UsageGuideScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              children: [
+              children: Reveal.list([
                 _Progress(done: done, total: total),
                 const SizedBox(height: 12),
                 TextField(
@@ -219,7 +219,7 @@ class _UsageGuideScreenState extends State<UsageGuideScreen> {
                       onDone: _setDone,
                       onWalk: () => _walk(topic),
                     ),
-              ],
+              ]),
             ),
           ),
         ),
@@ -262,7 +262,7 @@ class _Progress extends StatelessWidget {
               tween: Tween(end: total == 0 ? 0 : done / total),
               duration: Motion.d(const Duration(milliseconds: 350)),
               curve: Curves.easeOutCubic,
-              builder: (context, value, _) => LinearProgressIndicator(
+              builder: (context, value, _) => MotionProgressBar(
                 value: value,
                 minHeight: 8,
                 color: Colors.white,
@@ -483,7 +483,7 @@ class _WalkthroughState extends State<_Walkthrough> {
                 itemBuilder: (context, i) => SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
                   child: Column(
-                    children: [
+                    children: Reveal.list([
                       Container(
                         padding: const EdgeInsets.all(28),
                         decoration: BoxDecoration(
@@ -510,7 +510,7 @@ class _WalkthroughState extends State<_Walkthrough> {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                    ],
+                    ]),
                   ),
                 ),
               ),

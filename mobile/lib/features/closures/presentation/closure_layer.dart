@@ -6,6 +6,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../shared/widgets/place_card.dart';
+import '../../../core/motion/motion.dart';
 
 const closureColor = Color(0xFFC2410C);
 
@@ -54,26 +55,29 @@ class ClosureLayer extends StatelessWidget {
               label: closureKindLabel(c.kind),
               child: GestureDetector(
                 onTap: () => onSelect(c),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: c.id == selectedId ? Colors.white : closureColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: c.id == selectedId ? closureColor : Colors.white,
-                      width: 2,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: AppColors.shadow,
-                        blurRadius: 8,
-                        offset: Offset(0, 3),
+                child: Pressable(
+                  scale: 0.85,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: c.id == selectedId ? Colors.white : closureColor,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: c.id == selectedId ? closureColor : Colors.white,
+                        width: 2,
                       ),
-                    ],
-                  ),
-                  child: Icon(
-                    closureKindIcon(c.kind),
-                    size: 19,
-                    color: c.id == selectedId ? closureColor : Colors.white,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: AppColors.shadow,
+                          blurRadius: 8,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      closureKindIcon(c.kind),
+                      size: 19,
+                      color: c.id == selectedId ? closureColor : Colors.white,
+                    ),
                   ),
                 ),
               ),
@@ -123,39 +127,42 @@ class ClosurePeekCard extends StatelessWidget {
 Future<String?> showClosureKindSheet(BuildContext context) {
   return showModalBottomSheet<String>(
     context: context,
+    sheetAnimationStyle: Motion.instance.overlayStyle,
     useRootNavigator: true,
     backgroundColor: AppColors.surfaceWhite,
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
-              child: Text(
-                AppStrings.closureReportTitle,
-                style: TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+    builder: (context) => Reveal(
+      child: SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
+                child: Text(
+                  AppStrings.closureReportTitle,
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: Text(
-                AppStrings.closureReportHint,
-                style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Text(
+                  AppStrings.closureReportHint,
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                ),
               ),
-            ),
-            for (final kind in closureKinds)
-              ListTile(
-                leading: Icon(closureKindIcon(kind), color: closureColor),
-                title: Text(closureKindLabel(kind)),
-                onTap: () => Navigator.pop(context, kind),
-              ),
-          ],
+              for (final kind in closureKinds)
+                ListTile(
+                  leading: Icon(closureKindIcon(kind), color: closureColor),
+                  title: Text(closureKindLabel(kind)),
+                  onTap: () => Navigator.pop(context, kind),
+                ),
+            ],
+          ),
         ),
       ),
     ),

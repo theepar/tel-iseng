@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../../core/app_data.dart';
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/motion/motion.dart';
 
 class DeviceLocationLayer extends StatelessWidget {
   const DeviceLocationLayer({super.key});
@@ -59,7 +60,7 @@ Future<LatLng?> locateDevice(BuildContext context) async {
   if (data.gpsPosition == null) await data.setUseGps(true);
   final point = data.gpsPosition;
   if (point == null && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showNotice(
       const SnackBar(content: Text(AppStrings.deviceLocationUnavailable)),
     );
   }

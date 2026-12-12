@@ -5,12 +5,12 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
-import '../../../core/motion/motion.dart';
 import '../../../core/platform/maps_launcher.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/error_text.dart';
 import '../../../core/utils/needs.dart';
+import '../../../core/motion/motion.dart';
 
 class PoskoInfoSheet extends StatefulWidget {
   const PoskoInfoSheet({
@@ -211,7 +211,7 @@ class _PoskoInfoSheetState extends State<PoskoInfoSheet> {
         child: ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.only(top: 18, bottom: 16),
-          children: [
+          children: Reveal.list([
             const Center(
               child: CircleAvatar(
                 radius: 30,
@@ -294,6 +294,7 @@ class _PoskoInfoSheetState extends State<PoskoInfoSheet> {
               ),
             for (final (i, need) in _needs.indexed)
               CheckboxListTile(
+                key: Motion.toggleKey((i, need.done)),
                 dense: true,
                 controlAffinity: ListTileControlAffinity.leading,
                 value: need.done,
@@ -347,7 +348,7 @@ class _PoskoInfoSheetState extends State<PoskoInfoSheet> {
                   }
                 },
               ),
-          ],
+          ]),
         ),
       ),
     );

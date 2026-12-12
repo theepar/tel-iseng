@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +32,9 @@ class Motion extends ChangeNotifier with WidgetsBindingObserver {
 
   AnimationStyle? get overlayStyle =>
       enabled ? null : AnimationStyle.noAnimation;
+
+  static Key? toggleKey(Object value) =>
+      instance.enabled ? null : ValueKey(value);
 
   static Duration d(Duration base) => instance.enabled ? base : Duration.zero;
   static Duration get selectionDuration => d(const Duration(milliseconds: 180));
@@ -134,7 +138,7 @@ class FadeIndexedStack extends StatefulWidget {
 
 class _FadeIndexedStackState extends State<FadeIndexedStack>
     with SingleTickerProviderStateMixin {
-  static const Duration _duration = Duration(milliseconds: 180);
+  static const Duration _duration = Duration(milliseconds: 240);
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -145,6 +149,10 @@ class _FadeIndexedStackState extends State<FadeIndexedStack>
     parent: _controller,
     curve: Curves.easeOut,
   );
+  late final Animation<Offset> _slide = Tween(
+    begin: const Offset(0, 0.025),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
   @override
   void didUpdateWidget(FadeIndexedStack oldWidget) {
@@ -167,7 +175,10 @@ class _FadeIndexedStackState extends State<FadeIndexedStack>
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: _opacity,
-      child: IndexedStack(index: widget.index, children: widget.children),
+      child: SlideTransition(
+        position: _slide,
+        child: IndexedStack(index: widget.index, children: widget.children),
+      ),
     );
   }
 }
@@ -307,7 +318,7 @@ class VerticalDragFeedback extends StatelessWidget {
   );
 }
 
-class Reveal extends StatelessWidget {
+class Reveal extends StatefulWidget {
   const Reveal({
     super.key,
     required this.child,
@@ -322,29 +333,200 @@ class Reveal extends StatelessWidget {
   final bool animate;
 
   static const Duration _base = Duration(milliseconds: 260);
+  static const int _maxSteps = 6;
+  static const int _lazyLimit = 8;
+
+  static Duration _stagger(int index) =>
+      Duration(milliseconds: 45 * math.min(index, _maxSteps));
+
+  static List<Widget> list(List<Widget> children) => [
+    for (final (index, child) in children.indexed)
+      Reveal(
+        key: child.key == null ? null : ValueKey(child.key),
+        delay: _stagger(index),
+        child: child,
+      ),
+  ];
+
+  static Widget item(int index, Widget child) =>
+      index < _lazyLimit ? Reveal(delay: _stagger(index), child: child) : child;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> {
+  late final bool _animate = Motion.instance.enabled;
 
   @override
   Widget build(BuildContext context) {
-    if (!Motion.instance.enabled) return child;
-    final total = _base + delay;
+    if (!_animate) return widget.child;
+    final total = Reveal._base + widget.delay;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: animate ? 0 : 1, end: 1),
-      duration: total,
+      tween: Tween(begin: widget.animate ? 0 : 1, end: 1),
+      duration: Motion.d(total),
       curve: Interval(
-        delay.inMilliseconds / total.inMilliseconds,
+        widget.delay.inMilliseconds / total.inMilliseconds,
         1,
         curve: Curves.easeOutCubic,
       ),
-      child: child,
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, (1 - t) * offset),
-          child: child,
-        ),
-      ),
+      child: widget.child,
+      builder: (context, value, child) {
+        final t = Motion.instance.enabled ? value : 1.0;
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * widget.offset),
+            child: child,
+          ),
+        );
+      },
     );
   }
+}
+
+class MotionScope extends InheritedNotifier<Motion> {
+  MotionScope({super.key, required super.child})
+    : super(notifier: Motion.instance);
+
+  static void watch(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MotionScope>();
+}
+
+class MotionScrollBehavior extends MaterialScrollBehavior {
+  const MotionScrollBehavior({required this.animate});
+
+  final bool animate;
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) =>
+      animate ? super.buildOverscrollIndicator(context, child, details) : child;
+
+  @override
+  bool shouldNotify(MotionScrollBehavior oldDelegate) =>
+      oldDelegate.animate != animate;
+}
+
+class MotionSpinner extends StatelessWidget {
+  const MotionSpinner({super.key, this.strokeWidth = 4, this.color});
+
+  final double strokeWidth;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Motion.instance,
+    builder: (context, _) => Motion.instance.enabled
+        ? CircularProgressIndicator(strokeWidth: strokeWidth, color: color)
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Icon(
+              Icons.hourglass_top,
+              size: 32,
+              color: color ?? Theme.of(context).colorScheme.primary,
+            ),
+          ),
+  );
+}
+
+class MotionProgressBar extends StatelessWidget {
+  const MotionProgressBar({
+    super.key,
+    this.value,
+    this.minHeight = 4,
+    this.backgroundColor,
+    this.color,
+    this.valueColor,
+  });
+
+  final Color? color;
+  final double? value;
+  final double minHeight;
+  final Color? backgroundColor;
+  final Animation<Color?>? valueColor;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Motion.instance,
+    builder: (context, _) {
+      if (value != null || Motion.instance.enabled) {
+        return LinearProgressIndicator(
+          value: value,
+          minHeight: minHeight,
+          backgroundColor: backgroundColor,
+          color: color,
+          valueColor: valueColor,
+        );
+      }
+      final tint =
+          valueColor?.value ?? color ?? Theme.of(context).colorScheme.primary;
+      return SizedBox(
+        width: double.infinity,
+        height: minHeight,
+        child: ColoredBox(color: tint.withValues(alpha: 0.35)),
+      );
+    },
+  );
+}
+
+class MotionRefresh extends StatefulWidget {
+  const MotionRefresh({
+    super.key,
+    required this.onRefresh,
+    required this.child,
+  });
+
+  final RefreshCallback onRefresh;
+  final Widget child;
+
+  @override
+  State<MotionRefresh> createState() => _MotionRefreshState();
+}
+
+class _MotionRefreshState extends State<MotionRefresh> {
+  bool _busy = false;
+
+  Future<void> _refresh() async {
+    setState(() => _busy = true);
+    try {
+      await widget.onRefresh();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (Motion.instance.enabled) {
+      return RefreshIndicator(onRefresh: widget.onRefresh, child: widget.child);
+    }
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: RefreshIndicator.noSpinner(
+            onRefresh: _refresh,
+            child: widget.child,
+          ),
+        ),
+        if (_busy)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: MotionProgressBar(),
+          ),
+      ],
+    );
+  }
+}
+
+extension MotionNotice on ScaffoldMessengerState {
+  void showNotice(SnackBar bar) =>
+      showSnackBar(bar, snackBarAnimationStyle: Motion.instance.overlayStyle);
 }
 
 class MapCameraAnimator {

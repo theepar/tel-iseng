@@ -55,60 +55,64 @@ void showHazardLayerSheet({
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        AppStrings.mapLayerTitle,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryBlue,
+                  child: Reveal(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          AppStrings.mapLayerTitle,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryBlue,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        AppStrings.mapLayerSubtitle,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
+                        const SizedBox(height: 4),
+                        const Text(
+                          AppStrings.mapLayerSubtitle,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 18),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          _LayerFilterChip(
-                            icon: HazardKind.earthquake.icon,
-                            label: AppStrings.layerEarthquake,
-                            selected: current == HazardLayerFilter.earthquake,
-                            onTap: () =>
-                                selectLayer(HazardLayerFilter.earthquake),
-                          ),
-                          _LayerFilterChip(
-                            icon: HazardKind.volcano.icon,
-                            label: AppStrings.layerVolcano,
-                            selected: current == HazardLayerFilter.volcano,
-                            onTap: () => selectLayer(HazardLayerFilter.volcano),
-                          ),
-                          _LayerFilterChip(
-                            icon: HazardKind.landslide.icon,
-                            label: AppStrings.layerLandslide,
-                            selected: current == HazardLayerFilter.landslide,
-                            onTap: () =>
-                                selectLayer(HazardLayerFilter.landslide),
-                          ),
-                          _LayerFilterChip(
-                            icon: HazardKind.tsunami.icon,
-                            label: AppStrings.layerTsunami,
-                            selected: current == HazardLayerFilter.tsunami,
-                            onTap: () => selectLayer(HazardLayerFilter.tsunami),
-                          ),
-                        ],
-                      ),
-                    ],
+                        const SizedBox(height: 18),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            _LayerFilterChip(
+                              icon: HazardKind.earthquake.icon,
+                              label: AppStrings.layerEarthquake,
+                              selected: current == HazardLayerFilter.earthquake,
+                              onTap: () =>
+                                  selectLayer(HazardLayerFilter.earthquake),
+                            ),
+                            _LayerFilterChip(
+                              icon: HazardKind.volcano.icon,
+                              label: AppStrings.layerVolcano,
+                              selected: current == HazardLayerFilter.volcano,
+                              onTap: () =>
+                                  selectLayer(HazardLayerFilter.volcano),
+                            ),
+                            _LayerFilterChip(
+                              icon: HazardKind.landslide.icon,
+                              label: AppStrings.layerLandslide,
+                              selected: current == HazardLayerFilter.landslide,
+                              onTap: () =>
+                                  selectLayer(HazardLayerFilter.landslide),
+                            ),
+                            _LayerFilterChip(
+                              icon: HazardKind.tsunami.icon,
+                              label: AppStrings.layerTsunami,
+                              selected: current == HazardLayerFilter.tsunami,
+                              onTap: () =>
+                                  selectLayer(HazardLayerFilter.tsunami),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

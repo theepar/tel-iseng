@@ -61,7 +61,7 @@ class _PoskoScreenState extends State<PoskoScreen> {
     );
     if (posko == null || !mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text(AppStrings.editorCreated)));
+        .showNotice(const SnackBar(content: Text(AppStrings.editorCreated)));
     await _loadMine();
     if (!mounted) return;
     _openForum(
@@ -147,7 +147,7 @@ class _PoskoScreenState extends State<PoskoScreen> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showNotice(SnackBar(content: Text(text)));
   }
 
   double _km(LatLng a) =>
@@ -187,7 +187,7 @@ class _PoskoScreenState extends State<PoskoScreen> {
           child: Divider(height: 1, thickness: 1, color: AppColors.divider),
         ),
       ),
-      body: RefreshIndicator(
+      body: MotionRefresh(
         onRefresh: () async {
           await Future.wait([_data.refresh(), _loadMine()]);
         },
@@ -195,22 +195,27 @@ class _PoskoScreenState extends State<PoskoScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
-            const Text(
-              AppStrings.poskoIntro,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: AppColors.textMuted,
+            const Reveal(
+              child: Text(
+                AppStrings.poskoIntro,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: AppColors.textMuted,
+                ),
               ),
             ),
             const SizedBox(height: 14),
             const EvacTripCard(),
-            SizedBox(
-              height: 48,
-              child: FilledButton.icon(
-                onPressed: _create,
-                icon: const Icon(Icons.add_location_alt_outlined),
-                label: const Text(AppStrings.poskoCreate),
+            Reveal(
+              delay: const Duration(milliseconds: 60),
+              child: SizedBox(
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: _create,
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: const Text(AppStrings.poskoCreate),
+                ),
               ),
             ),
             if (_mine.isNotEmpty) ...[
@@ -239,7 +244,7 @@ class _PoskoScreenState extends State<PoskoScreen> {
             const _Heading(AppStrings.poskoNearbyTitle),
             const SizedBox(height: 10),
             if (others.isEmpty && _mine.isEmpty)
-              const _Empty()
+              const Reveal(delay: Duration(milliseconds: 120), child: _Empty())
             else
               for (final (:forum, :km) in others) ...[
                 Reveal(

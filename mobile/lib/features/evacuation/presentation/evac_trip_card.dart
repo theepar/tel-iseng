@@ -6,6 +6,7 @@ import 'evacuation_navigation_screen.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../posko/presentation/posko_forum_screen.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/motion/motion.dart';
 
 String evacStageLabel(EvacStage stage) => switch (stage) {
   EvacStage.start => AppStrings.tripStageStart,
@@ -192,7 +193,7 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
+            child: MotionProgressBar(
               value: trip.hasFix || arrived ? trip.progress : null,
               minHeight: 8,
               backgroundColor: const Color(0xFFE5EDF8),

@@ -25,7 +25,7 @@ Future<void> openMagmaLink(BuildContext context, String link) async {
   final messenger = ScaffoldMessenger.of(context);
   if (await openWebLink(link)) return;
   await Clipboard.setData(ClipboardData(text: link));
-  messenger.showSnackBar(
+  messenger.showNotice(
     const SnackBar(content: Text(AppStrings.magmaLinkCopied)),
   );
 }
@@ -772,7 +772,7 @@ class _NetworkPicture extends StatelessWidget {
           ? child
           : const ColoredBox(
               color: Color(0xFFF1F5F9),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Center(child: MotionSpinner(strokeWidth: 2)),
             ),
       errorBuilder: (_, _, _) => const ColoredBox(
         color: Color(0xFFF1F5F9),

@@ -325,21 +325,24 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final event = items[index];
-                return _DisasterEventCard(
-                  event: event,
-                  onTap: () {
-                    if (!event.hasLocation) {
-                      _showDetail(context, event);
-                      return;
-                    }
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => _DisasterEventMapScreen(
-                          summary: event.toHazardSummary(),
+                return Reveal.item(
+                  index,
+                  _DisasterEventCard(
+                    event: event,
+                    onTap: () {
+                      if (!event.hasLocation) {
+                        _showDetail(context, event);
+                        return;
+                      }
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => _DisasterEventMapScreen(
+                            summary: event.toHazardSummary(),
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 );
               },
             ),
@@ -657,7 +660,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              interactionOptions: MapCompass.interactions,
+              interactionOptions: MapCompass.interactionsFor(context),
               initialCenter: widget.summary.center,
               onTap: (_, _) => _dismissCard(),
               initialZoom: 12.0,

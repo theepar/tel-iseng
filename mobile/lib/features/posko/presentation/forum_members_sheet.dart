@@ -11,6 +11,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/error_text.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/motion/motion.dart';
 
 class ForumMembersSheet extends StatefulWidget {
   const ForumMembersSheet({
@@ -151,6 +152,7 @@ class _ForumMembersSheetState extends State<ForumMembersSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: SwitchListTile(
+                  key: Motion.toggleKey(_sharing),
                   contentPadding: EdgeInsets.zero,
                   title: const Text(AppStrings.forumShareLocation),
                   subtitle: const Text(AppStrings.forumShareWarning),
@@ -194,7 +196,7 @@ class _ForumMembersSheetState extends State<ForumMembersSheet> {
             else if (members == null)
               const Padding(
                 padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: MotionSpinner()),
               )
             else if (items.isEmpty)
               const Padding(
@@ -214,10 +216,13 @@ class _ForumMembersSheetState extends State<ForumMembersSheet> {
                     itemCount: items.length,
                     separatorBuilder: (_, _) =>
                         const Divider(height: 1, indent: 56),
-                    itemBuilder: (context, i) => ForumMemberTile(
-                      member: items[i],
-                      from: _data.location.position,
-                      onOpenMaps: () => _openMaps(items[i]),
+                    itemBuilder: (context, i) => Reveal.item(
+                      i,
+                      ForumMemberTile(
+                        member: items[i],
+                        from: _data.location.position,
+                        onOpenMaps: () => _openMaps(items[i]),
+                      ),
                     ),
                   ),
                 ),

@@ -127,7 +127,7 @@ class _EvacuationNavigationScreenState
   }
 
   void _markSafeAtShelter() {
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showNotice(
       const SnackBar(
         content: Text(AppStrings.activeNavMarkedSafeMsg),
         duration: Duration(seconds: 2),
@@ -192,7 +192,7 @@ class _EvacuationNavigationScreenState
                     : route.name);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: Reveal.list([
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: SizedBox(
@@ -248,7 +248,7 @@ class _EvacuationNavigationScreenState
                   ),
                   const SizedBox(height: 8),
                 ],
-              ],
+              ]),
             );
           },
         ),
@@ -456,7 +456,7 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
         FlutterMap(
           mapController: _controller,
           options: MapOptions(
-            interactionOptions: MapCompass.interactions,
+            interactionOptions: MapCompass.interactionsFor(context),
             initialCenter: points.firstOrNull ?? AppData.instance.userPosition,
             initialZoom: 14,
             initialCameraFit: points.length < 2

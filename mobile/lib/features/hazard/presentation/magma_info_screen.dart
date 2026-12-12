@@ -35,6 +35,7 @@ class MagmaInfoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
+      animationDuration: Motion.instance.enabled ? null : Duration.zero,
       length: MagmaSection.values.length,
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
@@ -125,9 +126,9 @@ class _SectionListState extends State<_SectionList>
     final items = _feed.items;
     final groups = _groups(items);
     if (items.isEmpty && _loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: MotionSpinner());
     }
-    return RefreshIndicator(
+    return MotionRefresh(
       onRefresh: _load,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),

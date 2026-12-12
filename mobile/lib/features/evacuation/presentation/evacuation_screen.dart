@@ -135,7 +135,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            interactionOptions: MapCompass.interactions,
+            interactionOptions: MapCompass.interactionsFor(context),
             initialCenter: AppData.instance.mapCenter,
             initialZoom: _initialZoom,
             minZoom: _minZoom,
@@ -224,7 +224,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           right: 16,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+            children: Reveal.list([
               _TopFilterPill(
                 label: AppStrings.evacuationPillRoute,
                 selected: _selectedFilter == EvacuationFilter.route,
@@ -246,7 +246,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                 onTap: () =>
                     setState(() => _selectedFilter = EvacuationFilter.shelter),
               ),
-            ],
+            ]),
           ),
         ),
         Positioned(

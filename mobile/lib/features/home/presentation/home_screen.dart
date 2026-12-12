@@ -58,8 +58,16 @@ class _HomeScreenState extends State<HomeScreen>
   static const double _maxZoom = 18.0;
   static const double _initialZoom = 9.8;
 
-  late final MapOptions _options = MapOptions(
-    interactionOptions: MapCompass.interactions,
+  late MapOptions _options;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _options = _buildOptions(MapCompass.interactionsFor(context));
+  }
+
+  MapOptions _buildOptions(InteractionOptions interactions) => MapOptions(
+    interactionOptions: interactions,
     initialCenter: AppData.instance.gpsPosition ?? AppData.instance.mapCenter,
     initialZoom: _initialZoom,
     minZoom: _minZoom,
@@ -152,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _toast(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showNotice(SnackBar(content: Text(text)));
   }
 
   Future<void> _reportClosure(LatLng point) async {
@@ -356,7 +364,7 @@ class _HomeScreenState extends State<HomeScreen>
           left: 14,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+            children: Reveal.list([
               _MapPill(
                 icon: _pickingClosure ? Icons.close : Icons.add_road,
                 label: _pickingClosure
@@ -394,7 +402,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
               ],
-            ],
+            ]),
           ),
         ),
         Positioned(

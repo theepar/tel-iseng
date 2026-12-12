@@ -27,6 +27,7 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       splashFactory: Motion.instance.enabled ? null : NoSplash.splashFactory,
+      highlightColor: Motion.instance.enabled ? null : Colors.transparent,
       filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
       outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
       textButtonTheme: TextButtonThemeData(style: buttonStyle),

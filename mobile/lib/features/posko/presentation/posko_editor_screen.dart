@@ -278,7 +278,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
+          children: Reveal.list([
             _section(AppStrings.editorLocationTitle),
             const SizedBox(height: 4),
             const Text(
@@ -357,7 +357,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
+                        child: MotionSpinner(
                           strokeWidth: 2.2,
                           color: Colors.white,
                         ),
@@ -366,7 +366,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
                 label: const Text(AppStrings.editorSubmit),
               ),
             ),
-          ],
+          ]),
         ),
       ),
     );
@@ -407,7 +407,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
             FlutterMap(
               mapController: _mapController,
               options: MapOptions(
-                interactionOptions: MapCompass.interactions,
+                interactionOptions: MapCompass.interactionsFor(context),
                 initialCenter: point ?? _data.mapCenter,
                 initialZoom: point == null ? 10.5 : 15,
                 minZoom: 8,

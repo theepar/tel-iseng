@@ -98,8 +98,11 @@ class TelIsengApp extends StatelessWidget {
         title: AppStrings.appName,
         debugShowCheckedModeBanner: false,
         theme: Accessibility.instance.theme(AppTheme.light),
+        scrollBehavior: MotionScrollBehavior(animate: Motion.instance.enabled),
         builder: (context, child) {
-          final navigator = Accessibility.instance.apply(context, child!);
+          final navigator = MotionScope(
+            child: Accessibility.instance.apply(context, child!),
+          );
           return initialize == null
               ? navigator
               : StartupGate(initialize: initialize!, child: navigator);

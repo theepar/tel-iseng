@@ -104,7 +104,7 @@ class AccessibilityScreen extends StatelessWidget {
           final active = _activeCount();
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-            children: [
+            children: Reveal.list([
               const _Preview(),
               _Section(
                 icon: Icons.visibility_outlined,
@@ -218,7 +218,7 @@ class AccessibilityScreen extends StatelessWidget {
                         label: Text('Kembalikan ke awal ($active aktif)'),
                       ),
               ),
-            ],
+            ]),
           );
         },
       ),
@@ -440,6 +440,7 @@ class _Toggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SwitchListTile(
+    key: Motion.toggleKey((title, value)),
     contentPadding: EdgeInsets.zero,
     title: Text(title),
     subtitle: Text(subtitle),

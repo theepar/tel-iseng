@@ -146,7 +146,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
     final tracker = EvacTracker.instance;
     final access = await _data.location.request();
     if (access != LocationAccess.granted) {
-      messenger.showSnackBar(
+      messenger.showNotice(
         SnackBar(
           content: const Text(AppStrings.tripNeedLocation),
           action: SnackBarAction(
@@ -180,11 +180,11 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
             ),
           );
         }
-        messenger.showSnackBar(
+        messenger.showNotice(
           const SnackBar(content: Text(AppStrings.tripStarted)),
         );
         if (caps != null && !caps.notificationsEnabled) {
-          messenger.showSnackBar(
+          messenger.showNotice(
             SnackBar(
               content: const Text(AppStrings.tripNeedNotifications),
               duration: const Duration(seconds: 8),
@@ -195,7 +195,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
             ),
           );
         } else if (caps != null && caps.needsPromotedHint) {
-          messenger.showSnackBar(
+          messenger.showNotice(
             SnackBar(
               content: const Text(AppStrings.tripPromotedHint),
               duration: const Duration(seconds: 8),
@@ -207,11 +207,11 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
           );
         }
       case EvacStartResult.noLocationPermission:
-        messenger.showSnackBar(
+        messenger.showNotice(
           const SnackBar(content: Text(AppStrings.tripNeedLocation)),
         );
       case EvacStartResult.notificationsDisabled:
-        messenger.showSnackBar(
+        messenger.showNotice(
           SnackBar(
             content: const Text(AppStrings.tripNeedNotifications),
             action: SnackBarAction(
@@ -221,11 +221,11 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
           ),
         );
       case EvacStartResult.unsupported:
-        messenger.showSnackBar(
+        messenger.showNotice(
           const SnackBar(content: Text(AppStrings.tripUnsupported)),
         );
       case EvacStartResult.failed:
-        messenger.showSnackBar(
+        messenger.showNotice(
           const SnackBar(content: Text(AppStrings.tripStartFailed)),
         );
     }
@@ -259,7 +259,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
     return ListView(
       controller: widget.scrollController,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-      children: [
+      children: Reveal.list([
         Center(
           child: Container(
             width: 40,
@@ -322,7 +322,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
               padding: EdgeInsets.symmetric(vertical: 28),
               child: Column(
                 children: [
-                  CircularProgressIndicator(),
+                  MotionSpinner(),
                   SizedBox(height: 10),
                   Text(
                     AppStrings.routeLoading,
@@ -345,14 +345,14 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
             const _Notice(text: AppStrings.routeOfflineCached),
           if (advice != null) ..._results(advice),
         ],
-      ],
+      ]),
     );
   }
 
   List<Widget> _results(RouteAdvice advice) {
     final out = <Widget>[];
     if (_loading) {
-      out.add(const LinearProgressIndicator(minHeight: 2));
+      out.add(const MotionProgressBar(minHeight: 2));
       out.add(const SizedBox(height: 8));
     }
     for (final w in advice.warnings) {

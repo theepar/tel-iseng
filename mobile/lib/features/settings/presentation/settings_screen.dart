@@ -176,7 +176,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showNotice(
       SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
     );
   }
@@ -731,7 +731,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+          children: Reveal.list([
             _QuickActionTile(
               icon: Icons.accessibility_new,
               title: AccessibilityScreen.title,
@@ -794,7 +794,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ? _buildAlarmTab()
                   : _buildChecklistTab(),
             ),
-          ],
+          ]),
         ),
       ),
     );
@@ -1058,7 +1058,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
+            child: MotionProgressBar(
               value: _checklist.isEmpty
                   ? 0
                   : completedCount / _checklist.length,
@@ -1122,6 +1122,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 for (var i = 0; i < _checklist.length; i++)
                   CheckboxListTile(
+                    key: Motion.toggleKey((i, _checklist[i].checked)),
                     contentPadding: EdgeInsets.zero,
                     activeColor: AppColors.primaryBlue,
                     value: _checklist[i].checked,
@@ -1175,6 +1176,7 @@ class _ScheduleOption extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: RadioListTile<SimulationSchedule>(
+          key: Motion.toggleKey((option, selected)),
           value: option,
           selected: selected,
           activeColor: accent,
@@ -1274,6 +1276,7 @@ class _SwitchSettingRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Switch(
+          key: Motion.toggleKey(value),
           value: value,
           activeThumbColor: Colors.white,
           activeTrackColor: AppColors.primaryBlue,

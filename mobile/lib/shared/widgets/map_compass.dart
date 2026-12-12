@@ -21,6 +21,15 @@ class MapCompass extends StatefulWidget {
     flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
   );
 
+  static InteractionOptions interactionsFor(BuildContext context) {
+    MotionScope.watch(context);
+    if (Motion.instance.enabled) return interactions;
+    return InteractionOptions(
+      flags: interactions.flags & ~InteractiveFlag.flingAnimation,
+      doubleTapZoomDuration: Duration.zero,
+    );
+  }
+
   @override
   State<MapCompass> createState() => _MapCompassState();
 }

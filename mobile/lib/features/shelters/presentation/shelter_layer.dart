@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/error_text.dart';
 import '../../../core/utils/format.dart';
 import '../../../shared/widgets/place_card.dart';
+import '../../../core/motion/motion.dart';
 
 const shelterColor = Color(0xFF4338CA);
 
@@ -63,16 +64,19 @@ class _ShelterLayerState extends State<ShelterLayer> {
                 label: s.name,
                 child: GestureDetector(
                   onTap: () => widget.onSelect(s),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: s.id == selectedId ? shelterColor : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: shelterColor, width: 2),
-                    ),
-                    child: Icon(
-                      shelterIcon(s.type),
-                      size: 16,
-                      color: s.id == selectedId ? Colors.white : shelterColor,
+                  child: Pressable(
+                    scale: 0.85,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: s.id == selectedId ? shelterColor : Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: shelterColor, width: 2),
+                      ),
+                      child: Icon(
+                        shelterIcon(s.type),
+                        size: 16,
+                        color: s.id == selectedId ? Colors.white : shelterColor,
+                      ),
                     ),
                   ),
                 ),
