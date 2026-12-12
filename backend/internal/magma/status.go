@@ -23,6 +23,7 @@ const (
 	keyVarAttempt    = "var_attempt:"
 	StatusFresh      = 3 * time.Minute
 	VarFresh         = 10 * time.Minute
+	pollSlack        = 5 * time.Second
 
 	Retain = 24 * time.Hour
 
@@ -88,7 +89,7 @@ func (a *Aggregator) refresh(ctx context.Context) (*Status, error) {
 	if a.PollEvery == 0 {
 		interval = StatusFresh
 	}
-	allowed, err := a.Cache.reserve(ctx, keyStatusAttempt, interval)
+	allowed, err := a.Cache.reserve(ctx, keyStatusAttempt, interval-pollSlack)
 	if err != nil || !allowed {
 		return nil, err
 	}

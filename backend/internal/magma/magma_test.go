@@ -406,3 +406,24 @@ func TestPurgeKeepsToken(t *testing.T) {
 		t.Fatal("token must survive the purge")
 	}
 }
+
+func TestPollTickRefreshesEveryInterval(t *testing.T) {
+	e := newEnv(t)
+	a := e.aggregator()
+	a.PollEvery = 3 * time.Minute
+	start := e.now.Add(500 * time.Millisecond)
+	e.now = start
+	if st, err := a.refresh(ctx); err != nil || st == nil {
+		t.Fatalf("first poll: %+v %v", st, err)
+	}
+
+	e.now = start.Add(time.Minute)
+	if st, err := a.refresh(ctx); err != nil || st != nil {
+		t.Fatalf("early poll must be skipped: %+v %v", st, err)
+	}
+
+	e.now = start.Add(a.PollEvery - 100*time.Millisecond)
+	if st, err := a.refresh(ctx); err != nil || st == nil {
+		t.Fatalf("next tick must refresh: %+v %v", st, err)
+	}
+}
