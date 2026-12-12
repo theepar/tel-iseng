@@ -8,6 +8,7 @@ import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../hazard/presentation/hazard_pin.dart';
+import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
@@ -40,8 +41,6 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   HazardLayerFilter _selectedHazardLayer = HazardLayerFilter.all;
   HazardSummary? _selectedHazard = AppData.instance.evacuationTarget;
   bool _userDismissed = false;
-  double _dragOffsetY = 0;
-  bool _draggingCard = false;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
@@ -84,11 +83,16 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   }
 
   void _selectHazard(HazardSummary hazard) {
-    setState(() {
-      _selectedHazard = hazard;
-      _dragOffsetY = 0;
-    });
+    setState(() => _selectedHazard = hazard);
     _camera.moveTo(hazard.center, 11.8);
+  }
+
+  void _dismissCard() {
+    if (_selectedHazard == null) return;
+    setState(() {
+      _selectedHazard = null;
+      _userDismissed = true;
+    });
   }
 
   void _zoomBy(double delta) =>
@@ -123,15 +127,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
             initialZoom: _initialZoom,
             minZoom: _minZoom,
             maxZoom: _maxZoom,
-            onTap: (_, _) {
-              if (_selectedHazard != null) {
-                setState(() {
-                  _selectedHazard = null;
-                  _userDismissed = true;
-                  _dragOffsetY = 0;
-                });
-              }
-            },
+            onTap: (_, _) => _dismissCard(),
           ),
           children: [
             TileLayer(
@@ -334,84 +330,65 @@ class _EvacuationScreenState extends State<EvacuationScreen>
             ),
           ),
         ),
-        if (selected != null)
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragStart: (_) => setState(() => _draggingCard = true),
-              onVerticalDragUpdate: (details) {
-                setState(() {
-                  _dragOffsetY = (_dragOffsetY + details.delta.dy).clamp(
-                    0.0,
-                    220.0,
-                  );
-                });
-              },
-              onVerticalDragEnd: (details) {
-                final velocity = details.primaryVelocity ?? 0;
-                setState(() {
-                  _draggingCard = false;
-                  if (_dragOffsetY > 48 || velocity > 150) {
-                    _selectedHazard = null;
-                    _userDismissed = true;
-                  }
-                  _dragOffsetY = 0;
-                });
-              },
-              onVerticalDragCancel: () => setState(() {
-                _draggingCard = false;
-                _dragOffsetY = 0;
-              }),
-              child: VerticalDragFeedback(
-                offset: _dragOffsetY,
-                dragging: _draggingCard,
-                child: !hasActiveEvac
-                    ? _NoEvacuationRequiredCard(hazard: selected)
-                    : _selectedFilter == EvacuationFilter.safeDistance
-                    ? _SafeDistanceGpsCard(
-                        hazardName: selected.name,
-                        distanceKm: gps == null
-                            ? null
-                            : _distanceToSelectedKm(selected, gps),
-                        safeRadiusKm: selected.safeRadiusKm,
-                        userPosition: gps,
-                        onStartNavigation: canNavigate
-                            ? _startNavigation
-                            : null,
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _EvacuationMetricsCard(
-                            timeValue: selected.evacTime ?? '—',
-                            distanceValue: selected.evacDistance ?? '—',
-                            capacityValue: selected.evacCapacity ?? '—',
-                          ),
-                          const SizedBox(height: 10),
-                          _EvacuationRouteCard(
-                            title: _selectedFilter == EvacuationFilter.shelter
-                                ? AppStrings.evacuationShelterCardTitle
-                                : AppStrings.evacuationCardTitle,
-                            address:
-                                selected.shelterAddress ??
-                                'Belum ada titik evakuasi terverifikasi.',
-                            routeNote:
-                                selected.routeNote ??
-                                (gps == null
-                                    ? AppStrings.tripNeedLocation
-                                    : 'Ikuti arahan petugas setempat.'),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 16,
+          child: MapCardTransition(
+            child: selected == null
+                ? null
+                : MapCardDrag(
+                    key: ValueKey((
+                      selected.name,
+                      selected.center,
+                      hasActiveEvac ? _selectedFilter : null,
+                    )),
+                    onDismiss: _dismissCard,
+                    child: !hasActiveEvac
+                        ? _NoEvacuationRequiredCard(hazard: selected)
+                        : _selectedFilter == EvacuationFilter.safeDistance
+                        ? _SafeDistanceGpsCard(
+                            hazardName: selected.name,
+                            distanceKm: gps == null
+                                ? null
+                                : _distanceToSelectedKm(selected, gps),
+                            safeRadiusKm: selected.safeRadiusKm,
+                            userPosition: gps,
                             onStartNavigation: canNavigate
                                 ? _startNavigation
                                 : null,
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _EvacuationMetricsCard(
+                                timeValue: selected.evacTime ?? '—',
+                                distanceValue: selected.evacDistance ?? '—',
+                                capacityValue: selected.evacCapacity ?? '—',
+                              ),
+                              const SizedBox(height: 10),
+                              _EvacuationRouteCard(
+                                title:
+                                    _selectedFilter == EvacuationFilter.shelter
+                                    ? AppStrings.evacuationShelterCardTitle
+                                    : AppStrings.evacuationCardTitle,
+                                address:
+                                    selected.shelterAddress ??
+                                    'Belum ada titik evakuasi terverifikasi.',
+                                routeNote:
+                                    selected.routeNote ??
+                                    (gps == null
+                                        ? AppStrings.tripNeedLocation
+                                        : 'Ikuti arahan petugas setempat.'),
+                                onStartNavigation: canNavigate
+                                    ? _startNavigation
+                                    : null,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-              ),
-            ),
+                  ),
           ),
+        ),
       ],
     );
   }

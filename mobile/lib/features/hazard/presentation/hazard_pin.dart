@@ -109,8 +109,9 @@ class _HazardPinState extends State<HazardPin>
                 ),
               ),
             AnimatedScale(
-              scale: widget.selected ? 1.16 : 1.0,
-              duration: Motion.d(const Duration(milliseconds: 160)),
+              scale: widget.selected ? 1.18 : 1.0,
+              duration: Motion.d(const Duration(milliseconds: 240)),
+              curve: Curves.easeOutCubic,
               child: Container(
                 width: 40,
                 height: 40,
@@ -121,8 +122,12 @@ class _HazardPinState extends State<HazardPin>
                     color: widget.selected ? Colors.white : color,
                     width: 2.5,
                   ),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
+                      color: color.withValues(alpha: widget.selected ? 0.16 : 0),
+                      spreadRadius: widget.selected ? 5 : 0,
+                    ),
+                    const BoxShadow(
                       color: AppColors.shadow,
                       blurRadius: 8,
                       offset: Offset(0, 3),

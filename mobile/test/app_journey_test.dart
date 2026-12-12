@@ -18,7 +18,10 @@ void main() {
     await tester.pumpWidget(const TelIsengApp());
 
     expect(find.text(AppStrings.osmAttribution), findsOneWidget);
-    expect(find.bySemanticsLabel(AppStrings.deviceLocationLabel), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(AppStrings.deviceLocationLabel),
+      findsOneWidget,
+    );
 
     // Initially shows the latest hazard card (Gunung Merapi)
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
@@ -27,30 +30,26 @@ void main() {
     expect(find.text(_merapi), findsOneWidget);
     expect(find.text(AppStrings.feltButtonLabel), findsNothing);
 
-    // Swipe up on the card to reveal "Saya juga merasakannya"
-    await tester.fling(
-      find.text(_merapi),
-      const Offset(0, -160),
-      800,
-    );
+    expect(find.text(AppStrings.magmaAttribution), findsNothing);
+
+    // Swipe up on the small card to reveal details
+    await tester.fling(find.text(_merapi), const Offset(0, -160), 800);
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.magmaAttribution), findsOneWidget);
+    expect(find.text(AppStrings.feltButtonLabel), findsNothing);
+
+    // Swipe up again to reveal "Saya juga merasakannya"
+    await tester.fling(find.text(_merapi), const Offset(0, -160), 800);
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.feltButtonLabel), findsOneWidget);
 
     // Swipe down once to collapse felt button, swipe down again to minimize (not disappear)
-    await tester.fling(
-      find.text(_merapi),
-      const Offset(0, 200),
-      800,
-    );
+    await tester.fling(find.text(_merapi), const Offset(0, 200), 800);
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.feltButtonLabel), findsNothing);
     expect(find.text(_merapi), findsOneWidget);
 
-    await tester.fling(
-      find.text(_merapi),
-      const Offset(0, 200),
-      800,
-    );
+    await tester.fling(find.text(_merapi), const Offset(0, 200), 800);
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
     expect(find.text(_merapi), findsOneWidget);
@@ -64,11 +63,7 @@ void main() {
     expect(find.text(AppStrings.magmaAttribution), findsOneWidget);
 
     // Swipe down again so map controls are clear in the 800x600 test viewport
-    await tester.fling(
-      find.text(_merapi),
-      const Offset(0, 200),
-      800,
-    );
+    await tester.fling(find.text(_merapi), const Offset(0, 200), 800);
     await tester.pumpAndSettle();
 
     expect(find.text(AppStrings.navHome), findsOneWidget);
@@ -88,7 +83,10 @@ void main() {
 
     await tester.tap(find.text(AppStrings.navEvacuation));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel(AppStrings.deviceLocationLabel), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(AppStrings.deviceLocationLabel),
+      findsOneWidget,
+    );
     expect(find.text(AppStrings.evacuationShelterCardTitle), findsOneWidget);
     expect(find.text(AppStrings.evacuationStartButton), findsOneWidget);
     expect(find.text('93 mnt'), findsOneWidget);
@@ -99,16 +97,19 @@ void main() {
 
     await tester.tap(find.text(AppStrings.evacuationPillSafeDistance));
     await tester.pump();
-    expect(
-      find.textContaining(AppStrings.safeDistanceTitle),
-      findsOneWidget,
-    );
+    expect(find.textContaining(AppStrings.safeDistanceTitle), findsOneWidget);
     expect(find.text(AppStrings.safeDistanceAutoGps), findsOneWidget);
     expect(find.text(AppStrings.tripNeedLocation), findsNothing);
 
     await tester.tap(find.text(AppStrings.evacuationPillRoute));
     await tester.pump();
     expect(find.text(AppStrings.evacuationCardTitle), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(
+      find.text(AppStrings.evacuationStartButton).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text(AppStrings.evacuationStartButton));
     await tester.pumpAndSettle();
@@ -166,6 +167,15 @@ void main() {
     await tester.tap(find.text(_merapi));
     await tester.pumpAndSettle();
     expect(find.text('Level III'), findsWidgets);
+
+    await tester.tapAt(const Offset(90, 145));
+    // FlutterMap waits for a possible double tap before dispatching onTap.
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.metricTimeLabel), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Pinpoint $_merapi'));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();

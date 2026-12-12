@@ -9,6 +9,7 @@ import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
 import '../../hazard/presentation/hazard_pin.dart';
+import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
@@ -525,6 +526,11 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
 
   final MapController _mapController = MapController();
   late final _camera = MapCameraAnimator(_mapController, this);
+  bool _cardVisible = true;
+
+  void _dismissCard() {
+    if (_cardVisible) setState(() => _cardVisible = false);
+  }
 
   void _zoomBy(double delta) => _camera.zoomBy(delta, min: 4, max: 18);
 
@@ -547,6 +553,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
             options: MapOptions(
               interactionOptions: MapCompass.interactions,
               initialCenter: widget.summary.center,
+              onTap: (_, _) => _dismissCard(),
               initialZoom: 12.0,
               minZoom: 4.0,
               maxZoom: 18.0,
@@ -564,9 +571,19 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                     point: widget.summary.center,
                     width: 68,
                     height: 68,
-                    child: HazardPin(
-                      hazard: widget.summary,
-                      selected: true,
+                    child: Semantics(
+                      button: true,
+                      label: 'Pinpoint ${widget.summary.name}',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _cardVisible = true),
+                        child: Pressable(
+                          child: HazardPin(
+                            hazard: widget.summary,
+                            selected: _cardVisible,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -635,10 +652,15 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
             left: 16,
             right: 16,
             bottom: bottomPadding + 18,
-            child: HazardInfoCard(
-              summary: widget.summary,
-              fetchedAt: AppData.instance.sync.magma?.fetchedAt,
-              stale: AppData.instance.sync.magma?.stale ?? false,
+            child: MapCardTransition(
+              child: _cardVisible
+                  ? HazardInfoCard(
+                      summary: widget.summary,
+                      fetchedAt: AppData.instance.sync.magma?.fetchedAt,
+                      stale: AppData.instance.sync.magma?.stale ?? false,
+                      onSwipeDown: _dismissCard,
+                    )
+                  : null,
             ),
           ),
         ],

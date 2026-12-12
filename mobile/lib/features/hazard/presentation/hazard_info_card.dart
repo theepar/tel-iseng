@@ -8,6 +8,7 @@ import '../../../core/strings/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
+import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/freshness_badge.dart';
 import '../../../shared/widgets/magma_attribution.dart';
 
@@ -18,12 +19,14 @@ class HazardInfoCard extends StatefulWidget {
     this.onSwipeDown,
     this.fetchedAt,
     this.stale = false,
+    this.startMinimized = false,
   });
 
   final HazardSummary summary;
   final VoidCallback? onSwipeDown;
   final DateTime? fetchedAt;
   final bool stale;
+  final bool startMinimized;
 
   @override
   State<HazardInfoCard> createState() => _HazardInfoCardState();
@@ -32,9 +35,9 @@ class HazardInfoCard extends StatefulWidget {
 enum _CardStage { minimized, normal, expanded }
 
 class _HazardInfoCardState extends State<HazardInfoCard> {
-  double _dragOffsetY = 0;
-  _CardStage _stage = _CardStage.normal;
-  bool _draggingCard = false;
+  late _CardStage _stage = widget.startMinimized
+      ? _CardStage.minimized
+      : _CardStage.normal;
 
   bool get _isExpanded => _stage == _CardStage.expanded;
   bool get _isMinimized => _stage == _CardStage.minimized;
@@ -49,218 +52,232 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
       onTap: _isMinimized
           ? () => setState(() => _stage = _CardStage.normal)
           : null,
-      onVerticalDragStart: (_) => setState(() => _draggingCard = true),
-      onVerticalDragUpdate: (details) {
-        setState(() {
-          _dragOffsetY = (_dragOffsetY + details.delta.dy).clamp(-120.0, 220.0);
-        });
-      },
-      onVerticalDragEnd: (details) {
-        final velocity = details.primaryVelocity ?? 0;
-        final shouldUp = _dragOffsetY < -36 || velocity < -150;
-        final shouldDown = !shouldUp && (_dragOffsetY > 48 || velocity > 150);
-        setState(() {
-          _draggingCard = false;
-          if (shouldUp) {
-            _stage = _isMinimized ? _CardStage.normal : _CardStage.expanded;
-          } else if (shouldDown) {
-            _stage = _isExpanded ? _CardStage.normal : _CardStage.minimized;
-          }
-          _dragOffsetY = 0;
-        });
-      },
-      onVerticalDragCancel: () => setState(() {
-        _draggingCard = false;
-        _dragOffsetY = 0;
-      }),
-      child: VerticalDragFeedback(
-        offset: _dragOffsetY.clamp(0.0, 220.0),
-        dragging: _draggingCard,
+      child: MapCardDrag(
+        onExpand: _isExpanded
+            ? null
+            : () => setState(() {
+                _stage = _isMinimized ? _CardStage.normal : _CardStage.expanded;
+              }),
+        onCollapse: _isMinimized
+            ? null
+            : () => setState(() {
+                _stage = _isExpanded ? _CardStage.normal : _CardStage.minimized;
+              }),
+        onDismiss: widget.onSwipeDown,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() {
-              _stage =
-                  _isMinimized ? _CardStage.normal : _CardStage.minimized;
-            }),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 10),
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 3.5,
-                    decoration: BoxDecoration(
-                      color: AppColors.dragHandle,
-                      borderRadius: BorderRadius.circular(2),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceWhite,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: const [
+                  BoxShadow(
+                    color: AppColors.shadow,
+                    blurRadius: 18,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() {
+                      _stage = _isMinimized
+                          ? _CardStage.normal
+                          : _CardStage.minimized;
+                    }),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: 10),
+                        Center(
+                          child: AnimatedContainer(
+                            duration: Motion.selectionDuration,
+                            curve: Curves.easeOutCubic,
+                            width: _isMinimized
+                                ? 36
+                                : _isExpanded
+                                ? 60
+                                : 48,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: _isExpanded
+                                  ? AppColors.primaryBlue
+                                  : AppColors.dragHandle,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _MetricSlot(
-                    label: AppStrings.metricTimeLabel,
-                    icon: const Icon(
-                      Icons.access_time,
-                      color: AppColors.iconBlue,
-                      size: 24,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _MetricSlot(
+                            label: AppStrings.metricTimeLabel,
+                            icon: const Icon(
+                              Icons.access_time,
+                              color: AppColors.iconBlue,
+                              size: 24,
+                            ),
+                            value: summary.timeValue,
+                          ),
+                        ),
+                        Expanded(
+                          child: _MetricSlot(
+                            label: AppStrings.metricScaleLabel,
+                            icon: const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CustomPaint(
+                                painter: _SeismicPulsePainter(
+                                  color: AppColors.iconRed,
+                                ),
+                              ),
+                            ),
+                            value: summary.scaleValue,
+                          ),
+                        ),
+                        Expanded(
+                          child: _MetricSlot(
+                            label: AppStrings.metricDistanceLabel,
+                            icon: Transform.rotate(
+                              angle: -math.pi / 4,
+                              child: const Icon(
+                                Icons.straighten,
+                                color: AppColors.iconAmber,
+                                size: 24,
+                              ),
+                            ),
+                            value: summary.distanceValue,
+                          ),
+                        ),
+                      ],
                     ),
-                    value: summary.timeValue,
                   ),
-                ),
-                Expanded(
-                  child: _MetricSlot(
-                    label: AppStrings.metricScaleLabel,
-                    icon: const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CustomPaint(
-                        painter: _SeismicPulsePainter(
-                          color: AppColors.iconRed,
+                  const SizedBox(height: 12),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColors.divider,
+                    ),
+                  ),
+                  AnimatedPadding(
+                    duration: Motion.selectionDuration,
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      12,
+                      16,
+                      _isMinimized ? 14 : 6,
+                    ),
+                    child: Text(
+                      summary.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  _CardSection(
+                    visible: !_isMinimized,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: maxDetailsHeight),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _DetailRow(
+                              icon: Icons.location_on_outlined,
+                              iconColor: AppColors.iconAmber,
+                              text: summary.regionLabel,
+                            ),
+                            const SizedBox(height: 4),
+                            _DetailRow(
+                              icon: Icons.language,
+                              iconColor: AppColors.iconBlue,
+                              text: summary.coordsAndUpdated,
+                            ),
+                            const SizedBox(height: 4),
+                            _DetailRow(
+                              icon: Icons.error_outline,
+                              iconColor: AppColors.iconRed,
+                              text: summary.advisoryText,
+                            ),
+                            const SizedBox(height: 8),
+                            FreshnessBadge(
+                              fetchedAt: widget.fetchedAt,
+                              stale: widget.stale,
+                            ),
+                            const SizedBox(height: 4),
+                            const MagmaAttribution(),
+                          ],
                         ),
                       ),
                     ),
-                    value: summary.scaleValue,
                   ),
-                ),
-                Expanded(
-                  child: _MetricSlot(
-                    label: AppStrings.metricDistanceLabel,
-                    icon: Transform.rotate(
-                      angle: -math.pi / 4,
-                      child: const Icon(
-                        Icons.straighten,
-                        color: AppColors.iconAmber,
-                        size: 24,
-                      ),
-                    ),
-                    value: summary.distanceValue,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: AppColors.divider,
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              12,
-              16,
-              _isMinimized ? 14 : 6,
-            ),
-            child: Text(
-              summary.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                ],
               ),
             ),
-          ),
-          AnimatedSize(
-            duration: Motion.d(const Duration(milliseconds: 240)),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: _isMinimized
-                ? const SizedBox(width: double.infinity, height: 0)
-                : ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: maxDetailsHeight),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _DetailRow(
-                            icon: Icons.location_on_outlined,
-                            iconColor: AppColors.iconAmber,
-                            text: summary.regionLabel,
-                          ),
-                          const SizedBox(height: 4),
-                          _DetailRow(
-                            icon: Icons.language,
-                            iconColor: AppColors.iconBlue,
-                            text: summary.coordsAndUpdated,
-                          ),
-                          const SizedBox(height: 4),
-                          _DetailRow(
-                            icon: Icons.error_outline,
-                            iconColor: AppColors.iconRed,
-                            text: summary.advisoryText,
-                          ),
-                          const SizedBox(height: 8),
-                          FreshnessBadge(
-                            fetchedAt: widget.fetchedAt,
-                            stale: widget.stale,
-                          ),
-                          const SizedBox(height: 4),
-                          const MagmaAttribution(),
-                        ],
-                      ),
-                    ),
-                  ),
-          ),
-        ],
-        ),
-      ),
-            AnimatedSize(
-              duration: Motion.d(const Duration(milliseconds: 320)),
-              curve: Curves.easeOutCubic,
-              child: AnimatedOpacity(
-                opacity: _isExpanded ? 1.0 : 0.0,
-                duration: Motion.d(const Duration(milliseconds: 240)),
-                curve: Curves.easeOutCubic,
-                child: _isExpanded
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: _SwipeFeltButton(
-                          onConfirmed: () {
-                            if (!mounted) return;
-                            setState(() => _stage = _CardStage.normal);
-                          },
-                        ),
-                      )
-                    : const SizedBox(width: double.infinity, height: 0),
+            _CardSection(
+              visible: _isExpanded,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: _SwipeFeltButton(
+                  onConfirmed: () {
+                    if (!mounted) return;
+                    setState(() => _stage = _CardStage.normal);
+                  },
+                ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CardSection extends StatelessWidget {
+  const _CardSection({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: visible ? 1 : 0),
+      duration: Motion.d(Duration(milliseconds: visible ? 240 : 180)),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, progress, child) {
+        if (progress == 0) return const SizedBox(width: double.infinity);
+        return IgnorePointer(
+          ignoring: !visible,
+          child: ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: progress,
+              child: Opacity(opacity: progress, child: child),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -328,11 +345,7 @@ class _DetailRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1.5),
-          child: Icon(
-            icon,
-            size: 16,
-            color: iconColor,
-          ),
+          child: Icon(icon, size: 16, color: iconColor),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -428,8 +441,9 @@ class _SwipeFeltButtonState extends State<_SwipeFeltButton> {
         final maxOffset =
             (constraints.maxWidth - _thumbSize - (_horizontalPadding * 2))
                 .clamp(0.0, double.infinity);
-        final progress =
-            maxOffset == 0 ? 0.0 : (_dragOffset / maxOffset).clamp(0.0, 1.0);
+        final progress = maxOffset == 0
+            ? 0.0
+            : (_dragOffset / maxOffset).clamp(0.0, 1.0);
 
         return SizedBox(
           width: double.infinity,

@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../hazard/presentation/hazard_pin.dart';
+import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
@@ -88,6 +89,14 @@ class _HomeScreenState extends State<HomeScreen>
     _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
   }
 
+  void _dismissCard() {
+    if (_selectedHazard == null) return;
+    setState(() {
+      _selectedHazard = null;
+      _userDismissed = true;
+    });
+  }
+
   void _openLayersSheet() {
     showHazardLayerSheet(
       context: context,
@@ -120,14 +129,7 @@ class _HomeScreenState extends State<HomeScreen>
             onPositionChanged: (_, byGesture) {
               if (byGesture) _centerOnFirstFix = false;
             },
-            onTap: (_, _) {
-              if (_selectedHazard != null) {
-                setState(() {
-                  _selectedHazard = null;
-                  _userDismissed = true;
-                });
-              }
-            },
+            onTap: (_, _) => _dismissCard(),
           ),
           children: [
             TileLayer(
@@ -190,22 +192,23 @@ class _HomeScreenState extends State<HomeScreen>
             onLocate: (point) => _camera.moveTo(point, 14),
           ),
         ),
-        if (selectedHazard != null)
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 18,
-            child: HazardInfoCard(
-              key: ValueKey(selectedHazard.name),
-              summary: selectedHazard,
-              fetchedAt: AppData.instance.sync.magma?.fetchedAt,
-              stale: AppData.instance.sync.magma?.stale ?? false,
-              onSwipeDown: () => setState(() {
-                _selectedHazard = null;
-                _userDismissed = true;
-              }),
-            ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 18,
+          child: MapCardTransition(
+            child: selectedHazard == null
+                ? null
+                : HazardInfoCard(
+                    key: ValueKey((selectedHazard.name, selectedHazard.center)),
+                    summary: selectedHazard,
+                    startMinimized: true,
+                    fetchedAt: AppData.instance.sync.magma?.fetchedAt,
+                    stale: AppData.instance.sync.magma?.stale ?? false,
+                    onSwipeDown: _dismissCard,
+                  ),
           ),
+        ),
       ],
     );
   }
