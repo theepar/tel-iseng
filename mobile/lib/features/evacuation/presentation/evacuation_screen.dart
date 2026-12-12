@@ -958,6 +958,7 @@ class _EvacHazardPin extends StatelessWidget {
       HazardKind.volcano => (Icons.volcano, AppColors.iconRed),
       HazardKind.earthquake => (Icons.waves, AppColors.primaryBlue),
       HazardKind.landslide => (Icons.landslide, const Color(0xFFD97706)),
+      HazardKind.tsunami => (Icons.tsunami, const Color(0xFF0284C7)),
     };
 
     return AnimatedScale(

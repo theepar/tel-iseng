@@ -136,6 +136,32 @@ void main() {
     expect(data.shelters, hasLength(2));
   });
 
+  test('tsunami-capable earthquake maps to HazardKind.tsunami', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    await store.setJson('sync.magelang-sleman.pack', _pack());
+    await store.setJson('sync.magelang-sleman.magma', {
+      'volcanoes': <dynamic>[],
+      'latest_earthquake': {
+        'id': 'eq-tsunami',
+        'datetime': '2026-12-11 09:05:00',
+        'magnitude': 7.1,
+        'kedalaman': '12 km',
+        'lat': -8.5,
+        'lng': 110.2,
+        'berpotensi_tsunami': true,
+      },
+      'latest_eruption': null,
+      'latest_ground_movement': null,
+    });
+
+    final data = AppData.offline(store, location: _FixedLocation());
+    final tsunami = data.hazards.singleWhere((h) => h.kind == HazardKind.tsunami);
+    expect(tsunami.requiresEvacuation, isTrue);
+    expect(tsunami.regionLabel, contains('Berpotensi tsunami'));
+    expect(data.history.single.summary.kind, HazardKind.tsunami);
+  });
+
   test('fresh route advice drives the evacuation plan', () async {
     SharedPreferences.setMockInitialValues({});
     final store = await LocalStore.open();

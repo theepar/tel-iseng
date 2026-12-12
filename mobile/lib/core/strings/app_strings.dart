@@ -23,6 +23,7 @@ abstract final class AppStrings {
   static const String layerEarthquake = 'Gempa Bumi';
   static const String layerVolcano = 'Gunung Api';
   static const String layerLandslide = 'Gerakan tanah';
+  static const String layerTsunami = 'Tsunami';
 
   static const String metricTimeLabel = 'Waktu';
   static const String metricScaleLabel = 'Skala';
@@ -248,6 +249,7 @@ abstract final class AppStrings {
   static const String historyFilterVolcano = 'Gunung Api';
   static const String historyFilterEarthquake = 'Gempa';
   static const String historyFilterLandslide = 'Longsor';
+  static const String historyFilterTsunami = 'Tsunami';
   static const String settingsTitle = 'Pengaturan';
   static const String settingsAnimationsTitle = 'Animasi antarmuka';
   static const String settingsAnimationsOn =

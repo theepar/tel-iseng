@@ -74,6 +74,7 @@ void main() {
     expect(find.text(AppStrings.layerEarthquake), findsOneWidget);
     expect(find.text(AppStrings.layerVolcano), findsOneWidget);
     expect(find.text(AppStrings.layerLandslide), findsOneWidget);
+    expect(find.text(AppStrings.layerTsunami), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
@@ -153,6 +154,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(AppStrings.historyFilterNearest), findsOneWidget);
+    expect(find.text(AppStrings.historyFilterTsunami), findsOneWidget);
     expect(find.text('Gempa M 4.2'), findsOneWidget);
 
     await tester.tap(find.text(AppStrings.historyFilterNearest));

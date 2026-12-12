@@ -13,7 +13,15 @@ import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
 import '../../settings/presentation/settings_screen.dart';
 
-enum _HistoryFilter { recent, nearest, all, volcano, earthquake, landslide }
+enum _HistoryFilter {
+  recent,
+  nearest,
+  all,
+  volcano,
+  earthquake,
+  landslide,
+  tsunami,
+}
 
 class _DisasterEvent {
   const _DisasterEvent({
@@ -58,6 +66,7 @@ class _DisasterEvent {
       HazardKind.volcano => (_HistoryFilter.volcano, 'Gunung Api', Icons.volcano),
       HazardKind.earthquake => (_HistoryFilter.earthquake, 'Gempa', Icons.waves),
       HazardKind.landslide => (_HistoryFilter.landslide, 'Longsor', Icons.terrain),
+      HazardKind.tsunami => (_HistoryFilter.tsunami, 'Tsunami', Icons.tsunami),
     };
     return _DisasterEvent(
       category: category,
@@ -99,6 +108,7 @@ class _DisasterEvent {
       kind: switch (category) {
         _HistoryFilter.earthquake => HazardKind.earthquake,
         _HistoryFilter.landslide => HazardKind.landslide,
+        _HistoryFilter.tsunami => HazardKind.tsunami,
         _ => HazardKind.volcano,
       },
       occurredMinutesAgo: occurredMinutesAgo,
@@ -154,7 +164,8 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
           ..sort((a, b) => a.distanceKm!.compareTo(b.distanceKm!)),
       _HistoryFilter.volcano ||
       _HistoryFilter.earthquake ||
-      _HistoryFilter.landslide =>
+      _HistoryFilter.landslide ||
+      _HistoryFilter.tsunami =>
         _events.where((e) => e.category == _selectedFilter).toList(),
     };
 
@@ -289,6 +300,15 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
                       () => _selectedFilter = _HistoryFilter.landslide,
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  _HistoryFilterChip(
+                    icon: Icons.tsunami,
+                    label: AppStrings.historyFilterTsunami,
+                    selected: _selectedFilter == _HistoryFilter.tsunami,
+                    onTap: () => setState(
+                      () => _selectedFilter = _HistoryFilter.tsunami,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -393,11 +413,12 @@ class _DisasterEventCard extends StatelessWidget {
         : const Color(0xFFE0F0FF);
     final statusFg =
         event.isAlertRed ? AppColors.iconRed : AppColors.primaryBlue;
-    final hazardIconColor = event.category == _HistoryFilter.volcano
-        ? AppColors.iconRed
-        : event.category == _HistoryFilter.earthquake
-            ? AppColors.primaryBlue
-            : const Color(0xFF1E293B);
+    final hazardIconColor = switch (event.category) {
+      _HistoryFilter.volcano => AppColors.iconRed,
+      _HistoryFilter.earthquake => AppColors.primaryBlue,
+      _HistoryFilter.tsunami => const Color(0xFF0284C7),
+      _ => const Color(0xFF1E293B),
+    };
 
     return Container(
       decoration: BoxDecoration(

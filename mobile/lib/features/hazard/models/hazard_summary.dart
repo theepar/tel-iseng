@@ -1,6 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
-enum HazardKind { volcano, earthquake, landslide }
+enum HazardKind { volcano, earthquake, landslide, tsunami }
 
 class HazardSummary {
   const HazardSummary({

@@ -594,7 +594,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           center: eq.point!,
           at: at,
           scale: mag.isEmpty ? '-' : mag,
-          kind: HazardKind.earthquake,
+          kind: eq.tsunami ? HazardKind.tsunami : HazardKind.earthquake,
           evacuate: eq.tsunami,
           radiusKm: 0,
         );
@@ -632,7 +632,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       if (p == null) continue;
       final at = DateTime.fromMillisecondsSinceEpoch(a.ts * 1000);
       final kind = a.kind == 'earthquake'
-          ? HazardKind.earthquake
+          ? (a.tsunami ? HazardKind.tsunami : HazardKind.earthquake)
           : HazardKind.volcano;
       final red = a.kind == 'eruption' || a.tsunami || a.to >= 3;
       final s = build(

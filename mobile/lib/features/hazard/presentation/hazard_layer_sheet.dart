@@ -6,7 +6,7 @@ import '../models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
 
-enum HazardLayerFilter { all, earthquake, volcano, landslide }
+enum HazardLayerFilter { all, earthquake, volcano, landslide, tsunami }
 
 List<HazardSummary> filterHazardsByLayer(HazardLayerFilter filter) {
   return AppData.instance.hazards.where((hazard) {
@@ -15,6 +15,7 @@ List<HazardSummary> filterHazardsByLayer(HazardLayerFilter filter) {
       HazardLayerFilter.volcano => hazard.kind == HazardKind.volcano,
       HazardLayerFilter.earthquake => hazard.kind == HazardKind.earthquake,
       HazardLayerFilter.landslide => hazard.kind == HazardKind.landslide,
+      HazardLayerFilter.tsunami => hazard.kind == HazardKind.tsunami,
     };
   }).toList();
 }
@@ -102,6 +103,13 @@ void showHazardLayerSheet({
                             selected: current == HazardLayerFilter.landslide,
                             onTap: () =>
                                 selectLayer(HazardLayerFilter.landslide),
+                          ),
+                          _LayerFilterChip(
+                            icon: Icons.tsunami,
+                            label: AppStrings.layerTsunami,
+                            selected: current == HazardLayerFilter.tsunami,
+                            onTap: () =>
+                                selectLayer(HazardLayerFilter.tsunami),
                           ),
                         ],
                       ),
