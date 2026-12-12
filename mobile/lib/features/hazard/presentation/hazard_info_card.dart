@@ -167,69 +167,72 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
             ),
           ),
           const SizedBox(height: 12),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColors.divider,
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              _isMinimized ? 14 : 6,
+            ),
+            child: Text(
+              summary.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
           AnimatedSize(
             duration: Motion.d(const Duration(milliseconds: 240)),
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: _isMinimized
                 ? const SizedBox(width: double.infinity, height: 0)
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.divider,
-                        ),
-                      ),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: maxDetailsHeight),
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                summary.name,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              _DetailRow(
-                                icon: Icons.location_on_outlined,
-                                iconColor: AppColors.iconAmber,
-                                text: summary.regionLabel,
-                              ),
-                              const SizedBox(height: 4),
-                              _DetailRow(
-                                icon: Icons.language,
-                                iconColor: AppColors.iconBlue,
-                                text: summary.coordsAndUpdated,
-                              ),
-                              const SizedBox(height: 4),
-                              _DetailRow(
-                                icon: Icons.error_outline,
-                                iconColor: AppColors.iconRed,
-                                text: summary.advisoryText,
-                              ),
-                              const SizedBox(height: 8),
-                              FreshnessBadge(
-                                fetchedAt: widget.fetchedAt,
-                                stale: widget.stale,
-                              ),
-                              const SizedBox(height: 4),
-                              const MagmaAttribution(),
-                            ],
+                : ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: maxDetailsHeight),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _DetailRow(
+                            icon: Icons.location_on_outlined,
+                            iconColor: AppColors.iconAmber,
+                            text: summary.regionLabel,
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          _DetailRow(
+                            icon: Icons.language,
+                            iconColor: AppColors.iconBlue,
+                            text: summary.coordsAndUpdated,
+                          ),
+                          const SizedBox(height: 4),
+                          _DetailRow(
+                            icon: Icons.error_outline,
+                            iconColor: AppColors.iconRed,
+                            text: summary.advisoryText,
+                          ),
+                          const SizedBox(height: 8),
+                          FreshnessBadge(
+                            fetchedAt: widget.fetchedAt,
+                            stale: widget.stale,
+                          ),
+                          const SizedBox(height: 4),
+                          const MagmaAttribution(),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
           ),
         ],

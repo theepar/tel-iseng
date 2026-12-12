@@ -53,13 +53,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
-    expect(find.text(_merapi), findsNothing);
+    expect(find.text(_merapi), findsOneWidget);
+    expect(find.text(AppStrings.magmaAttribution), findsNothing);
 
     // Tap minimized card to expand back to normal
-    await tester.tap(find.text(AppStrings.metricTimeLabel));
+    await tester.tap(find.text(_merapi));
     await tester.pumpAndSettle();
     expect(find.text(_merapi), findsOneWidget);
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
+    expect(find.text(AppStrings.magmaAttribution), findsOneWidget);
 
     // Swipe down again so map controls are clear in the 800x600 test viewport
     await tester.fling(
