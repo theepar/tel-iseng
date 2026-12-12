@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tel_iseng/core/app_data.dart';
@@ -118,6 +119,7 @@ Future<AppData> seededAppData({
   bool withPack = true,
   bool withMagma = true,
   LocationService? location,
+  http.Client? client,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final store = await LocalStore.open();
@@ -127,5 +129,9 @@ Future<AppData> seededAppData({
   if (withMagma) {
     await store.setJson('sync.magelang-sleman.magma', fixtureMagma());
   }
-  return AppData.offline(store, location: location ?? FixedLocation());
+  return AppData.offline(
+    store,
+    location: location ?? FixedLocation(),
+    client: client,
+  );
 }

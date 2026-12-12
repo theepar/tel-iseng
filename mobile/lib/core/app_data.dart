@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../features/hazard/data/magma_map.dart';
@@ -90,16 +91,24 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   List<HazardEvent> _history = const [];
 
   @visibleForTesting
-  static AppData offline(LocalStore store, {LocationService? location}) {
+  static AppData offline(
+    LocalStore store, {
+    LocationService? location,
+    http.Client? client,
+  }) {
     final identity = DeviceIdentity.ephemeral();
-    final api = ApiClient(identity: identity, baseUrl: 'http://127.0.0.1:9');
+    final api = ApiClient(
+      identity: identity,
+      client: client,
+      baseUrl: 'http://127.0.0.1:9',
+    );
     final data = AppData._(
       store: store,
       api: api,
       identity: identity,
       sync: SyncService(api, store),
       sos: SosService(api, store),
-      forums: ForumService(api, store),
+      forums: ForumService(api, store, baseUrl: 'http://127.0.0.1:9'),
       poskos: PoskoService(api),
       routes: RouteService(api, store),
       location: location ?? LocationService(),

@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tel_iseng/core/app_data.dart';
 import 'package:tel_iseng/core/models/models.dart';
@@ -366,6 +370,81 @@ void main() {
     await tester.tap(find.text(AppStrings.forumRenameSave));
     await tester.pumpAndSettle();
     expect(AppData.instance.store.getString('profile.display_name'), 'Raissa');
+  });
+
+  testWidgets('renaming updates earlier and queued messages', (tester) async {
+    final renames = <String>[];
+    var me = '';
+    AppData.instance = await seededAppData(
+      client: MockClient((request) async {
+        if (request.url.path == '/api/forums/name') {
+          renames.add('${(jsonDecode(request.body) as Map)['display_name']}');
+          return http.Response('', 204);
+        }
+        if (request.url.path.endsWith('/messages')) {
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': 1,
+                  'name': 'Raisa',
+                  'tag': me,
+                  'text': 'halo',
+                  'created_at': 1797000000,
+                },
+                {
+                  'id': 2,
+                  'name': 'Dep',
+                  'tag': 'ZZZZ',
+                  'text': 'siap',
+                  'created_at': 1797000060,
+                  'reply_to': {'id': 1, 'name': 'Raisa', 'text': 'halo'},
+                },
+              ],
+              'more': false,
+            }),
+            200,
+          );
+        }
+        return http.Response('{"items":[],"locations_hidden":true}', 200);
+      }),
+    );
+    me = AppData.instance.identity.deviceId.substring(0, 4).toUpperCase();
+    await AppData.instance.store.setString('profile.display_name', 'Raisa');
+    await AppData.instance.store.setJson('forum.outbox', [
+      {
+        'forum_id': 'x:1',
+        'client_id': 'queued-0001',
+        'display_name': 'Raisa',
+        'text': 'antre',
+      },
+    ]);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PoskoForumScreen(forumId: 'x:1', title: 'Posko Uji'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Raisa'), findsNWidgets(3));
+
+    await tester.tap(find.text('halo').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.forumChangeName));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Raisa-123',
+    );
+    await tester.tap(find.text(AppStrings.forumRenameSave));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Raisa'), findsNothing);
+    expect(find.text('Raisa-123'), findsNWidgets(3));
+    expect(renames, ['Raisa-123']);
+    expect(AppData.instance.forums.outbox.single['display_name'], 'Raisa-123');
   });
 
   testWidgets('member tile shows the maps button when a location is recorded', (

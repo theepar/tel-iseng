@@ -18,14 +18,22 @@ class ForumPage {
   final bool more;
 }
 
-enum ForumEventType { message, ready, closed }
+enum ForumEventType { message, ready, closed, renamed }
 
 class ForumEvent {
-  const ForumEvent(this.type, {this.message, this.more = false});
+  const ForumEvent(
+    this.type, {
+    this.message,
+    this.more = false,
+    this.name = '',
+    this.ids = const {},
+  });
 
   final ForumEventType type;
   final ForumMessage? message;
   final bool more;
+  final String name;
+  final Set<int> ids;
 }
 
 class ForumService {
@@ -37,7 +45,10 @@ class ForumService {
   final Uri _base;
 
   static const _outboxKey = 'forum.outbox';
+  static const _renameKey = 'forum.rename';
   static const _maxBackoff = Duration(seconds: 30);
+
+  final _inFlight = <Future<void>>{};
 
   static String newClientId() {
     final r = Random.secure();
@@ -140,11 +151,47 @@ class ForumService {
     return sent[id];
   }
 
-  Future<Map<String, ForumMessage>> flushOutbox() async {
+  Future<void> rename(String displayName) async {
+    final name = displayName.trim();
+    await _store.setString(_renameKey, name);
+    await _store.setJson(_outboxKey, [
+      for (final item in outbox) {...item, 'display_name': name},
+    ]);
+    await _track(Future.wait([..._inFlight]).then((_) => _sendRename()));
+  }
+
+  Future<void> _sendRename() async {
+    final name = _store.getString(_renameKey);
+    if (name == null) return;
+    try {
+      await _api.put('/api/forums/name', body: {'display_name': name});
+    } on ApiException catch (e) {
+      if (_canRetry(e)) return;
+      debugPrint('forum rename dropped: $e');
+    }
+    if (_store.getString(_renameKey) == name) await _store.remove(_renameKey);
+  }
+
+  static bool _canRetry(ApiException e) =>
+      e.isNetwork || e.statusCode == 429 || e.statusCode >= 500;
+
+  Future<T> _track<T>(Future<T> run) {
+    late final Future<void> settled;
+    settled = run
+        .then<void>((_) {}, onError: (Object _) {})
+        .whenComplete(() => _inFlight.remove(settled));
+    _inFlight.add(settled);
+    return run;
+  }
+
+  Future<Map<String, ForumMessage>> flushOutbox() => _track(_flush());
+
+  Future<Map<String, ForumMessage>> _flush() async {
+    await _sendRename();
     final pending = outbox;
     if (pending.isEmpty) return const {};
     final sent = <String, ForumMessage>{};
-    final left = <Map<String, dynamic>>[];
+    final done = <String>{};
     for (final item in pending) {
       final clientId = '${item['client_id']}';
       try {
@@ -156,15 +203,17 @@ class ForumService {
           replyTo: (item['reply_to'] as num?)?.toInt() ?? 0,
         );
         if (m != null) sent[clientId] = m;
+        done.add(clientId);
       } on ApiException catch (e) {
-        if (e.isNetwork || e.statusCode == 429 || e.statusCode >= 500) {
-          left.add(item);
-        } else {
-          debugPrint('forum message dropped: $e');
-        }
+        if (_canRetry(e)) continue;
+        debugPrint('forum message dropped: $e');
+        done.add(clientId);
       }
     }
-    await _store.setJson(_outboxKey, left);
+    await _store.setJson(_outboxKey, [
+      for (final item in outbox)
+        if (!done.contains('${item['client_id']}')) item,
+    ]);
     return sent;
   }
 
@@ -216,6 +265,18 @@ class ForumService {
               final m = ForumMessage.fromJson(raw.cast<String, dynamic>());
               if (m.id > lastId) lastId = m.id;
               controller.add(ForumEvent(ForumEventType.message, message: m));
+            case 'renamed':
+              final ids = decoded['ids'];
+              controller.add(
+                ForumEvent(
+                  ForumEventType.renamed,
+                  name: '${decoded['name']}',
+                  ids: {
+                    if (ids is List)
+                      for (final id in ids.whereType<num>()) id.toInt(),
+                  },
+                ),
+              );
             case 'ready':
               attempt = 0;
               controller.add(

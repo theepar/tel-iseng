@@ -60,11 +60,11 @@ class _Entry {
 
   final int id;
   final String? clientId;
-  final String name;
+  String name;
   final String tag;
   final String text;
   final int createdAt;
-  final ForumQuote? replyTo;
+  ForumQuote? replyTo;
   bool failed;
 
   bool get pending => id == 0;
@@ -178,10 +178,21 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
   void _add(ForumMessage m) {
     if (!_seen.add(m.id)) return;
     _entries.removeWhere(
-      (e) =>
-          e.pending && e.text == m.text && m.tag == _myTag && e.name == m.name,
+      (e) => e.pending && e.text == m.text && m.tag == _myTag,
     );
     _entries.add(_Entry.sent(m));
+  }
+
+  void _applyName(String name, Set<int> ids, {bool mine = false}) {
+    ForumQuote? renamed(ForumQuote? quote) =>
+        quote != null && ids.contains(quote.id)
+        ? ForumQuote(id: quote.id, name: name, text: quote.text)
+        : quote;
+    for (final e in _entries) {
+      if (ids.contains(e.id) || (mine && e.tag == _myTag)) e.name = name;
+      e.replyTo = renamed(e.replyTo);
+    }
+    _replyTo = renamed(_replyTo);
   }
 
   void _watch() {
@@ -200,6 +211,8 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
           }
         case ForumEventType.ready:
           break;
+        case ForumEventType.renamed:
+          setState(() => _applyName(event.name, event.ids));
         case ForumEventType.closed:
           setState(() => _closed = true);
       }
@@ -230,7 +243,20 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
     );
     if (result == null || result.isEmpty) return null;
     await _data.store.setString(_nameKey, result);
-    if (mounted) setState(() => _name = result);
+    if (mounted) {
+      setState(() {
+        _name = result;
+        _applyName(result, {
+          for (final e in _entries)
+            if (e.tag == _myTag && !e.pending) e.id,
+        }, mine: true);
+      });
+    }
+    unawaited(
+      _data.forums
+          .rename(result)
+          .catchError((Object e) => debugPrint('forum rename: $e')),
+    );
     return result;
   }
 
