@@ -9,8 +9,13 @@ import '../../../core/theme/app_theme.dart';
 
 enum _SosPhase { idle, holding, countdown, sent }
 
+String sosReceivedText(int count) =>
+    '$count SOS diterima server dalam 24 jam terakhir.';
+
 class SosSheet extends StatefulWidget {
-  const SosSheet({super.key});
+  const SosSheet({super.key, this.loadCount});
+
+  final Future<int?> Function()? loadCount;
 
   @override
   State<SosSheet> createState() => _SosSheetState();
@@ -20,11 +25,30 @@ class _SosSheetState extends State<SosSheet> {
   _SosPhase _phase = _SosPhase.idle;
   double _holdProgress = 0;
   int _countdownSeconds = 5;
+  int _received = 0;
   Timer? _holdTimer;
   Timer? _countdownTimer;
 
   static const _holdDurationMs = 2000;
   static const _tickMs = 50;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadReceived());
+  }
+
+  Future<void> _loadReceived() async {
+    final load = widget.loadCount ?? AppData.instance.sync.sosCountLast24h;
+    int? count;
+    try {
+      count = await load();
+    } catch (e) {
+      debugPrint('sos summary unavailable: $e');
+    }
+    if (!mounted || count == null) return;
+    setState(() => _received = count!);
+  }
 
   @override
   void dispose() {
@@ -141,6 +165,18 @@ class _SosSheetState extends State<SosSheet> {
                   color: AppColors.textSecondary,
                 ),
               ),
+              if (_received > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    sosReceivedText(_received),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 20),
               GestureDetector(
                 onTapDown: (_) => _startHold(),
