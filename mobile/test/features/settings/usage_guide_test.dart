@@ -33,7 +33,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Panah tetap'), findsOneWidget);
 
+      await tester.ensureVisible(find.textContaining('Panah tetap'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Panah tetap'));
+      await tester.pumpAndSettle();
+      expect(find.text('1/3 langkah', skipOffstage: false), findsOneWidget);
+
+      final walk = find
+          .text('Ikuti langkah demi langkah', skipOffstage: false)
+          .last;
+      await tester.ensureVisible(walk);
+      await tester.pumpAndSettle();
+      await tester.tap(walk);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Langkah 1 dari 3'), findsOneWidget);
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Langkah 2 dari 3'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
       final search = find.byType(TextField);
+      await tester.drag(find.byType(ListView), const Offset(0, 3000));
+      await tester.pumpAndSettle();
       await tester.enterText(search, ' SIMPAN JADWAL ');
       await tester.pumpAndSettle();
       expect(find.byType(ExpansionTile), findsOneWidget);
