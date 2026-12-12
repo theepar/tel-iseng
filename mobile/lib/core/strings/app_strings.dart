@@ -116,6 +116,11 @@ abstract final class AppStrings {
   static const String deviceLocationLabel = 'Posisi perangkat';
   static const String deviceLocationUnavailable =
       'Lokasi belum tersedia. Periksa izin dan layanan lokasi.';
+  static const String editorPickPoint =
+      'Ketuk peta untuk memilih lokasi posko.';
+  static const String editorShowCoverage = 'Lihat wilayah cakupan';
+  static const String editorHazardUnavailable =
+      'Peta zona bahaya belum tersedia. Status titik ini belum diketahui.';
   static const String editorChecking = 'Memeriksa zona bahaya...';
   static const String editorSafeHere = 'Titik ini di luar zona bahaya.';
   static const String editorDangerHere =
@@ -159,6 +164,8 @@ abstract final class AppStrings {
   static const String errDuplicateText = 'Pesan yang sama baru saja dikirim.';
   static const String errNotFound = 'Data tidak ditemukan.';
   static const String errGeneric = 'Terjadi kendala. Coba lagi sebentar.';
+  static const String errOutsideRegion =
+      'Titik di luar cakupan Magelang–Sleman. Pilih titik di dalam wilayah.';
 
   static const String routeProfileTitle = 'Kebutuhan rombongan';
   static const String routeProfilePeople = 'Jumlah orang';

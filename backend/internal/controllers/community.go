@@ -177,7 +177,7 @@ func writeCommunityError(w http.ResponseWriter, log *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, community.ErrNotFound):
 		httpx.Error(w, http.StatusNotFound, err.Error(), "")
-	case errors.Is(err, community.ErrInvalid), errors.Is(err, community.ErrSOSInvalid):
+	case errors.Is(err, community.ErrInvalid), errors.Is(err, community.ErrSOSInvalid), errors.Is(err, community.ErrOutsideRegion):
 		httpx.Error(w, http.StatusBadRequest, err.Error(), "")
 	case errors.Is(err, community.ErrLimit), errors.Is(err, community.ErrSOSRegionConflict):
 		httpx.Error(w, http.StatusConflict, err.Error(), "")

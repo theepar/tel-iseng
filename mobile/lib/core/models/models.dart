@@ -36,6 +36,14 @@ class Region {
   final int maxZoom;
   final List<String> volcanoCodes;
 
+  bool? contains(LatLng point) {
+    if (bbox.length != 4) return null;
+    return point.longitude >= bbox[0] &&
+        point.latitude >= bbox[1] &&
+        point.longitude <= bbox[2] &&
+        point.latitude <= bbox[3];
+  }
+
   factory Region.fromJson(Map<String, dynamic> j) {
     final c = (j['center'] as List?) ?? const [110.4, -7.6];
     return Region(

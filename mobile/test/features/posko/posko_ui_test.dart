@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:tel_iseng/core/app_data.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
 import 'package:tel_iseng/features/posko/presentation/posko_editor_screen.dart';
@@ -37,7 +38,11 @@ void main() {
   testWidgets('forum screen shows closed banner', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: PoskoForumScreen(forumId: 'x:1', title: 'Posko Uji', closed: true),
+        home: PoskoForumScreen(
+          forumId: 'x:1',
+          title: 'Posko Uji',
+          closed: true,
+        ),
       ),
     );
     expect(find.text(AppStrings.forumClosedBanner), findsOneWidget);
@@ -53,6 +58,25 @@ void main() {
     await tester.tap(find.text(AppStrings.editorSubmit));
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.editorNameRequired), findsOneWidget);
+  });
+
+  testWidgets('editor explains coverage and keeps the draft', (tester) async {
+    tester.view.physicalSize = const Size(800, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(home: PoskoEditorScreen(initialPoint: LatLng(0, 0))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.errOutsideRegion), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'Posko Uji');
+    await tester.tap(find.text(AppStrings.editorShowCoverage));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.editorSubmit));
+    await tester.pumpAndSettle();
+    expect(find.text('Posko Uji'), findsOneWidget);
+    expect(find.text(AppStrings.errOutsideRegion), findsNWidgets(2));
+    expect(find.text(AppStrings.errGeneric), findsNothing);
   });
 
   testWidgets('route sheet shows profile controls', (

@@ -19,6 +19,7 @@ var (
 	ErrNotFound          = errors.New("not_found")
 	ErrInvalid           = errors.New("invalid_shelter")
 	ErrLimit             = errors.New("posko_limit")
+	ErrOutsideRegion     = errors.New("out_of_region")
 	ErrHazardUnavailable = errors.New("hazard_data_unavailable")
 	uuidPattern          = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 )
@@ -87,7 +88,7 @@ func (s *Store) HazardCheck(slug string, lat, lng float64) ([]hazard.Hit, error)
 		return nil, ErrNotFound
 	}
 	if !geo.InBBox(pack.Region.BBox, lat, lng) {
-		return nil, ErrInvalid
+		return nil, ErrOutsideRegion
 	}
 	if len(hazard.Rings(pack.HazardZones, hazard.PoskoKinds)) == 0 {
 		return nil, ErrHazardUnavailable
@@ -107,8 +108,11 @@ func (s *Store) Submit(ctx context.Context, deviceID string, p Proposal, confirm
 	if !p.Details.normalize() || !uuidPattern.MatchString(p.RequestID) ||
 		p.Name == "" || utf8.RuneCountInString(p.Name) > 100 || utf8.RuneCountInString(p.Address) > 250 ||
 		(p.Kind != "posko" && p.Kind != "assembly_point") ||
-		pack == nil || p.Lat == nil || p.Lng == nil || !geo.InBBox(pack.Region.BBox, *p.Lat, *p.Lng) {
+		pack == nil || p.Lat == nil || p.Lng == nil {
 		return Shelter{}, ErrInvalid
+	}
+	if !geo.InBBox(pack.Region.BBox, *p.Lat, *p.Lng) {
+		return Shelter{}, ErrOutsideRegion
 	}
 
 	existing, err := readShelter(s.db.QueryRowContext(ctx, `SELECT `+shelterFields+

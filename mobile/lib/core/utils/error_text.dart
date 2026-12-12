@@ -7,6 +7,7 @@ String apiErrorText(Object error) {
   return switch (error.code) {
     'rate_limited' => AppStrings.errRateLimited,
     'posko_limit' => AppStrings.errPoskoLimit,
+    'out_of_region' => AppStrings.errOutsideRegion,
     'forum_closed' => AppStrings.errForumClosed,
     'duplicate_text' => AppStrings.errDuplicateText,
     'not_found' || 'forum_not_found' => AppStrings.errNotFound,

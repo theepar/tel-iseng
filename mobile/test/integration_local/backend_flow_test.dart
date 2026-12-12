@@ -67,6 +67,13 @@ void main() {
     final forums = ForumService(apiA, store, baseUrl: base);
     final poskos = PoskoService(apiA);
 
+    await expectLater(
+      poskos.create(PoskoDraft(name: 'Posko Luar Wilayah', lat: 0, lng: 0)),
+      throwsA(
+        isA<ApiException>().having((e) => e.code, 'code', 'out_of_region'),
+      ),
+    );
+
     final inside = await poskos.hazardCheck(-7.56, 110.44);
     expect(inside.insideHazard, isTrue);
     final risky = PoskoDraft(name: 'Posko Uji Bahaya', lat: -7.56, lng: 110.44);

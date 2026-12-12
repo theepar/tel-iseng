@@ -7,10 +7,12 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/app_data.dart';
 import '../../../core/utils/error_text.dart';
 import '../../../core/models/models.dart';
+import '../../../core/network/api_client.dart';
 import '../data/posko_service.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/map_compass.dart';
+import '../../../shared/widgets/device_location_layer.dart';
 import '../../../core/motion/motion.dart';
 
 class PoskoEditorScreen extends StatefulWidget {
@@ -22,7 +24,7 @@ class PoskoEditorScreen extends StatefulWidget {
   State<PoskoEditorScreen> createState() => _PoskoEditorScreenState();
 }
 
-enum _Zone { unknown, checking, safe, danger }
+enum _Zone { pickPoint, unknown, checking, safe, danger, outside, unavailable }
 
 class _PoskoEditorScreenState extends State<PoskoEditorScreen>
     with SingleTickerProviderStateMixin {
@@ -35,8 +37,9 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
   final _mapController = MapController();
   late final _camera = MapCameraAnimator(_mapController, this);
   late final TileProvider _tileProvider = AppData.instance.tileProvider();
-  late LatLng _point;
-  _Zone _zone = _Zone.unknown;
+  LatLng? _point;
+  bool _mapReady = false;
+  _Zone _zone = _Zone.pickPoint;
   HazardCheck? _check;
   Timer? _debounce;
   int _checkSeq = 0;
@@ -49,15 +52,14 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
   @override
   void initState() {
     super.initState();
-    _point = widget.initialPoint ?? _data.userPosition;
+    _point = widget.initialPoint ?? _data.gpsPosition;
+    _data.addListener(_useFirstFix);
     _scheduleCheck(immediate: true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _mapController.move(_point, 15);
-    });
   }
 
   @override
   void dispose() {
+    _data.removeListener(_useFirstFix);
     _debounce?.cancel();
     _name.dispose();
     _address.dispose();
@@ -71,28 +73,45 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
 
   void _scheduleCheck({bool immediate = false}) {
     _debounce?.cancel();
-    setState(() => _zone = _Zone.checking);
+    final seq = ++_checkSeq;
+    final point = _point;
+    setState(() {
+      _check = null;
+      _zone = point == null
+          ? _Zone.pickPoint
+          : _outsideCoverage(point)
+          ? _Zone.outside
+          : _Zone.checking;
+    });
+    if (point == null || _zone == _Zone.outside) return;
     _debounce = Timer(
       immediate ? Duration.zero : const Duration(milliseconds: 500),
-      _runCheck,
+      () => _runCheck(point, seq),
     );
   }
 
-  Future<void> _runCheck() async {
-    final seq = ++_checkSeq;
+  bool _outsideCoverage(LatLng point) =>
+      _data.sync.pack?.region?.contains(point) == false;
+
+  Future<void> _runCheck(LatLng point, int seq) async {
     try {
       final result = await _data.poskos.hazardCheck(
-        _point.latitude,
-        _point.longitude,
+        point.latitude,
+        point.longitude,
       );
       if (!mounted || seq != _checkSeq) return;
       setState(() {
         _check = result;
-        _zone = !_data.hasHazardZoneData
-            ? _Zone.unknown
-            : result.insideHazard
-            ? _Zone.danger
-            : _Zone.safe;
+        _zone = result.insideHazard ? _Zone.danger : _Zone.safe;
+      });
+    } on ApiException catch (error) {
+      if (!mounted || seq != _checkSeq) return;
+      setState(() {
+        _zone = switch (error.code) {
+          'out_of_region' => _Zone.outside,
+          'hazard_data_unavailable' => _Zone.unavailable,
+          _ => _Zone.unknown,
+        };
       });
     } catch (_) {
       if (!mounted || seq != _checkSeq) return;
@@ -104,23 +123,32 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
     setState(() {
       _point = p;
       _draft = null;
+      _error = '';
     });
     _scheduleCheck();
   }
 
-  void _useMyLocation() {
-    final p = _data.userPosition;
-    _camera.moveTo(p, _mapController.camera.zoom);
+  void _useFirstFix() {
+    final p = _data.gpsPosition;
+    if (!mounted || _point != null || p == null) return;
+    if (_mapReady) _camera.moveTo(p, 15);
     _moveTo(p);
   }
 
-  PoskoDraft _buildDraft() {
+  Future<void> _useMyLocation() async {
+    final p = await locateDevice(context);
+    if (!mounted || p == null) return;
+    _camera.moveTo(p, 15);
+    _moveTo(p);
+  }
+
+  PoskoDraft _buildDraft(LatLng point) {
     final existing = _draft;
     final capacity = int.tryParse(_capacity.text.trim()) ?? 0;
     final fresh = PoskoDraft(
       name: _name.text,
-      lat: _point.latitude,
-      lng: _point.longitude,
+      lat: point.latitude,
+      lng: point.longitude,
       address: _address.text,
       description: _description.text,
       needs: _needs.text,
@@ -134,17 +162,27 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
   Future<void> _submit() async {
     if (_submitting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final point = _point;
+    if (point == null) {
+      setState(() => _error = AppStrings.editorPickPoint);
+      return;
+    }
+    if (_zone == _Zone.outside || _outsideCoverage(point)) {
+      setState(() => _error = AppStrings.errOutsideRegion);
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = '';
     });
-    final draft = _buildDraft();
+    final draft = _buildDraft(point);
     try {
       var result = await _data.poskos.create(draft);
       if (!mounted) return;
       if (result.needsConfirm) {
         final confirmed = await _confirmDanger(result.hazard!);
-        if (!confirmed || !mounted) {
+        if (!mounted) return;
+        if (!confirmed) {
           setState(() => _submitting = false);
           return;
         }
@@ -163,6 +201,9 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
       setState(() {
         _submitting = false;
         _error = apiErrorText(e);
+        if (e is ApiException && e.code == 'out_of_region') {
+          _zone = _Zone.outside;
+        }
       });
     }
   }
@@ -356,6 +397,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
   );
 
   Widget _map() {
+    final point = _point;
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: SizedBox(
@@ -366,11 +408,14 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
               mapController: _mapController,
               options: MapOptions(
                 interactionOptions: MapCompass.interactions,
-                initialCenter: _point,
-                initialZoom: 15,
+                initialCenter: point ?? _data.mapCenter,
+                initialZoom: point == null ? 10.5 : 15,
                 minZoom: 8,
                 maxZoom: 18,
-                onTap: (_, p) => _moveTo(p),
+                onMapReady: () => _mapReady = true,
+                onTap: (_, p) {
+                  if (!_submitting) _moveTo(p);
+                },
               ),
               children: [
                 TileLayer(
@@ -378,24 +423,26 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
                   userAgentPackageName: 'id.teliseng.tel_iseng',
                   tileProvider: _tileProvider,
                 ),
-                MarkerLayer(
-                  rotate: true,
-                  markers: [
-                    Marker(
-                      point: _point,
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.topCenter,
-                      child: Icon(
-                        Icons.location_on,
-                        size: 44,
-                        color: _zone == _Zone.danger
-                            ? AppColors.iconRed
-                            : AppColors.primaryBlue,
+                const DeviceLocationLayer(),
+                if (point != null)
+                  MarkerLayer(
+                    rotate: true,
+                    markers: [
+                      Marker(
+                        point: point,
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.topCenter,
+                        child: Icon(
+                          Icons.location_on,
+                          size: 44,
+                          color: _zone == _Zone.danger
+                              ? AppColors.iconRed
+                              : AppColors.primaryBlue,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
             Positioned(
@@ -411,7 +458,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
                   heroTag: null,
                   backgroundColor: AppColors.surfaceWhite,
                   foregroundColor: AppColors.primaryBlue,
-                  onPressed: _useMyLocation,
+                  onPressed: _submitting ? null : _useMyLocation,
                   tooltip: AppStrings.editorUseMyLocation,
                   child: const Icon(Icons.my_location),
                 ),
@@ -425,6 +472,24 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
 
   Widget _zoneBanner() {
     final (Color bg, Color fg, IconData icon, String text) = switch (_zone) {
+      _Zone.pickPoint => (
+        const Color(0xFFF1F5F9),
+        AppColors.textMuted,
+        Icons.location_searching,
+        AppStrings.editorPickPoint,
+      ),
+      _Zone.outside => (
+        const Color(0xFFF1F5F9),
+        AppColors.textSecondary,
+        Icons.location_off_outlined,
+        AppStrings.errOutsideRegion,
+      ),
+      _Zone.unavailable => (
+        const Color(0xFFF1F5F9),
+        AppColors.textMuted,
+        Icons.info_outline,
+        AppStrings.editorHazardUnavailable,
+      ),
       _Zone.checking => (
         const Color(0xFFF1F5F9),
         AppColors.textSecondary,
@@ -464,9 +529,19 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
           Icon(icon, size: 18, color: fg),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 12.5, color: fg, height: 1.35),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  text,
+                  style: TextStyle(fontSize: 12.5, color: fg, height: 1.35),
+                ),
+                if (_zone == _Zone.outside)
+                  TextButton(
+                    onPressed: () => _camera.moveTo(_data.mapCenter, 10.5),
+                    child: const Text(AppStrings.editorShowCoverage),
+                  ),
+              ],
             ),
           ),
         ],

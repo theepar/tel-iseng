@@ -14,6 +14,7 @@ Map<String, dynamic> fixturePack() => {
   'region': {
     'slug': 'magelang-sleman',
     'name': 'Magelang + Sleman',
+    'bbox': [110.15, -7.85, 110.6, -7.35],
     'center': [110.4, -7.6],
     'volcano_codes': ['MER'],
   },
