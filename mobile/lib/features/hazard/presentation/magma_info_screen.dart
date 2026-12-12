@@ -1,15 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../../../core/platform/maps_launcher.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/error_text.dart';
 import '../../../shared/widgets/freshness_badge.dart';
 import '../../../shared/widgets/magma_attribution.dart';
 import '../data/magma_feed.dart';
+import 'magma_info_cards.dart';
+
+const _sectionIcons = {
+  MagmaSection.summary: Icons.dashboard_outlined,
+  MagmaSection.vona: Icons.flight,
+  MagmaSection.reports: Icons.monitor_heart_outlined,
+  MagmaSection.press: Icons.campaign_outlined,
+  MagmaSection.cctv: Icons.videocam_outlined,
+  MagmaSection.seismograms: Icons.graphic_eq,
+};
 
 const _sectionLabels = {
   MagmaSection.summary: AppStrings.magmaSummaryTab,
@@ -36,9 +44,23 @@ class MagmaInfoScreen extends StatelessWidget {
           bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
+            labelColor: AppColors.primaryBlue,
+            unselectedLabelColor: AppColors.textMuted,
+            indicatorColor: AppColors.primaryBlue,
+            indicatorWeight: 3,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
             tabs: [
               for (final section in MagmaSection.values)
-                Tab(text: _sectionLabels[section]),
+                Tab(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(_sectionIcons[section], size: 18),
+                      const SizedBox(width: 6),
+                      Text(_sectionLabels[section]!),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -99,6 +121,7 @@ class _SectionListState extends State<_SectionList>
   Widget build(BuildContext context) {
     super.build(context);
     final items = _feed.items;
+    final groups = _groups(items);
     if (items.isEmpty && _loading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -107,9 +130,9 @@ class _SectionListState extends State<_SectionList>
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-        itemCount: items.length + 1,
+        itemCount: groups.length + 1,
         itemBuilder: (context, i) {
-          if (i > 0) return MagmaItemCard(item: items[i - 1]);
+          if (i > 0) return _card(context, groups[i - 1]);
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Column(
@@ -140,126 +163,37 @@ class _SectionListState extends State<_SectionList>
   }
 }
 
-class MagmaItemCard extends StatefulWidget {
-  const MagmaItemCard({super.key, required this.item});
-
-  final MagmaItem item;
-
-  @override
-  State<MagmaItemCard> createState() => _MagmaItemCardState();
-}
-
-class _MagmaItemCardState extends State<MagmaItemCard> {
-  static const _previewLines = 5;
-  bool _open = false;
-
-  Future<void> _openLink() async {
-    if (await openWebLink(widget.item.link)) return;
-    await Clipboard.setData(ClipboardData(text: widget.item.link));
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text(AppStrings.magmaLinkCopied)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final item = widget.item;
-    return Card(
-      color: AppColors.surfaceWhite,
-      surfaceTintColor: Colors.transparent,
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: item.body.isEmpty ? null : () => setState(() => _open = !_open),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (item.imageUrl.isNotEmpty)
-              Image.network(
-                item.imageUrl,
-                height: 180,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox(
-                  height: 60,
-                  child: Icon(Icons.broken_image_outlined),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (item.subtitle.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        item.subtitle,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-                  if (item.body.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        item.body,
-                        maxLines: _open ? null : _previewLines,
-                        overflow: _open ? null : TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          height: 1.4,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  if (item.link.isNotEmpty || item.route.isNotEmpty)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Wrap(
-                        spacing: 4,
-                        children: [
-                          if (item.route.isNotEmpty)
-                            FilledButton.tonalIcon(
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      PressReleaseScreen(item: item),
-                                ),
-                              ),
-                              icon: const Icon(
-                                Icons.article_outlined,
-                                size: 16,
-                              ),
-                              label: const Text(AppStrings.magmaRead),
-                            ),
-                          if (item.link.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: _openLink,
-                              icon: const Icon(Icons.open_in_new, size: 16),
-                              label: const Text(AppStrings.magmaOpenSource),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
+Widget _card(BuildContext context, List<MagmaItem> items) {
+  final item = items.first;
+  return switch (item.kind) {
+    MagmaKind.levels => MagmaLevelsCard(items: items),
+    MagmaKind.stats => MagmaStatsCard(item: item),
+    MagmaKind.highlight => MagmaHighlightCard(item: item),
+    MagmaKind.vona => MagmaVonaCard(item: item),
+    MagmaKind.report => MagmaReportCard(item: item),
+    MagmaKind.press => MagmaPressCard(
+      item: item,
+      onRead: item.route.isEmpty
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PressReleaseScreen(item: item),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
+    ),
+    MagmaKind.cctv => MagmaCctvCard(item: item),
+    MagmaKind.seismogram => MagmaSeismogramCard(item: item),
+    MagmaKind.note => MagmaPanel(child: Text(item.title)),
+  };
+}
+
+List<List<MagmaItem>> _groups(List<MagmaItem> items) {
+  final levels = items.where((i) => i.kind == MagmaKind.levels).toList();
+  return [
+    if (levels.isNotEmpty) levels,
+    for (final item in items)
+      if (item.kind != MagmaKind.levels) [item],
+  ];
 }
 
 class PressReleaseScreen extends StatefulWidget {

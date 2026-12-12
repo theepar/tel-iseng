@@ -1,6 +1,18 @@
 import '../../../core/app_data.dart';
 import '../../../core/utils/format.dart';
 
+enum MagmaKind {
+  note,
+  levels,
+  stats,
+  highlight,
+  vona,
+  report,
+  press,
+  cctv,
+  seismogram,
+}
+
 class MagmaItem {
   const MagmaItem({
     required this.title,
@@ -9,7 +21,26 @@ class MagmaItem {
     this.imageUrl = '',
     this.link = '',
     this.route = '',
+    this.kind = MagmaKind.note,
+    this.headline = '',
+    this.badge = '',
+    this.time = '',
+    this.level = 0,
+    this.count = 0,
+    this.names = const [],
+    this.sections = const [],
   });
+
+  final MagmaKind kind;
+  final String headline;
+  final String badge;
+  final String time;
+  final int level;
+  final int count;
+  final List<String> names;
+  final List<(String, String)> sections;
+
+  String get name => headline.isEmpty ? title : headline;
 
   final String title;
   final String subtitle;
@@ -20,7 +51,7 @@ class MagmaItem {
 }
 
 enum MagmaSection {
-  summary(['highlights', 'statistics', 'volcano-summary']),
+  summary(['volcano-summary', 'statistics', 'highlights']),
   vona(['vona']),
   reports(['reports']),
   press(['press-releases']),
@@ -70,6 +101,9 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
       return [
         for (final v in _rows(data))
           MagmaItem(
+            kind: MagmaKind.vona,
+            headline: _text(v['volcano']),
+            badge: _text(v['cu_code']),
             title: _join([_text(v['volcano']), _text(v['cu_code'])]),
             subtitle: _when(v['issued_utc'] ?? v['issued']),
             body: _join([_text(v['description']), _text(v['remarks'])], '\n'),
@@ -84,6 +118,16 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
             final report = _map(r['laporan_terakhir']);
             final level = int.tryParse(_text(volcano['status'])) ?? 0;
             return MagmaItem(
+              kind: MagmaKind.report,
+              level: level,
+              sections: [
+                for (final (label, value) in [
+                  ('Visual', _map(report['visual'])['deskripsi']),
+                  ('Kegempaan', _map(report['gempa'])['deskripsi']),
+                  ('Rekomendasi', report['rekomendasi']),
+                ])
+                  if (_text(value).isNotEmpty) (label, _text(value)),
+              ],
               title: _text(volcano['nama']),
               subtitle: _join([
                 if (level > 0) 'Level ${romanLevel(level)}',
@@ -102,6 +146,9 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
       return [
         for (final p in _rows(data))
           MagmaItem(
+            kind: MagmaKind.press,
+            badge: _text(_map(p['volcano'])['name']),
+            time: _when(p['date']),
             title: _text(p['title']),
             subtitle: _join([
               _when(p['date']),
@@ -116,6 +163,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
       return [
         for (final c in _rows(data))
           MagmaItem(
+            kind: MagmaKind.cctv,
             title: _text(c['volcano_name']),
             subtitle: _join([_when(c['captured_at']), _text(c['station'])]),
             imageUrl: ((c['urls'] as List?)?.firstOrNull ?? '').toString(),
@@ -125,6 +173,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
       return [
         for (final s in _rows(data))
           MagmaItem(
+            kind: MagmaKind.seismogram,
             title: _text(s['volcano_name']),
             subtitle: _join([_text(s['station']), _text(s['channel'])]),
             imageUrl: _text(_map(s['preview'])['url']),
@@ -140,6 +189,8 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
         for (final entry in titles.entries)
           if (_map(_map(data)[entry.key]).isNotEmpty)
             MagmaItem(
+              kind: MagmaKind.highlight,
+              badge: entry.key,
               title: entry.value,
               subtitle: _when(_map(_map(data)[entry.key])['date']),
               body: _text(_map(_map(data)[entry.key])['context']),
@@ -151,6 +202,12 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
       if (s.isEmpty) return const [];
       return [
         MagmaItem(
+          kind: MagmaKind.stats,
+          sections: [
+            ('Aktivitas', _text(s['var'])),
+            ('Letusan', _text(s['ven'])),
+            ('VONA', _text(s['vona'])),
+          ],
           title: 'Laporan hari ini',
           body:
               'Aktivitas: ${_text(s['var'])}\nLetusan: ${_text(s['ven'])}\nVONA: ${_text(s['vona'])}',
@@ -161,6 +218,13 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
       return [
         for (final l in _rows(levels))
           MagmaItem(
+            kind: MagmaKind.levels,
+            level: int.tryParse(_text(l['level'])) ?? 0,
+            count: int.tryParse(_text(l['jumlah'])) ?? 0,
+            names: [
+              for (final n in (l['daftar_gunungapi'] as List?) ?? const [])
+                '$n',
+            ],
             title: _join([_text(l['status']), '${_text(l['jumlah'])} gunung']),
             body: ((l['daftar_gunungapi'] as List?) ?? const []).join(', '),
           ),

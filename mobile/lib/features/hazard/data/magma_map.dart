@@ -139,6 +139,8 @@ Map<int, Color> get _levelColors => Accessibility.instance.colorSafe
         4: Color(0xFFC62828),
       };
 
+Color magmaLevelColor(int level) => _levelColors[level] ?? Colors.grey;
+
 class MagmaCoverageLayer extends StatelessWidget {
   const MagmaCoverageLayer({super.key, required this.filter});
 

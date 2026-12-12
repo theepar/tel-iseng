@@ -4,6 +4,7 @@ import 'package:tel_iseng/core/app_data.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
 import 'package:tel_iseng/core/utils/format.dart';
 import 'package:tel_iseng/features/hazard/data/magma_feed.dart';
+import 'package:tel_iseng/features/hazard/presentation/magma_info_cards.dart';
 import 'package:tel_iseng/features/hazard/presentation/magma_info_screen.dart';
 
 import '../../support/fixtures.dart';
@@ -75,6 +76,66 @@ void main() {
     expect(formatDaysAgo(parseMagmaTime('2026-12-11')!, now), 'Kemarin');
     expect(formatDaysAgo(parseMagmaTime('2026-12-06')!, now), '6 hari lalu');
     expect(formatDay(parseMagmaTime('2026-12-06')!, now), '6 Des 2026');
+  });
+
+  testWidgets('every section renders at large text on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final items = [
+      ...parseMagmaFeed('volcano-summary', {
+        'latest': [
+          {
+            'level': 3,
+            'status': 'Level III (Siaga)',
+            'jumlah': 2,
+            'daftar_gunungapi': ['Merapi', 'Semeru'],
+          },
+        ],
+      }),
+      ...parseMagmaFeed('statistics', {'var': 14, 'ven': 14, 'vona': 7}),
+      ...parseMagmaFeed('highlights', {
+        'lapsus': {'context': 'Peningkatan aktivitas', 'date': '2026-12-06'},
+      }),
+      ...parseMagmaFeed('vona', [
+        {'volcano': 'Semeru', 'cu_code': 'ORANGE', 'description': 'Eruption'},
+      ]),
+      ...parseMagmaFeed('reports', [
+        {
+          'gunung_api': {'nama': 'Ili Lewotolok', 'status': 2},
+          'laporan_terakhir': {'rekomendasi': 'Jauhi kawah'},
+        },
+      ]),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.4)),
+          child: Scaffold(
+            body: ListView(
+              children: [
+                MagmaLevelsCard(items: [items[0]]),
+                MagmaStatsCard(item: items[1]),
+                MagmaHighlightCard(item: items[2]),
+                MagmaVonaCard(item: items[3]),
+                MagmaReportCard(item: items[4]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Siaga'));
+    await tester.pump();
+    expect(find.text('Merapi'), findsOneWidget);
+    await tester.tap(find.text('Baca selengkapnya'));
+    await tester.pump();
+    expect(find.text('Tutup'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('info screen shows saved items while offline', (tester) async {
