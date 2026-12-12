@@ -338,6 +338,17 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   List<HazardEvent> get history => _history;
 
+  static String _titleCaseWords(String s) => s
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .map(
+        (w) => w.length == 1
+            ? w.toUpperCase()
+            : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}',
+      )
+      .join(' ');
+
   HazardSummary magmaSummary(MagmaPoint p) {
     final at = parseMagmaTime(p.datetime);
     final dateOnly = isDateOnly(p.datetime);
@@ -351,11 +362,32 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       ),
       MagmaPointKind.movement => (HazardKind.landslide, 'Gerakan tanah'),
     };
-    final title = p.name.isEmpty ? type : p.name;
+    var title = p.name.isEmpty ? type : p.name;
+    var scale = switch (p.kind) {
+      MagmaPointKind.volcano => 'Level ${romanLevel(p.level)}',
+      MagmaPointKind.eruption => 'Erupsi',
+      MagmaPointKind.movement => 'Waspada',
+      MagmaPointKind.earthquake => '-',
+    };
+    if (p.kind == MagmaPointKind.earthquake) {
+      final m = RegExp(
+        r'^M\s*(\d+(?:\.\d+)?)\s*(.*)$',
+        caseSensitive: false,
+      ).firstMatch(p.name.trim());
+      if (m != null) {
+        scale = 'M ${m.group(1)}';
+        final place = _titleCaseWords(m.group(2) ?? '');
+        title = place.isEmpty ? 'Gempa Bumi' : 'Gempa $place';
+      } else if (p.name.isNotEmpty) {
+        title = 'Gempa ${_titleCaseWords(p.name)}';
+      }
+    } else if (volcano || p.kind == MagmaPointKind.eruption) {
+      title = title.toLowerCase().startsWith('gunung ')
+          ? title
+          : 'Gunung $title';
+    }
     return HazardSummary(
-      name: volcano || p.kind == MagmaPointKind.eruption
-          ? 'Gunung $title'
-          : title,
+      name: title,
       regionLabel: volcano
           ? 'Status ${volcanoStatusLabel(p.level, p.status)}'
           : type,
@@ -374,7 +406,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           : dateOnly
           ? formatDaysAgo(at, DateTime.now())
           : formatRelativeShort(at, DateTime.now()),
-      scaleValue: volcano ? 'Level ${romanLevel(p.level)}' : '-',
+      scaleValue: scale,
       distanceValue: _distanceFromGps(p.point),
       area: p.area,
       kind: kind,

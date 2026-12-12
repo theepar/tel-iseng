@@ -1,69 +1,47 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 
+import '../../../core/accessibility/accessibility.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/accessibility/accessibility.dart';
 import '../models/hazard_style.dart';
 import '../models/hazard_summary.dart';
 
-/// Map marker for a hazard with concentric radar-pulse ripples and an animated
-/// disaster-specific icon (erupting lava, seismic tremor, sliding debris, or
-/// surging tsunami wave).
+/// Sleek, fixed-size map marker for a hazard with a disaster-specific icon
+/// (erupting lava, seismic tremor, sliding debris, or surging tsunami wave).
 class HazardPin extends StatefulWidget {
-  const HazardPin({super.key, required this.hazard, this.selected = false});
+  HazardPin({
+    super.key,
+    required HazardSummary hazard,
+    this.selected = false,
+    this.size = 24,
+    this.animate = true,
+  }) : kind = hazard.kind,
+       colorOverride = Accessibility.instance.colorSafe
+           ? hazard.kind.color
+           : switch (hazard.kind) {
+               HazardKind.volcano => _volcanoColor(hazard),
+               HazardKind.earthquake => AppColors.primaryBlue,
+               HazardKind.landslide => const Color(0xFFD97706),
+               HazardKind.tsunami => const Color(0xFF0284C7),
+             };
 
-  final HazardSummary hazard;
+  const HazardPin.raw({
+    super.key,
+    required this.kind,
+    required Color color,
+    this.selected = false,
+    this.size = 24,
+    this.animate = true,
+  }) : colorOverride = color;
+
+  final HazardKind kind;
+  final Color colorOverride;
   final bool selected;
-
-  @override
-  State<HazardPin> createState() => _HazardPinState();
-}
-
-class _HazardPinState extends State<HazardPin>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  );
-
-  bool get _inTest => WidgetsBinding.instance.runtimeType.toString().contains(
-    'TestWidgetsFlutterBinding',
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    Motion.instance.addListener(_syncAnimation);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncAnimation();
-  }
-
-  @override
-  void dispose() {
-    Motion.instance.removeListener(_syncAnimation);
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  void _syncAnimation() {
-    if (!mounted) return;
-    final shouldRun =
-        !_inTest &&
-        Motion.instance.enabled &&
-        TickerMode.valuesOf(context).enabled;
-    if (shouldRun && !_pulse.isAnimating) {
-      _pulse.repeat();
-    } else if (!shouldRun && _pulse.isAnimating) {
-      _pulse.stop();
-      _pulse.value = 0;
-    }
-  }
+  final double size;
+  final bool animate;
 
   static Color _volcanoColor(HazardSummary hazard) {
     final scale = hazard.scaleValue.toLowerCase();
@@ -81,79 +59,88 @@ class _HazardPinState extends State<HazardPin>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final color = Accessibility.instance.colorSafe
-        ? widget.hazard.kind.color
-        : switch (widget.hazard.kind) {
-            HazardKind.volcano => _volcanoColor(widget.hazard),
-            HazardKind.earthquake => AppColors.primaryBlue,
-            HazardKind.landslide => const Color(0xFFD97706),
-            HazardKind.tsunami => const Color(0xFF0284C7),
-          };
-    final fg = widget.selected ? Colors.white : color;
-    final earthquake = widget.hazard.kind == HazardKind.earthquake;
+  State<HazardPin> createState() => _HazardPinState();
+}
 
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) {
-        final animating = _pulse.isAnimating;
-        final progress = animating ? _pulse.value : 0.35;
-        return Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            if (animating && !earthquake)
-              CustomPaint(
-                size: const Size.square(68),
-                painter: _PulseRingPainter(
-                  progress: _pulse.value,
-                  color: color,
-                ),
+class _HazardPinState extends State<HazardPin>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  bool get _inTest => WidgetsBinding.instance.runtimeType
+      .toString()
+      .contains('TestWidgetsFlutterBinding');
+
+  @override
+  void initState() {
+    super.initState();
+    Motion.instance.addListener(_syncAnimation);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant HazardPin oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animate != widget.animate) {
+      _syncAnimation();
+    }
+  }
+
+  @override
+  void dispose() {
+    Motion.instance.removeListener(_syncAnimation);
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  void _syncAnimation() {
+    if (!mounted) return;
+    final shouldRun = widget.animate &&
+        !_inTest &&
+        Motion.instance.enabled &&
+        TickerMode.valuesOf(context).enabled;
+    if (shouldRun && !_pulse.isAnimating) {
+      _pulse.repeat();
+    } else if (!shouldRun && _pulse.isAnimating) {
+      _pulse.stop();
+      _pulse.value = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zoom = MapCamera.maybeOf(context)?.zoom;
+    final zoomFactor = zoom == null
+        ? 1.0
+        : (1.0 + ((zoom - 8.5) / 5.5) * 1.4).clamp(1.0, 2.4);
+    final effectiveSize = widget.size * zoomFactor;
+
+    return Center(
+      child: SizedBox.square(
+        dimension: effectiveSize,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, _) {
+            final progress = _pulse.isAnimating ? _pulse.value : 0.35;
+            return CustomPaint(
+              size: Size.square(effectiveSize),
+              painter: _HazardIconPainter(
+                kind: widget.kind,
+                color: widget.colorOverride,
+                progress: progress,
+                animate: widget.animate,
               ),
-            AnimatedScale(
-              scale: widget.selected ? 1.18 : 1.0,
-              duration: Motion.d(const Duration(milliseconds: 240)),
-              curve: Curves.easeOutCubic,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: widget.selected ? color : AppColors.surfaceWhite,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: widget.selected ? Colors.white : color,
-                    width: 2.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(
-                        alpha: widget.selected ? 0.16 : 0,
-                      ),
-                      spreadRadius: widget.selected ? 5 : 0,
-                    ),
-                    const BoxShadow(
-                      color: AppColors.shadow,
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: CustomPaint(
-                    size: const Size.square(24),
-                    painter: _HazardIconPainter(
-                      kind: widget.hazard.kind,
-                      color: fg,
-                      selected: widget.selected,
-                      progress: progress,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -162,14 +149,21 @@ class _HazardIconPainter extends CustomPainter {
   const _HazardIconPainter({
     required this.kind,
     required this.color,
-    required this.selected,
     required this.progress,
+    required this.animate,
   });
 
   final HazardKind kind;
   final Color color;
-  final bool selected;
   final double progress;
+  final bool animate;
+
+  static final Paint _haloStroke = Paint()
+    ..color = Colors.white.withValues(alpha: 0.92)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.6
+    ..strokeJoin = StrokeJoin.round
+    ..strokeCap = StrokeCap.round;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -189,17 +183,18 @@ class _HazardIconPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Volcano cone with crater
     final cone = Path()
       ..moveTo(w * 0.10, h * 0.88)
       ..lineTo(w * 0.38, h * 0.40)
       ..lineTo(w * 0.62, h * 0.40)
       ..lineTo(w * 0.90, h * 0.88)
       ..close();
+    canvas.drawPath(cone, _haloStroke);
     canvas.drawPath(cone, Paint()..color = color);
 
-    // Lava glow / sparks erupting upward from crater
-    final lavaColor = selected ? AppColors.iconAmber : const Color(0xFFFF6B00);
+    if (!animate) return;
+
+    const lavaColor = Color(0xFFFF6B00);
     final t1 = progress;
     final t2 = (progress + 0.5) % 1.0;
 
@@ -208,7 +203,7 @@ class _HazardIconPainter extends CustomPainter {
       final alpha = (1.0 - eased).clamp(0.0, 1.0);
       final x = w * (0.50 + dx * (0.5 + eased * 1.4));
       final y = h * (0.37 - eased * 0.28);
-      final r = (1.9 - eased * 0.7).clamp(0.8, 2.2);
+      final r = (2.0 - eased * 0.7).clamp(0.8, 2.2);
       canvas.drawCircle(
         Offset(x, y),
         r,
@@ -216,17 +211,16 @@ class _HazardIconPainter extends CustomPainter {
       );
     }
 
-    // Flowing lava streak down the upper cone
-    final flowPulse = 0.55 + 0.45 * math.sin(progress * math.pi * 2);
+    final flowPulse = 0.60 + 0.40 * math.sin(progress * math.pi * 2);
     final lavaFlow = Path()
       ..moveTo(w * 0.44, h * 0.40)
       ..quadraticBezierTo(w * 0.48, h * 0.55, w * 0.41, h * 0.68);
     canvas.drawPath(
       lavaFlow,
       Paint()
-        ..color = lavaColor.withValues(alpha: flowPulse)
+        ..color = Colors.white.withValues(alpha: flowPulse * 0.9)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
+        ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round,
     );
   }
@@ -234,25 +228,53 @@ class _HazardIconPainter extends CustomPainter {
   void _paintEarthquake(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    // The baseline stays anchored while the peaks move in sequence.
-    final phase = progress * math.pi * 2;
-    final amplitude = .5 - .5 * math.cos(phase);
+    final shake = animate ? math.sin(progress * math.pi * 6) * (w * 0.04) : 0.0;
+
     final wave = Path()
-      ..moveTo(w * 0.07, h * 0.52)
-      ..lineTo(w * 0.25, h * 0.52)
-      ..lineTo(w * 0.36, h * (0.24 - 0.09 * amplitude))
-      ..lineTo(w * 0.49, h * (0.74 + 0.12 * amplitude))
-      ..lineTo(w * 0.62, h * (0.35 - 0.08 * math.sin(phase)))
-      ..lineTo(w * 0.73, h * 0.52)
-      ..lineTo(w * 0.93, h * 0.52);
+      ..moveTo(w * 0.08 + shake, h * 0.52)
+      ..lineTo(w * 0.26 + shake, h * 0.52)
+      ..lineTo(w * 0.36 + shake, h * 0.24)
+      ..lineTo(w * 0.48 + shake, h * 0.78)
+      ..lineTo(w * 0.60 + shake, h * 0.30)
+      ..lineTo(w * 0.70 + shake, h * 0.62)
+      ..lineTo(w * 0.78 + shake, h * 0.52)
+      ..lineTo(w * 0.92 + shake, h * 0.52);
+    canvas.drawPath(
+      wave,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.92)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.0
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
     canvas.drawPath(
       wave,
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
+        ..strokeWidth = 2.1
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
+    );
+
+    if (!animate) return;
+    final arcAlpha = (1.0 - progress) * 0.85;
+    final arcSpread = w * (0.14 + progress * 0.14);
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(w * 0.5, h * 0.5),
+        width: arcSpread * 2,
+        height: arcSpread * 2,
+      ),
+      -math.pi * 0.75,
+      math.pi * 0.5,
+      false,
+      Paint()
+        ..color = color.withValues(alpha: arcAlpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round,
     );
   }
 
@@ -260,18 +282,17 @@ class _HazardIconPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Steep slope
     final slope = Path()
       ..moveTo(w * 0.12, h * 0.84)
       ..lineTo(w * 0.12, h * 0.28)
       ..lineTo(w * 0.32, h * 0.28)
       ..lineTo(w * 0.84, h * 0.84)
       ..close();
+    canvas.drawPath(slope, _haloStroke);
     canvas.drawPath(slope, Paint()..color = color);
 
-    // Sliding boulders moving down the slope
-    final rockColor = selected ? AppColors.iconAmber : const Color(0xFFB45309);
-    for (final (offset, r) in const [(0.0, 2.3), (0.45, 1.8), (0.75, 1.5)]) {
+    const rockColor = Color(0xFFB45309);
+    for (final (offset, r) in const [(0.0, 2.2), (0.45, 1.8), (0.75, 1.5)]) {
       final t = (progress + offset) % 1.0;
       final x = w * (0.38 + t * 0.44);
       final y = h * (0.26 + t * 0.50);
@@ -287,9 +308,8 @@ class _HazardIconPainter extends CustomPainter {
   void _paintTsunami(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final surge = math.sin(progress * math.pi * 2) * (w * 0.06);
+    final surge = animate ? math.sin(progress * math.pi * 2) * (w * 0.06) : 0.0;
 
-    // Surging curled tsunami wave
     final wave = Path()
       ..moveTo(w * 0.10, h * 0.76)
       ..quadraticBezierTo(w * 0.24, h * 0.22, w * (0.58 + surge), h * 0.24)
@@ -309,9 +329,9 @@ class _HazardIconPainter extends CustomPainter {
       ..lineTo(w * 0.90, h * 0.84)
       ..lineTo(w * 0.10, h * 0.84)
       ..close();
+    canvas.drawPath(wave, _haloStroke);
     canvas.drawPath(wave, Paint()..color = color);
 
-    // Foam droplets ahead of the crest
     final foamAlpha = 0.5 + 0.5 * math.cos(progress * math.pi * 2);
     canvas.drawCircle(
       Offset(w * (0.78 + surge * 0.6), h * 0.52),
@@ -324,44 +344,6 @@ class _HazardIconPainter extends CustomPainter {
   bool shouldRepaint(_HazardIconPainter oldDelegate) =>
       oldDelegate.kind != kind ||
       oldDelegate.color != color ||
-      oldDelegate.selected != selected ||
-      oldDelegate.progress != progress;
-}
-
-class _PulseRingPainter extends CustomPainter {
-  const _PulseRingPainter({required this.progress, required this.color});
-
-  final double progress;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final maxRadius = size.width / 2;
-    const minRadius = 18.0;
-
-    for (final offset in const [0.0, 0.5]) {
-      final t = (progress + offset) % 1.0;
-      final eased = Curves.easeOut.transform(t);
-      final radius = minRadius + (maxRadius - minRadius) * eased;
-      final opacity = (1.0 - eased) * 0.45;
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()..color = color.withValues(alpha: opacity),
-      );
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = color.withValues(alpha: opacity * 1.2),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PulseRingPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.color != color;
+      oldDelegate.progress != progress ||
+      oldDelegate.animate != animate;
 }

@@ -623,8 +623,8 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                 markers: [
                   Marker(
                     point: widget.summary.center,
-                    width: 68,
-                    height: 68,
+                    width: 64,
+                    height: 64,
                     child: Semantics(
                       button: true,
                       label: 'Pinpoint ${widget.summary.name}',

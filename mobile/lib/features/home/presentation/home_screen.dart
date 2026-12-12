@@ -308,8 +308,8 @@ class _HomeScreenState extends State<HomeScreen>
                 for (final hazard in visibleHazards)
                   Marker(
                     point: hazard.center,
-                    width: 68,
-                    height: 68,
+                    width: 64,
+                    height: 64,
                     child: Semantics(
                       button: true,
                       label: 'Pinpoint ${hazard.name}',

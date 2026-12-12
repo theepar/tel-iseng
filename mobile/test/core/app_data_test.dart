@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tel_iseng/core/app_data.dart';
 import 'package:tel_iseng/core/location/location_service.dart';
 import 'package:tel_iseng/core/storage/local_store.dart';
+import 'package:tel_iseng/features/hazard/data/magma_map.dart';
 import 'package:tel_iseng/features/hazard/models/hazard_summary.dart';
 
 class _FixedLocation extends LocationService {
@@ -323,5 +324,22 @@ void main() {
     final data = AppData.offline(store, location: _FixedLocation());
     final eq = data.hazards.singleWhere((h) => h.kind == HazardKind.earthquake);
     expect(eq.advisoryText, '1. Masyarakat diimbau tenang.\n2. Periksa bangunan. & waspada.');
+  });
+
+  test('magmaSummary puts earthquake magnitude in scale and formats location title', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    final data = AppData.offline(store, location: _FixedLocation());
+    final summary = data.magmaSummary(
+      const MagmaPoint(
+        MagmaPointKind.earthquake,
+        LatLng(-8.96, 111.16),
+        'M5.6 TENGGARA PACITAN',
+        name: 'M5.6 TENGGARA PACITAN',
+        datetime: '2026-06-27 14:47:00',
+      ),
+    );
+    expect(summary.scaleValue, 'M 5.6');
+    expect(summary.name, 'Gempa Tenggara Pacitan');
   });
 }

@@ -8,6 +8,7 @@ import '../models/hazard_style.dart';
 import 'hazard_text.dart';
 import '../models/hazard_summary.dart';
 import '../presentation/hazard_layer_sheet.dart';
+import '../presentation/hazard_pin.dart';
 
 enum MagmaPointKind { volcano, movement, earthquake, eruption }
 
@@ -215,30 +216,30 @@ class _MagmaMapLayerState extends State<MagmaMapLayer> {
     MagmaMapStore.load();
   }
 
-  (IconData, Color, double) _style(MagmaPoint p) {
+  (HazardKind, Color, bool) _pinSpec(MagmaPoint p) {
     if (p.tsunami) {
-      return (HazardKind.tsunami.icon, HazardKind.tsunami.color, 22);
+      return (HazardKind.tsunami, HazardKind.tsunami.color, true);
     }
     return switch (p.kind) {
       MagmaPointKind.volcano => (
-        HazardKind.volcano.icon,
+        HazardKind.volcano,
         _levelColors[p.level] ?? Colors.grey,
-        26,
+        p.level >= 2,
       ),
       MagmaPointKind.eruption => (
-        HazardKind.volcano.icon,
+        HazardKind.volcano,
         HazardKind.volcano.color,
-        18,
+        true,
       ),
       MagmaPointKind.earthquake => (
-        HazardKind.earthquake.icon,
+        HazardKind.earthquake,
         HazardKind.earthquake.color,
-        18,
+        true,
       ),
       MagmaPointKind.movement => (
-        HazardKind.landslide.icon,
+        HazardKind.landslide,
         HazardKind.landslide.color,
-        18,
+        true,
       ),
     };
   }
@@ -252,21 +253,28 @@ class _MagmaMapLayerState extends State<MagmaMapLayer> {
         markers: [
           for (final p in all)
             if (magmaKindVisible(p.kind, widget.filter, tsunami: p.tsunami))
-              Marker(
-                point: p.point,
-                width: 30,
-                height: 30,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => widget.onSelect?.call(p),
-                  child: Icon(
-                    _style(p).$1,
-                    color: _style(p).$2,
-                    size: _style(p).$3,
-                    semanticLabel: p.label,
+              () {
+                final (kind, color, animate) = _pinSpec(p);
+                return Marker(
+                  point: p.point,
+                  width: 64,
+                  height: 64,
+                  child: Semantics(
+                    button: true,
+                    label: p.label,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => widget.onSelect?.call(p),
+                      child: HazardPin.raw(
+                        kind: kind,
+                        color: color,
+                        size: 22,
+                        animate: animate,
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                );
+              }(),
         ],
       ),
     );
