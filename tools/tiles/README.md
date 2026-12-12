@@ -139,12 +139,12 @@ Tests cover tile math, MBTiles building/verification and the localhost-only guar
 
 ## 4. Shrink the PNGs (optional, needs Pillow)
 
-Rendered tiles are 32-bit PNG. Reducing them to an 8-bit palette cuts the file by about 45% with no visible change on this style
-(`magelang-sleman` z10-16: 129 MB -> 71 MB of PNG, 75 MB packaged):
+Rendered tiles are 32-bit PNG. Reducing them to an 8-bit palette cuts the file by about half with no visible change on this style
+(`magelang-sleman` z10-16, 10404 tiles: 209 MB -> 101 MB of PNG with 128 colours, 109 MB packaged):
 
 ```
-python -I tools/tiles/quantize_tiles.py work/magelang-sleman/tiles work/magelang-sleman/tiles-q
-python -I tools/tiles/build_mbtiles.py work/magelang-sleman/tiles-q -o out/magelang-sleman.mbtiles --name "SIAGA Magelang + Sleman" --bbox 110.20 -7.82 110.52 -7.42 --min-zoom 10 --max-zoom 16 --center 110.36 -7.62 12 --tileset-version <yyyymmdd> --force --verify
+python -I tools/tiles/quantize_tiles.py work/magelang-sleman/tiles work/magelang-sleman/tiles-q --colors 128
+python -I tools/tiles/build_mbtiles.py work/magelang-sleman/tiles-q -o out/magelang-sleman.mbtiles --name "SIAGA Magelang + Sleman" --bbox 110.15 -7.85 110.60 -7.35 --min-zoom 10 --max-zoom 16 --center 110.375 -7.6 12 --tileset-version <yyyymmdd> --force --verify
 ```
 
 ## Production

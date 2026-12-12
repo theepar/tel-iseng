@@ -4,7 +4,7 @@
     {
       "slug": "magelang-sleman",
       "name": "Magelang + Sleman (Merapi)",
-      "bbox": [110.20, -7.82, 110.52, -7.42],
+      "bbox": [110.15, -7.85, 110.60, -7.35],
       "min_zoom": 10,
       "max_zoom": 16,
       "avg_tile_kb": 15,
