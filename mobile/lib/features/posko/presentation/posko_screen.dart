@@ -11,6 +11,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../evacuation/presentation/evac_trip_card.dart';
+import 'posko_edit_sheet.dart';
 import 'posko_editor_screen.dart';
 import 'posko_forum_screen.dart';
 
@@ -93,12 +94,15 @@ class _PoskoScreenState extends State<PoskoScreen> {
   }
 
   Future<void> _edit(CommunityPosko p) async {
-    final edited =
-        await showDialog<({String needs, String description, int capacity})>(
-          context: context,
-          animationStyle: Motion.instance.overlayStyle,
-          builder: (ctx) => _EditPoskoDialog(posko: p),
-        );
+    final edited = await showModalBottomSheet<PoskoEdit>(
+      context: context,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surfaceWhite,
+      builder: (_) => PoskoEditSheet(posko: p),
+    );
     if (edited == null || !mounted) return;
     try {
       await _data.poskos.update(
@@ -532,87 +536,6 @@ class _MineCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _EditPoskoDialog extends StatefulWidget {
-  const _EditPoskoDialog({required this.posko});
-
-  final CommunityPosko posko;
-
-  @override
-  State<_EditPoskoDialog> createState() => _EditPoskoDialogState();
-}
-
-class _EditPoskoDialogState extends State<_EditPoskoDialog> {
-  late final TextEditingController _needs = TextEditingController(
-    text: widget.posko.needs,
-  );
-  late final TextEditingController _description = TextEditingController(
-    text: widget.posko.description,
-  );
-  late final TextEditingController _capacity = TextEditingController(
-    text: widget.posko.capacity > 0 ? '${widget.posko.capacity}' : '',
-  );
-
-  @override
-  void dispose() {
-    _needs.dispose();
-    _description.dispose();
-    _capacity.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(AppStrings.poskoEditNeeds),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _needs,
-              maxLength: 500,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: AppStrings.editorNeedsLabel,
-                hintText: AppStrings.editorNeedsHint,
-              ),
-            ),
-            TextField(
-              controller: _description,
-              maxLength: 1000,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: AppStrings.editorDescriptionLabel,
-              ),
-            ),
-            TextField(
-              controller: _capacity,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: AppStrings.editorCapacityLabel,
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text(AppStrings.cancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, (
-            needs: _needs.text.trim(),
-            description: _description.text.trim(),
-            capacity: int.tryParse(_capacity.text.trim()) ?? 0,
-          )),
-          child: const Text(AppStrings.save),
-        ),
-      ],
     );
   }
 }
