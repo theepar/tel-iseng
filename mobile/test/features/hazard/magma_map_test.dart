@@ -37,6 +37,10 @@ void main() {
     expect(points.first.label, 'SLEMAN · 2026-12-01');
     expect(points.last.label, 'Merapi · Siaga');
     expect(points.last.level, 3);
+    expect(points.last.name, 'Merapi');
+    expect(points.last.status, 'Siaga');
+    expect(points.first.name, 'SLEMAN');
+    expect(points.first.datetime, '2026-12-01');
   });
 
   test('follows the hazard layer filter', () {

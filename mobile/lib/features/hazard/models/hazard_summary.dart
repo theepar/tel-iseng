@@ -15,7 +15,7 @@ class HazardSummary {
     this.kind = HazardKind.volcano,
     this.occurredMinutesAgo = 0,
     this.requiresEvacuation = false,
-    this.safeRadiusKm = 7.0,
+    this.safeRadiusKm = 0,
     this.shelterPoint,
     this.officialRoute = const [],
     this.evacTime,

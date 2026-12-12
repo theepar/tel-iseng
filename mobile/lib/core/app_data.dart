@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../features/hazard/data/magma_map.dart';
 import '../features/hazard/models/hazard_summary.dart';
 import 'network/api_client.dart';
 import 'config.dart';
@@ -334,6 +335,40 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   List<HazardSummary> get hazards => _hazards;
 
   List<HazardEvent> get history => _history;
+
+  HazardSummary magmaSummary(MagmaPoint p) {
+    final at = parseMagmaTime(p.datetime);
+    final volcano = p.kind == MagmaPointKind.volcano;
+    final (kind, type) = switch (p.kind) {
+      MagmaPointKind.volcano => (HazardKind.volcano, 'Gunung api'),
+      MagmaPointKind.eruption => (HazardKind.volcano, 'Erupsi'),
+      MagmaPointKind.earthquake => (
+        p.tsunami ? HazardKind.tsunami : HazardKind.earthquake,
+        p.tsunami ? 'Gempa bumi · Berpotensi tsunami' : 'Gempa bumi',
+      ),
+      MagmaPointKind.movement => (HazardKind.landslide, 'Gerakan tanah'),
+    };
+    final title = p.name.isEmpty ? type : p.name;
+    return HazardSummary(
+      name: volcano || p.kind == MagmaPointKind.eruption
+          ? 'Gunung $title'
+          : title,
+      regionLabel: volcano
+          ? 'Status ${volcanoStatusLabel(p.level, p.status)}'
+          : type,
+      coordsAndUpdated:
+          '${formatCoords(p.point)} · ${at == null ? _updatedLabel() : formatDayClock(at)}',
+      advisoryText: p.radiusKm > 0
+          ? 'Radius bahaya hingga ${formatKm(p.radiusKm)}. Ikuti arahan resmi petugas setempat.'
+          : 'Ikuti arahan resmi petugas setempat.',
+      center: p.point,
+      timeValue: at == null ? '-' : formatRelativeShort(at, DateTime.now()),
+      scaleValue: volcano ? 'Level ${romanLevel(p.level)}' : '-',
+      distanceValue: _distanceFromGps(p.point),
+      kind: kind,
+      safeRadiusKm: p.radiusKm,
+    );
+  }
 
   HazardSummary? get latestHazard {
     final list = hazards;
@@ -808,7 +843,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           advisory: gm.rekomendasi,
           center: gm.point!,
           at: at,
-          scale: 'Waspada',
+          scale: '-',
           kind: HazardKind.landslide,
           evacuate: false,
           radiusKm: 0,
@@ -935,6 +970,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       await store.remove('sync.${sync.regionSlug}.$k');
     }
     await store.remove('history.events');
+    await store.remove('magma.history');
     sync.magma = null;
     _rebuild();
     notifyListeners();

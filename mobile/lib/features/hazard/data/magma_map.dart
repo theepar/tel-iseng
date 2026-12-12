@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/accessibility/accessibility.dart';
 import '../../../core/app_data.dart';
+import '../models/hazard_style.dart';
+import '../models/hazard_summary.dart';
 import '../presentation/hazard_layer_sheet.dart';
 
 enum MagmaPointKind { volcano, movement, earthquake, eruption }
@@ -15,6 +18,9 @@ class MagmaPoint {
     this.level = 0,
     this.radiusKm = 0,
     this.tsunami = false,
+    this.name = '',
+    this.status = '',
+    this.datetime = '',
   });
 
   final MagmaPointKind kind;
@@ -23,6 +29,9 @@ class MagmaPoint {
   final int level;
   final double radiusKm;
   final bool tsunami;
+  final String name;
+  final String status;
+  final String datetime;
 }
 
 List<MagmaPoint> parseMagmaMap(Map<String, dynamic> json) {
@@ -53,6 +62,9 @@ List<MagmaPoint> parseMagmaMap(Map<String, dynamic> json) {
           label,
           level: level,
           tsunami: row['tsunami'] == true,
+          name: '${row['name'] ?? row['title'] ?? row['code'] ?? ''}',
+          status: '${row['status'] ?? ''}',
+          datetime: '${row['datetime'] ?? row['since'] ?? ''}',
           radiusKm: row['danger_radius_km'] is num
               ? (row['danger_radius_km'] as num).toDouble()
               : 0,
@@ -113,12 +125,19 @@ class MagmaMapStore {
   }
 }
 
-const _levelColors = {
-  1: Color(0xFF2E7D32),
-  2: Color(0xFFF9A825),
-  3: Color(0xFFEF6C00),
-  4: Color(0xFFC62828),
-};
+Map<int, Color> get _levelColors => Accessibility.instance.colorSafe
+    ? const {
+        1: Color(0xFF56B4E9),
+        2: Color(0xFFE69F00),
+        3: Color(0xFFD55E00),
+        4: Color(0xFF000000),
+      }
+    : const {
+        1: Color(0xFF2E7D32),
+        2: Color(0xFFF9A825),
+        3: Color(0xFFEF6C00),
+        4: Color(0xFFC62828),
+      };
 
 class MagmaCoverageLayer extends StatelessWidget {
   const MagmaCoverageLayer({super.key, required this.filter});
@@ -150,9 +169,10 @@ class MagmaCoverageLayer extends StatelessWidget {
 }
 
 class MagmaMapLayer extends StatefulWidget {
-  const MagmaMapLayer({super.key, required this.filter});
+  const MagmaMapLayer({super.key, required this.filter, this.onSelect});
 
   final HazardLayerFilter filter;
+  final ValueChanged<MagmaPoint>? onSelect;
 
   @override
   State<MagmaMapLayer> createState() => _MagmaMapLayerState();
@@ -165,30 +185,33 @@ class _MagmaMapLayerState extends State<MagmaMapLayer> {
     MagmaMapStore.load();
   }
 
-  (IconData, Color, double) _style(MagmaPoint p) => p.tsunami
-      ? (Icons.tsunami, const Color(0xFF00838F), 22)
-      : switch (p.kind) {
-          MagmaPointKind.volcano => (
-            Icons.change_history,
-            _levelColors[p.level] ?? Colors.grey,
-            26,
-          ),
-          MagmaPointKind.eruption => (
-            Icons.whatshot,
-            const Color(0xFFC62828),
-            16,
-          ),
-          MagmaPointKind.earthquake => (
-            Icons.sensors,
-            const Color(0xFF1565C0),
-            18,
-          ),
-          MagmaPointKind.movement => (
-            Icons.landslide,
-            const Color(0xFF6D4C41),
-            18,
-          ),
-        };
+  (IconData, Color, double) _style(MagmaPoint p) {
+    if (p.tsunami) {
+      return (HazardKind.tsunami.icon, HazardKind.tsunami.color, 22);
+    }
+    return switch (p.kind) {
+      MagmaPointKind.volcano => (
+        HazardKind.volcano.icon,
+        _levelColors[p.level] ?? Colors.grey,
+        26,
+      ),
+      MagmaPointKind.eruption => (
+        HazardKind.volcano.icon,
+        HazardKind.volcano.color,
+        18,
+      ),
+      MagmaPointKind.earthquake => (
+        HazardKind.earthquake.icon,
+        HazardKind.earthquake.color,
+        18,
+      ),
+      MagmaPointKind.movement => (
+        HazardKind.landslide.icon,
+        HazardKind.landslide.color,
+        18,
+      ),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -203,9 +226,9 @@ class _MagmaMapLayerState extends State<MagmaMapLayer> {
                 point: p.point,
                 width: 30,
                 height: 30,
-                child: Tooltip(
-                  message: p.label,
-                  triggerMode: TooltipTriggerMode.tap,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => widget.onSelect?.call(p),
                   child: Icon(
                     _style(p).$1,
                     color: _style(p).$2,

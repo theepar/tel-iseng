@@ -4,17 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/accessibility/accessibility.dart';
+import '../models/hazard_style.dart';
 import '../models/hazard_summary.dart';
 
 /// Map marker for a hazard with concentric radar-pulse ripples and an animated
 /// disaster-specific icon (erupting lava, seismic tremor, sliding debris, or
 /// surging tsunami wave).
 class HazardPin extends StatefulWidget {
-  const HazardPin({
-    super.key,
-    required this.hazard,
-    this.selected = false,
-  });
+  const HazardPin({super.key, required this.hazard, this.selected = false});
 
   final HazardSummary hazard;
   final bool selected;
@@ -30,9 +28,9 @@ class _HazardPinState extends State<HazardPin>
     duration: const Duration(milliseconds: 1800),
   );
 
-  bool get _inTest => WidgetsBinding.instance.runtimeType
-      .toString()
-      .contains('TestWidgetsFlutterBinding');
+  bool get _inTest => WidgetsBinding.instance.runtimeType.toString().contains(
+    'TestWidgetsFlutterBinding',
+  );
 
   @override
   void initState() {
@@ -55,7 +53,8 @@ class _HazardPinState extends State<HazardPin>
 
   void _syncAnimation() {
     if (!mounted) return;
-    final shouldRun = !_inTest &&
+    final shouldRun =
+        !_inTest &&
         Motion.instance.enabled &&
         TickerMode.valuesOf(context).enabled;
     if (shouldRun && !_pulse.isAnimating) {
@@ -83,12 +82,14 @@ class _HazardPinState extends State<HazardPin>
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (widget.hazard.kind) {
-      HazardKind.volcano => _volcanoColor(widget.hazard),
-      HazardKind.earthquake => AppColors.primaryBlue,
-      HazardKind.landslide => const Color(0xFFD97706),
-      HazardKind.tsunami => const Color(0xFF0284C7),
-    };
+    final color = Accessibility.instance.colorSafe
+        ? widget.hazard.kind.color
+        : switch (widget.hazard.kind) {
+            HazardKind.volcano => _volcanoColor(widget.hazard),
+            HazardKind.earthquake => AppColors.primaryBlue,
+            HazardKind.landslide => const Color(0xFFD97706),
+            HazardKind.tsunami => const Color(0xFF0284C7),
+          };
     final fg = widget.selected ? Colors.white : color;
 
     return AnimatedBuilder(
@@ -346,10 +347,7 @@ class _HazardIconPainter extends CustomPainter {
 }
 
 class _PulseRingPainter extends CustomPainter {
-  const _PulseRingPainter({
-    required this.progress,
-    required this.color,
-  });
+  const _PulseRingPainter({required this.progress, required this.color});
 
   final double progress;
   final Color color;

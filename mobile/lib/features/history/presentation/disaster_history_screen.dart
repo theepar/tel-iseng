@@ -4,7 +4,10 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../hazard/models/hazard_style.dart';
 import '../../hazard/models/hazard_summary.dart';
+import '../data/magma_history.dart';
+import 'hazard_zone_info.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
@@ -61,20 +64,20 @@ class _DisasterEvent {
   final double? distanceKm;
   final int occurredMinutesAgo;
 
+  bool get hasLocation => center != noLocation;
+
   factory _DisasterEvent.fromLive(HazardEvent e) {
     final s = e.summary;
-    final (category, label, icon) = switch (s.kind) {
-      HazardKind.volcano => (_HistoryFilter.volcano, 'Gunung Api', Icons.volcano),
-      HazardKind.earthquake =>
-        (_HistoryFilter.earthquake, 'Gempa Bumi', Icons.waves),
-      HazardKind.landslide =>
-        (_HistoryFilter.landslide, 'Gerakan Tanah', Icons.terrain),
-      HazardKind.tsunami => (_HistoryFilter.tsunami, 'Tsunami', Icons.tsunami),
+    final (category, label) = switch (s.kind) {
+      HazardKind.volcano => (_HistoryFilter.volcano, 'Gunung Api'),
+      HazardKind.earthquake => (_HistoryFilter.earthquake, 'Gempa Bumi'),
+      HazardKind.landslide => (_HistoryFilter.landslide, 'Gerakan Tanah'),
+      HazardKind.tsunami => (_HistoryFilter.tsunami, 'Tsunami'),
     };
     return _DisasterEvent(
       category: category,
       hazardLabel: label,
-      hazardIcon: icon,
+      hazardIcon: s.kind.icon,
       statusLabel: e.statusLabel,
       isAlertRed: e.isAlertRed,
       timestampLabel: e.timestampLabel,
@@ -133,11 +136,14 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
   void initState() {
     super.initState();
     AppData.instance.addListener(_onDataChanged);
+    MagmaHistoryStore.events.addListener(_onDataChanged);
+    MagmaHistoryStore.load();
   }
 
   @override
   void dispose() {
     AppData.instance.removeListener(_onDataChanged);
+    MagmaHistoryStore.events.removeListener(_onDataChanged);
     super.dispose();
   }
 
@@ -146,8 +152,10 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
   }
 
   List<_DisasterEvent> get _events {
-    final data = AppData.instance;
-    return data.history.map(_DisasterEvent.fromLive).toList();
+    return mergeHistory(
+      MagmaHistoryStore.events.value,
+      AppData.instance.history,
+    ).map(_DisasterEvent.fromLive).toList();
   }
 
   int get _nearestRadiusKm => AppData.instance.nearestRadiusKm;
@@ -158,9 +166,7 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
       _HistoryFilter.recent => _events.where((e) => e.isRecent24h).toList(),
       _HistoryFilter.nearest =>
         _events
-            .where(
-              (e) => (e.distanceKm ?? double.infinity) <= _nearestRadiusKm,
-            )
+            .where((e) => (e.distanceKm ?? double.infinity) <= _nearestRadiusKm)
             .toList()
           ..sort((a, b) => a.distanceKm!.compareTo(b.distanceKm!)),
       _HistoryFilter.volcano ||
@@ -229,76 +235,116 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
                   icon: Icons.near_me_outlined,
                   label: AppStrings.historyFilterNearestKm(_nearestRadiusKm),
                   selected: _selectedFilter == _HistoryFilter.nearest,
+                  onTap: () =>
+                      setState(() => _selectedFilter = _HistoryFilter.nearest),
+                ),
+                const SizedBox(width: 8),
+                _HistoryFilterChip(
+                  icon: HazardKind.volcano.icon,
+                  label: AppStrings.historyFilterVolcano,
+                  selected: _selectedFilter == _HistoryFilter.volcano,
+                  onTap: () =>
+                      setState(() => _selectedFilter = _HistoryFilter.volcano),
+                ),
+                const SizedBox(width: 8),
+                _HistoryFilterChip(
+                  icon: HazardKind.earthquake.icon,
+                  label: AppStrings.historyFilterEarthquake,
+                  selected: _selectedFilter == _HistoryFilter.earthquake,
                   onTap: () => setState(
-                    () => _selectedFilter = _HistoryFilter.nearest,
+                    () => _selectedFilter = _HistoryFilter.earthquake,
                   ),
                 ),
-                  const SizedBox(width: 8),
-                  _HistoryFilterChip(
-                    icon: Icons.volcano,
-                    label: AppStrings.historyFilterVolcano,
-                    selected: _selectedFilter == _HistoryFilter.volcano,
-                    onTap: () => setState(
-                      () => _selectedFilter = _HistoryFilter.volcano,
-                    ),
+                const SizedBox(width: 8),
+                _HistoryFilterChip(
+                  icon: HazardKind.landslide.icon,
+                  label: AppStrings.historyFilterLandslide,
+                  selected: _selectedFilter == _HistoryFilter.landslide,
+                  onTap: () => setState(
+                    () => _selectedFilter = _HistoryFilter.landslide,
                   ),
-                  const SizedBox(width: 8),
-                  _HistoryFilterChip(
-                    icon: Icons.waves,
-                    label: AppStrings.historyFilterEarthquake,
-                    selected: _selectedFilter == _HistoryFilter.earthquake,
-                    onTap: () => setState(
-                      () => _selectedFilter = _HistoryFilter.earthquake,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _HistoryFilterChip(
-                    icon: Icons.terrain,
-                    label: AppStrings.historyFilterLandslide,
-                    selected: _selectedFilter == _HistoryFilter.landslide,
-                    onTap: () => setState(
-                      () => _selectedFilter = _HistoryFilter.landslide,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _HistoryFilterChip(
-                    icon: Icons.tsunami,
-                    label: AppStrings.historyFilterTsunami,
-                    selected: _selectedFilter == _HistoryFilter.tsunami,
-                    onTap: () => setState(
-                      () => _selectedFilter = _HistoryFilter.tsunami,
-                    ),
-                  ),
-                ],
+                ),
+                const SizedBox(width: 8),
+                _HistoryFilterChip(
+                  icon: HazardKind.tsunami.icon,
+                  label: AppStrings.historyFilterTsunami,
+                  selected: _selectedFilter == _HistoryFilter.tsunami,
+                  onTap: () =>
+                      setState(() => _selectedFilter = _HistoryFilter.tsunami),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final event = items[index];
+                return _DisasterEventCard(
+                  event: event,
+                  onTap: () {
+                    if (!event.hasLocation) {
+                      _showDetail(context, event);
+                      return;
+                    }
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => _DisasterEventMapScreen(
+                          summary: event.toHazardSummary(),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void _showDetail(BuildContext context, _DisasterEvent event) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    sheetAnimationStyle: Motion.instance.overlayStyle,
+    builder: (context) => ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              event.title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              [event.locationAndDistance, event.timestampLabel].join('\n'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: 12),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final event = items[index];
-                  return _DisasterEventCard(
-                    event: event,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => _DisasterEventMapScreen(
-                            summary: event.toHazardSummary(),
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
+            Text(
+              event.description,
+              style: const TextStyle(fontSize: 13.5, height: 1.5),
             ),
           ],
         ),
-    );
-  }
+      ),
+    ),
+  );
 }
 
 class _HistoryFilterChip extends StatelessWidget {
@@ -357,10 +403,7 @@ class _HistoryFilterChip extends StatelessWidget {
 }
 
 class _DisasterEventCard extends StatelessWidget {
-  const _DisasterEventCard({
-    required this.event,
-    required this.onTap,
-  });
+  const _DisasterEventCard({required this.event, required this.onTap});
 
   final _DisasterEvent event;
   final VoidCallback onTap;
@@ -370,13 +413,14 @@ class _DisasterEventCard extends StatelessWidget {
     final statusBg = event.isAlertRed
         ? const Color(0xFFFEE2E2)
         : const Color(0xFFE0F0FF);
-    final statusFg =
-        event.isAlertRed ? AppColors.iconRed : AppColors.primaryBlue;
+    final statusFg = event.isAlertRed
+        ? AppColors.iconRed
+        : AppColors.primaryBlue;
     final hazardIconColor = switch (event.category) {
-      _HistoryFilter.volcano => AppColors.iconRed,
-      _HistoryFilter.earthquake => AppColors.primaryBlue,
-      _HistoryFilter.tsunami => const Color(0xFF0284C7),
-      _ => const Color(0xFF1E293B),
+      _HistoryFilter.earthquake => HazardKind.earthquake.color,
+      _HistoryFilter.landslide => HazardKind.landslide.color,
+      _HistoryFilter.tsunami => HazardKind.tsunami.color,
+      _ => HazardKind.volcano.color,
     };
 
     return Container(
@@ -402,105 +446,111 @@ class _DisasterEventCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                Row(
                   children: [
-                    Icon(
-                      event.hazardIcon,
-                      size: 13,
-                      color: hazardIconColor,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            event.hazardIcon,
+                            size: 13,
+                            color: hazardIconColor,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            event.hazardLabel,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      event.hazardLabel,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        event.statusLabel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: statusFg,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        event.timestampLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  event.statusLabel,
-                  style: TextStyle(
-                    fontSize: 12,
+                const SizedBox(height: 10),
+                Text(
+                  event.title,
+                  style: const TextStyle(
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: statusFg,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  event.timestampLabel,
-                  maxLines: 1,
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 14,
+                      color: AppColors.primaryBlue,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        event.locationAndDistance,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  event.description,
+                  maxLines: 4,
                   overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
                   style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            event.title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              const Icon(
-                Icons.location_on_outlined,
-                size: 14,
-                color: AppColors.primaryBlue,
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  event.locationAndDistance,
-                  style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
+                    height: 1.4,
                     color: AppColors.textSecondary,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            event.description,
-            style: const TextStyle(
-              fontSize: 12.5,
-              height: 1.4,
-              color: AppColors.textSecondary,
-            ),
-          ),
               ],
             ),
           ),
@@ -647,6 +697,12 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                   _camera.moveTo(widget.summary.center, 12.0),
               onLocate: (point) => _camera.moveTo(point, 14),
             ),
+          ),
+          Positioned(
+            top: topPadding + 64,
+            left: 16,
+            right: 76,
+            child: HazardZoneInfo(point: widget.summary.center),
           ),
           Positioned(
             left: 16,

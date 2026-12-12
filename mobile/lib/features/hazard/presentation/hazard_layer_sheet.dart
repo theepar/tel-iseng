@@ -5,6 +5,7 @@ import '../../../core/strings/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
+import '../models/hazard_style.dart';
 
 enum HazardLayerFilter { all, earthquake, volcano, landslide, tsunami }
 
@@ -85,27 +86,27 @@ void showHazardLayerSheet({
                             onTap: () => selectLayer(HazardLayerFilter.all),
                           ),
                           _LayerFilterChip(
-                            icon: Icons.domain,
+                            icon: HazardKind.earthquake.icon,
                             label: AppStrings.layerEarthquake,
                             selected: current == HazardLayerFilter.earthquake,
                             onTap: () =>
                                 selectLayer(HazardLayerFilter.earthquake),
                           ),
                           _LayerFilterChip(
-                            icon: Icons.volcano,
+                            icon: HazardKind.volcano.icon,
                             label: AppStrings.layerVolcano,
                             selected: current == HazardLayerFilter.volcano,
                             onTap: () => selectLayer(HazardLayerFilter.volcano),
                           ),
                           _LayerFilterChip(
-                            icon: Icons.landslide,
+                            icon: HazardKind.landslide.icon,
                             label: AppStrings.layerLandslide,
                             selected: current == HazardLayerFilter.landslide,
                             onTap: () =>
                                 selectLayer(HazardLayerFilter.landslide),
                           ),
                           _LayerFilterChip(
-                            icon: Icons.tsunami,
+                            icon: HazardKind.tsunami.icon,
                             label: AppStrings.layerTsunami,
                             selected: current == HazardLayerFilter.tsunami,
                             onTap: () =>
