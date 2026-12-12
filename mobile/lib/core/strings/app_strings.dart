@@ -79,6 +79,7 @@ abstract final class AppStrings {
   static const String activeNavAhead = 'lagi';
   static const String activeNavRecenter = 'Ikuti posisi saya';
   static const String activeNavShowRoute = 'Lihat jalur';
+  static const String hazardAdviceTitle = 'Informasi dan rekomendasi';
   static const String activeNavMarkSafe = 'Tandai Sudah Aman di Posko';
   static const String activeNavMarkedSafeMsg = 'Status aman di posko tercatat.';
   static const String activeNavAllStepsTitle = 'Panduan Jalur Lengkap';

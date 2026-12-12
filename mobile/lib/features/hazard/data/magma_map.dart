@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/accessibility/accessibility.dart';
 import '../../../core/app_data.dart';
 import '../models/hazard_style.dart';
+import 'hazard_text.dart';
 import '../models/hazard_summary.dart';
 import '../presentation/hazard_layer_sheet.dart';
 
@@ -21,6 +22,7 @@ class MagmaPoint {
     this.name = '',
     this.status = '',
     this.datetime = '',
+    this.area = '',
   });
 
   final MagmaPointKind kind;
@@ -32,10 +34,15 @@ class MagmaPoint {
   final String name;
   final String status;
   final String datetime;
+  final String area;
 }
 
 List<MagmaPoint> parseMagmaMap(Map<String, dynamic> json) {
   final out = <MagmaPoint>[];
+  final regions = {
+    for (final row in (json['volcanoes'] as List?) ?? const [])
+      if (row is Map) '${row['name']}'.toLowerCase(): '${row['region'] ?? ''}',
+  };
   void read(String key, MagmaPointKind kind) {
     for (final row in (json[key] as List?) ?? const []) {
       if (row is! Map) continue;
@@ -65,6 +72,12 @@ List<MagmaPoint> parseMagmaMap(Map<String, dynamic> json) {
           name: '${row['name'] ?? row['title'] ?? row['code'] ?? ''}',
           status: '${row['status'] ?? ''}',
           datetime: '${row['datetime'] ?? row['since'] ?? ''}',
+          area: prettyArea(switch (kind) {
+            MagmaPointKind.volcano => '${row['region'] ?? ''}',
+            MagmaPointKind.eruption =>
+              regions['${row['title']}'.toLowerCase()] ?? '',
+            _ => '${row['title'] ?? ''}',
+          }),
           radiusKm: row['danger_radius_km'] is num
               ? (row['danger_radius_km'] as num).toDouble()
               : 0,
@@ -102,6 +115,21 @@ class MagmaMapStore {
   static const _timeKey = 'magma.map_fetched';
   static const _every = Duration(minutes: 10);
   static bool _busy = false;
+
+  static String areaNear(LatLng center) {
+    const distance = Distance();
+    var best = '';
+    var bestM = 1500.0;
+    for (final p in points.value) {
+      if (p.area.isEmpty) continue;
+      final m = distance.as(LengthUnit.Meter, center, p.point);
+      if (m < bestM) {
+        bestM = m;
+        best = p.area;
+      }
+    }
+    return best;
+  }
 
   static Future<void> load() async {
     final data = AppData.instance;

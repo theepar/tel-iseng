@@ -45,6 +45,7 @@ class _DisasterEvent {
     required this.distanceValue,
     required this.distanceKm,
     required this.occurredMinutesAgo,
+    this.area = '',
   });
 
   final _HistoryFilter category;
@@ -63,6 +64,7 @@ class _DisasterEvent {
   final String distanceValue;
   final double? distanceKm;
   final int occurredMinutesAgo;
+  final String area;
 
   bool get hasLocation => center != noLocation;
 
@@ -86,6 +88,7 @@ class _DisasterEvent {
           ? s.distanceValue
           : '${s.regionLabel} · ${s.distanceValue}',
       description: s.advisoryText,
+      area: s.area,
       isRecent24h: DateTime.now().difference(e.occurredAt).inHours < 24,
       center: s.center,
       timeValue: s.timeValue,
@@ -105,6 +108,7 @@ class _DisasterEvent {
     return HazardSummary(
       name: title,
       regionLabel: locationAndDistance,
+      area: area,
       coordsAndUpdated: '$lat° $latDir, $lng° $lngDir · $timestampLabel',
       advisoryText: description,
       center: center,

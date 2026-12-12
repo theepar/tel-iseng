@@ -5,7 +5,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
+import '../data/hazard_text.dart';
 import '../models/hazard_summary.dart';
+import 'hazard_details.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
 import '../../../shared/widgets/map_card.dart';
@@ -45,7 +47,8 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
   @override
   Widget build(BuildContext context) {
     final summary = widget.summary;
-    final maxDetailsHeight = MediaQuery.sizeOf(context).height * 0.34;
+    final maxDetailsHeight =
+        MediaQuery.sizeOf(context).height * (_isExpanded ? 0.44 : 0.34);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -182,7 +185,7 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                       _isMinimized ? 14 : 6,
                     ),
                     child: Text(
-                      summary.name,
+                      prettyArea(summary.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -201,23 +204,7 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _DetailRow(
-                              icon: Icons.location_on_outlined,
-                              iconColor: AppColors.iconAmber,
-                              text: summary.regionLabel,
-                            ),
-                            const SizedBox(height: 4),
-                            _DetailRow(
-                              icon: Icons.language,
-                              iconColor: AppColors.iconBlue,
-                              text: summary.coordsAndUpdated,
-                            ),
-                            const SizedBox(height: 4),
-                            _DetailRow(
-                              icon: Icons.error_outline,
-                              iconColor: AppColors.iconRed,
-                              text: summary.advisoryText,
-                            ),
+                            HazardDetails(summary: summary),
                             const SizedBox(height: 8),
                             FreshnessBadge(
                               fetchedAt: widget.fetchedAt,
@@ -323,42 +310,6 @@ class _MetricSlot extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.icon,
-    required this.iconColor,
-    required this.text,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 1.5),
-          child: Icon(icon, size: 16, color: iconColor),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.38,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

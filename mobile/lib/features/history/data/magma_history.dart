@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/utils/format.dart';
+import '../../hazard/data/hazard_text.dart';
 import '../../hazard/models/hazard_summary.dart';
 import 'safety_guide.dart';
 
@@ -93,6 +94,7 @@ List<HazardEvent> parseMagmaHistory(
         summary: HazardSummary(
           name: name,
           regionLabel: region,
+          area: prettyArea(region),
           coordsAndUpdated: clock,
           advisoryText: advisory,
           center: center,

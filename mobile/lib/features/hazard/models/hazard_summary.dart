@@ -26,6 +26,7 @@ class HazardSummary {
     this.shelterAddress,
     this.routeNote,
     this.routeOption,
+    this.area = '',
   });
 
   final String name;
@@ -48,4 +49,5 @@ class HazardSummary {
   final String? shelterAddress;
   final String? routeNote;
   final RouteOption? routeOption;
+  final String area;
 }

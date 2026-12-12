@@ -376,6 +376,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           : formatRelativeShort(at, DateTime.now()),
       scaleValue: volcano ? 'Level ${romanLevel(p.level)}' : '-',
       distanceValue: _distanceFromGps(p.point),
+      area: p.area,
       kind: kind,
       safeRadiusKm: p.radiusKm,
     );

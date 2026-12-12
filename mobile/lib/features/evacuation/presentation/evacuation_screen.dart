@@ -8,6 +8,7 @@ import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../hazard/presentation/hazard_pin.dart';
+import '../../hazard/presentation/hazard_details.dart';
 import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
@@ -911,7 +912,14 @@ class _NoEvacuationRequiredCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${hazard.regionLabel} · ${hazard.advisoryText}',
+            [
+              hazardArea(hazard).isEmpty
+                  ? hazard.regionLabel
+                  : hazardArea(hazard),
+              hazard.advisoryText,
+            ].join('\n'),
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 12.5,
               height: 1.4,
