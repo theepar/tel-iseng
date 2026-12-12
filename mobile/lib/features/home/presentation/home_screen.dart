@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -91,7 +93,19 @@ class _HomeScreenState extends State<HomeScreen>
       _place = null;
       _selectedHazard = hazard;
     });
-    _camera.moveTo(hazard.center, 11.5);
+    _camera.moveTo(hazard.center, _zoomToShow(hazard, 11.5));
+  }
+
+  double _zoomToShow(HazardSummary hazard, double zoom) {
+    final radius = hazard.safeRadiusKm * 1000;
+    if (radius <= 0) return zoom;
+    final box = _mapController.camera.nonRotatedSize;
+    final side = math.min(box.width, box.height) * 0.8;
+    if (side <= 0) return zoom;
+    final lat = hazard.center.latitude * math.pi / 180;
+    final fit =
+        math.log(156543.03 * math.cos(lat) * side / (2 * radius)) / math.ln2;
+    return math.max(_minZoom, math.min(zoom, fit));
   }
 
   void _selectPoint(MagmaPoint point) {
@@ -101,7 +115,10 @@ class _HomeScreenState extends State<HomeScreen>
       _place = null;
       _selectedHazard = AppData.instance.magmaSummary(point);
     });
-    _camera.moveTo(point.point, _mapController.camera.zoom);
+    _camera.moveTo(
+      point.point,
+      _zoomToShow(_selectedHazard!, _mapController.camera.zoom),
+    );
   }
 
   void _selectPlace(Object place, LatLng point) {
@@ -271,6 +288,19 @@ class _HomeScreenState extends State<HomeScreen>
               userAgentPackageName: 'id.teliseng.tel_iseng',
               tileProvider: _tileProvider,
             ),
+            if (selectedHazard != null && selectedHazard.safeRadiusKm > 0)
+              CircleLayer(
+                circles: [
+                  CircleMarker(
+                    point: selectedHazard.center,
+                    radius: selectedHazard.safeRadiusKm * 1000,
+                    useRadiusInMeter: true,
+                    color: AppColors.iconRed.withValues(alpha: 0.14),
+                    borderColor: AppColors.iconRed.withValues(alpha: 0.6),
+                    borderStrokeWidth: 2,
+                  ),
+                ],
+              ),
             MagmaMapLayer(filter: _selectedLayer, onSelect: _selectPoint),
             MarkerLayer(
               rotate: true,

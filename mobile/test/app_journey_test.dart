@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tel_iseng/core/app_data.dart';
@@ -31,6 +32,12 @@ void main() {
     expect(find.text(AppStrings.feltButtonLabel), findsNothing);
 
     expect(find.text(AppStrings.magmaAttribution), findsNothing);
+
+    final circles = find.byType(CircleLayer);
+    expect(circles, findsOneWidget);
+    final marker = tester.widget<CircleLayer>(circles).circles.single;
+    expect(marker.radius, 7000);
+    expect(marker.useRadiusInMeter, isTrue);
 
     // Swipe up on the small card to reveal details
     await tester.fling(find.text(_merapi), const Offset(0, -160), 800);
