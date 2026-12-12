@@ -290,4 +290,8 @@ abstract final class AppStrings {
   static const String settingsConfirmCancel = 'Batal';
   static const String settingsConfirmContinue = 'Ya, Lanjutkan';
   static const String settingsConfirmDelete = 'Ya, Hapus';
+
+  static const String magmaAttribution = 'Sumber: PVMBG / MAGMA Indonesia';
+  static const String freshnessUnknown = 'Waktu data tidak diketahui';
+  static const String freshnessPrefix = 'Data terakhir';
 }

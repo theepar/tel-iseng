@@ -261,7 +261,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
             ),
             child: const Text(
               AppStrings.osmAttribution,
-              style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -556,7 +556,7 @@ class _EvacMetricSlot extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w500,
             color: AppColors.textMuted,
           ),
@@ -624,7 +624,7 @@ class _EvacuationRouteCard extends StatelessWidget {
             child: Text(
               AppStrings.evacuationOfficialDisclaimer,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 12,
                 fontStyle: FontStyle.italic,
                 color: AppColors.textMuted,
               ),
@@ -916,7 +916,7 @@ class _NoEvacuationRequiredCard extends StatelessWidget {
             child: const Text(
               'Tidak Ada Status Siaga Evakuasi',
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppColors.primaryBlue,
               ),

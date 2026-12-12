@@ -205,7 +205,7 @@ class _Card extends StatelessWidget {
                   child: Text(
                     '${AppStrings.tripLiveHint} ${AppStrings.tripRerouteNote}',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       color: AppColors.textMuted,
                     ),
                   ),

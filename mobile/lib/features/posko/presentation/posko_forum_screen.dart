@@ -494,7 +494,7 @@ class NeedChip extends StatelessWidget {
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: Color(0xFFB45309),
         ),
@@ -604,7 +604,7 @@ class _Bubble extends StatelessWidget {
               Text(
                 entry.tag.isEmpty ? entry.name : '${entry.name} · ${entry.tag}',
                 style: const TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primaryBlue,
                 ),
@@ -618,7 +618,7 @@ class _Bubble extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: Text(
                 entry.pending ? AppStrings.forumQueued : time,
-                style: TextStyle(fontSize: 10.5, color: sub),
+                style: TextStyle(fontSize: 12, color: sub),
               ),
             ),
           ],

@@ -1214,7 +1214,7 @@ class _QuickActionTile extends StatelessWidget {
                       Text(
                         subtitle,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: AppColors.textMuted,
                         ),
                       ),
@@ -1287,7 +1287,7 @@ class _CallCenterDarkBox extends StatelessWidget {
                     Text(
                       AppStrings.settingsEmergencyContactsSubtitle,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: Color(0xFF94A3B8),
                       ),
                     ),

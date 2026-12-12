@@ -419,7 +419,7 @@ class _DisasterEventCard extends StatelessWidget {
                     Text(
                       event.hazardLabel,
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
@@ -438,7 +438,7 @@ class _DisasterEventCard extends StatelessWidget {
                 child: Text(
                   event.statusLabel,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: statusFg,
                   ),
@@ -452,7 +452,7 @@ class _DisasterEventCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.right,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: AppColors.textMuted,
                   ),
                 ),
@@ -609,7 +609,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                   child: const Text(
                     AppStrings.osmAttribution,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -633,7 +633,11 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
             left: 16,
             right: 16,
             bottom: bottomPadding + 18,
-            child: HazardInfoCard(summary: widget.summary),
+            child: HazardInfoCard(
+              summary: widget.summary,
+              fetchedAt: AppData.instance.sync.magma?.fetchedAt,
+              stale: AppData.instance.sync.magma?.stale ?? false,
+            ),
           ),
         ],
       ),
