@@ -34,8 +34,9 @@ Color hazardPinColor(HazardSummary hazard) => Accessibility.instance.colorSafe
         HazardKind.tsunami => const Color(0xFF0284C7),
       };
 
-/// Circle drawn at the hazard's real danger radius in meters, so it grows and
-/// shrinks with the map. Nothing is drawn when the data states no radius.
+/// Circular highlight rendered around the currently selected hazard pinpoint.
+/// Uses the hazard's real danger radius in meters when available, otherwise a
+/// fixed screen-pixel ring so the selection indicator stays visible at any zoom.
 class HazardSelectionCircle extends StatelessWidget {
   const HazardSelectionCircle({super.key, required this.hazard});
 
@@ -43,19 +44,41 @@ class HazardSelectionCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (hazard.safeRadiusKm <= 0) return const SizedBox.shrink();
     final color = hazard.requiresEvacuation
         ? AppColors.iconRed
         : hazardPinColor(hazard);
-    return CircleLayer(
-      circles: [
-        CircleMarker(
+    if (hazard.safeRadiusKm > 0) {
+      return CircleLayer(
+        circles: [
+          CircleMarker(
+            point: hazard.center,
+            radius: hazard.safeRadiusKm * 1000,
+            useRadiusInMeter: true,
+            color: color.withValues(alpha: 0.14),
+            borderColor: color.withValues(alpha: 0.6),
+            borderStrokeWidth: 2,
+          ),
+        ],
+      );
+    }
+    return MarkerLayer(
+      markers: [
+        Marker(
           point: hazard.center,
-          radius: hazard.safeRadiusKm * 1000,
-          useRadiusInMeter: true,
-          color: color.withValues(alpha: 0.14),
-          borderColor: color.withValues(alpha: 0.6),
-          borderStrokeWidth: 2,
+          width: 84,
+          height: 84,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color.withValues(alpha: 0.14),
+                border: Border.all(
+                  color: color.withValues(alpha: 0.6),
+                  width: 2,
+                ),
+              ),
+            ),
+          ),
         ),
       ],
     );
