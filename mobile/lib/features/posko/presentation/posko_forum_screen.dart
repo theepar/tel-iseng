@@ -12,6 +12,7 @@ import '../data/forum_service.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
+import '../../../core/platform/maps_launcher.dart';
 import 'forum_members_sheet.dart';
 import 'posko_info_sheet.dart';
 
@@ -84,6 +85,8 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
   int _lastId = 0;
   String _name = '';
   String _myTag = '';
+  Map<String, ForumMember> _points = const {};
+  DateTime _pointsAt = DateTime(0);
   ForumQuote? _replyTo;
   late String _needs =
       _data.poskoForums
@@ -160,6 +163,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
       setState(() => _loading = false);
       _scrollToEnd(jump: true);
       _watch();
+      unawaited(_loadPoints());
     } catch (e) {
       if (e is ApiException && e.code == 'forum_closed') _closed = true;
       if (!mounted) return;
@@ -190,6 +194,9 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
           if (m.id > _lastId) _lastId = m.id;
           setState(() => _add(m));
           if (_nearBottom || m.tag == _myTag) _scrollToEnd();
+          if (DateTime.now().difference(_pointsAt).inSeconds >= 60) {
+            unawaited(_loadPoints());
+          }
         case ForumEventType.ready:
           break;
         case ForumEventType.closed:
@@ -226,8 +233,47 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
     return result;
   }
 
+  Future<void> _loadPoints() async {
+    _pointsAt = DateTime.now();
+    try {
+      final members = await _data.forums.members(widget.forumId);
+      final points = <String, ForumMember>{};
+      final shared = <String>{};
+      for (final m in members.items) {
+        if (m.mine || !m.hasPoint) continue;
+        if (!shared.add(m.tag)) {
+          points.remove(m.tag);
+          continue;
+        }
+        points[m.tag] = m;
+      }
+      if (mounted) setState(() => _points = points);
+    } catch (e) {
+      debugPrint('forum locations: $e');
+    }
+  }
+
+  Future<void> _openMaps(ForumMember member) async {
+    if (await openInGoogleMaps(member.lat!, member.lng!)) return;
+    if (mounted) _toast(AppStrings.forumMapsFailed);
+  }
+
+  bool _canReply(_Entry entry) => !_closed && !entry.pending;
+
+  void _startReply(_Entry entry) {
+    setState(
+      () => _replyTo = ForumQuote(
+        id: entry.id,
+        name: entry.name,
+        text: entry.text,
+      ),
+    );
+  }
+
   Future<void> _messageActions(_Entry entry) async {
-    final canReply = !_closed && !entry.pending;
+    final canReply = _canReply(entry);
+    final mine = entry.tag == _myTag;
+    if (!canReply && !mine) return;
     final action = await showModalBottomSheet<String>(
       context: context,
       sheetAnimationStyle: Motion.instance.overlayStyle,
@@ -242,27 +288,20 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
                 title: const Text(AppStrings.forumReply),
                 onTap: () => Navigator.pop(ctx, 'reply'),
               ),
-            ListTile(
-              leading: const Icon(Icons.badge_outlined),
-              title: const Text(AppStrings.forumChangeName),
-              subtitle: _name.isEmpty ? null : Text(_name),
-              onTap: () => Navigator.pop(ctx, 'rename'),
-            ),
+            if (mine)
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text(AppStrings.forumChangeName),
+                subtitle: _name.isEmpty ? null : Text(_name),
+                onTap: () => Navigator.pop(ctx, 'rename'),
+              ),
           ],
         ),
       ),
     );
     if (!mounted) return;
     if (action == 'rename') await _askName();
-    if (action == 'reply') {
-      setState(
-        () => _replyTo = ForumQuote(
-          id: entry.id,
-          name: entry.name,
-          text: entry.text,
-        ),
-      );
-    }
+    if (action == 'reply') _startReply(entry);
   }
 
   void _showMembers() {
@@ -276,7 +315,9 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
         displayName: _name,
         closed: _closed,
       ),
-    );
+    ).whenComplete(() {
+      if (mounted) unawaited(_loadPoints());
+    });
   }
 
   Future<void> _send() async {
@@ -325,6 +366,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
         }
       });
       if (sent == null && !stillQueued) _toast(AppStrings.forumFailed);
+      if (sent != null) unawaited(_loadPoints());
     } catch (e) {
       if (!mounted) return;
       setState(() => _entries.remove(entry));
@@ -443,6 +485,8 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
       itemBuilder: (context, i) {
         final e = _entries[i];
         final mine = e.tag == _myTag && _myTag.isNotEmpty;
+        final latest = !_entries.skip(i + 1).any((o) => o.tag == e.tag);
+        final point = latest ? _points[e.tag] : null;
         return ForumBubble(
           name: e.name,
           tag: e.tag,
@@ -451,6 +495,8 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
           replyName: e.replyTo?.name,
           replyText: e.replyTo?.text,
           onTap: () => _messageActions(e),
+          onReply: _canReply(e) ? () => _startReply(e) : null,
+          onOpenMaps: point == null ? null : () => _openMaps(point),
           status: e.pending
               ? AppStrings.forumQueued
               : formatClock(
@@ -717,11 +763,15 @@ class ForumBubble extends StatelessWidget {
     this.replyName,
     this.replyText,
     this.onTap,
+    this.onReply,
+    this.onOpenMaps,
   });
 
   final String? replyName;
   final String? replyText;
   final VoidCallback? onTap;
+  final VoidCallback? onReply;
+  final VoidCallback? onOpenMaps;
   final String name;
   final String tag;
   final String text;
@@ -733,12 +783,51 @@ class ForumBubble extends StatelessWidget {
     final bg = mine ? AppColors.primaryBlue : AppColors.surfaceWhite;
     final fg = mine ? Colors.white : AppColors.textPrimary;
     final sub = mine ? const Color(0xCCFFFFFF) : AppColors.textMuted;
-    return Align(
+    final row = Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: GestureDetector(
-        onTap: onTap,
-        child: _bubble(context, bg, fg, sub),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: GestureDetector(
+              onTap: onTap,
+              child: _bubble(context, bg, fg, sub),
+            ),
+          ),
+          if (onOpenMaps != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: IconButton.filledTonal(
+                tooltip: AppStrings.forumOpenMaps,
+                onPressed: onOpenMaps,
+                icon: const Icon(
+                  Icons.location_on,
+                  size: 20,
+                  color: AppColors.primaryBlue,
+                ),
+              ),
+            ),
+        ],
       ),
+    );
+    final reply = onReply;
+    if (reply == null) return row;
+    return Dismissible(
+      key: const ValueKey('swipe-reply'),
+      direction: DismissDirection.startToEnd,
+      dismissThresholds: const {DismissDirection.startToEnd: 0.2},
+      confirmDismiss: (_) async {
+        reply();
+        return false;
+      },
+      background: const Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: EdgeInsets.only(left: 8),
+          child: Icon(Icons.reply, color: AppColors.primaryBlue),
+        ),
+      ),
+      child: row,
     );
   }
 

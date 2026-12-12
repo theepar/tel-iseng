@@ -166,6 +166,35 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('swiping a bubble right replies and the pin opens maps', (
+    tester,
+  ) async {
+    var replies = 0;
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ForumBubble(
+            name: 'Budi',
+            tag: 'AB12',
+            text: 'halo',
+            status: '10:00',
+            mine: false,
+            onReply: () => replies++,
+            onOpenMaps: () => opened++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.drag(find.text('halo'), const Offset(400, 0));
+    await tester.pumpAndSettle();
+    expect(replies, 1);
+    expect(find.text('halo'), findsOneWidget);
+    await tester.tap(find.byTooltip(AppStrings.forumOpenMaps));
+    expect(opened, 1);
+  });
+
   testWidgets('member tile shows the distance and offers Google Maps', (
     tester,
   ) async {
