@@ -242,23 +242,26 @@ abstract final class AppStrings {
 
   // Disaster history screen (Riwayat Bencana)
   static const String historyTitle = 'Riwayat Bencana';
-  static const String historySettingsButton = 'Pengaturan';
   static const String historyFilterRecent = 'Terkini (24 Jam)';
-  static const String historyFilterNearest = 'Terdekat (≤ 15 km)';
+  static String historyFilterNearestKm(int km) => 'Terdekat (≤ $km km)';
   static const String historyFilterAll = 'Semua';
   static const String historyFilterVolcano = 'Gunung Api';
   static const String historyFilterEarthquake = 'Gempa';
   static const String historyFilterLandslide = 'Longsor';
   static const String historyFilterTsunami = 'Tsunami';
-  static const String settingsTitle = 'Pengaturan';
   static const String settingsAnimationsTitle = 'Animasi antarmuka';
+  static const String settingsNearestRadiusTitle = 'Radius Bencana Terdekat';
+  static String settingsNearestRadiusSubtitle(int km) =>
+      'Tampilkan bencana dalam radius ≤ $km km';
+  static const String settingsNearestRadiusSheetDesc =
+      'Atur batas jarak untuk filter Terdekat di tab Riwayat Bencana.';
   static const String settingsAnimationsOn =
       'Transisi halaman, panel, dan gerak kartu aktif.';
   static const String settingsAnimationsOff =
       'Semua animasi dimatikan. Perpindahan langsung tanpa gerak.';
   static const String settingsAnimationsSystemOff =
       'Dimatikan oleh pengaturan aksesibilitas HP.';
-  static const String settingsPageTitle = 'Pengaturan & Siaga';
+  static const String settingsPageTitle = 'Pengaturan';
   static const String settingsTabAlarm = 'Alarm & Modal';
   static const String settingsTabChecklist = 'Checklist';
   static const String settingsAlarmTitle = 'Alarm Notifikasi Darurat';

@@ -5,7 +5,6 @@ import 'package:tel_iseng/core/app_data.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
 import 'package:tel_iseng/shared/widgets/tel_iseng_bottom_nav.dart';
 import 'package:tel_iseng/main.dart';
-import 'package:tel_iseng/features/history/presentation/disaster_history_screen.dart';
 
 import 'support/fixtures.dart';
 
@@ -141,23 +140,16 @@ void main() {
     expect(find.text(AppStrings.historyTitle), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(DisasterHistoryScreen),
-        matching: find.text(AppStrings.historySettingsButton),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
         of: find.byType(TelIsengBottomNav),
         matching: find.text(AppStrings.navSettings),
       ),
       findsOneWidget,
     );
-    expect(find.text(AppStrings.historyFilterNearest), findsOneWidget);
+    expect(find.text(AppStrings.historyFilterNearestKm(15)), findsOneWidget);
     expect(find.text(AppStrings.historyFilterTsunami), findsOneWidget);
     expect(find.text('Gempa M 4.2'), findsOneWidget);
 
-    await tester.tap(find.text(AppStrings.historyFilterNearest));
+    await tester.tap(find.text(AppStrings.historyFilterNearestKm(15)));
     await tester.pump();
     expect(find.text(_merapi), findsOneWidget);
     expect(find.text('Gempa M 4.2'), findsNothing);
@@ -171,8 +163,8 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(DisasterHistoryScreen),
-        matching: find.text(AppStrings.historySettingsButton),
+        of: find.byType(TelIsengBottomNav),
+        matching: find.text(AppStrings.navSettings),
       ),
     );
     await tester.pumpAndSettle();
@@ -188,6 +180,21 @@ void main() {
     expect(find.text(AppStrings.settingsTabAlarm), findsOneWidget);
     expect(find.text(AppStrings.settingsTabChecklist), findsOneWidget);
     expect(find.text(AppStrings.settingsTestAlarm), findsOneWidget);
+    expect(find.text(AppStrings.settingsNearestRadiusTitle), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.text(AppStrings.settingsNearestRadiusTitle),
+    );
+    await tester.tap(find.text(AppStrings.settingsNearestRadiusTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('25 km'));
+    await tester.pump();
+    await tester.tap(find.text(AppStrings.close));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(AppStrings.settingsNearestRadiusSubtitle(25)),
+      findsOneWidget,
+    );
     expect(find.text('Peta Offline'), findsNothing);
     expect(
       find.text(AppStrings.settingsEmergencyContactsTitle),
@@ -196,12 +203,14 @@ void main() {
     expect(find.text('0274-555000'), findsOneWidget);
     expect(find.text('115'), findsOneWidget);
 
+    await tester.ensureVisible(find.text(AppStrings.settingsTestAlarm));
     await tester.tap(find.text(AppStrings.settingsTestAlarm));
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.settingsConfirmCancel), findsOneWidget);
     await tester.tap(find.text(AppStrings.settingsConfirmCancel));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text(AppStrings.settingsTabChecklist));
     await tester.tap(find.text(AppStrings.settingsTabChecklist));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Selimut darurat');

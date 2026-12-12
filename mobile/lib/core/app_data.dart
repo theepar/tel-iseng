@@ -234,6 +234,16 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   TileProvider tileProvider() => tiles.provider();
 
+  static const int defaultNearestRadiusKm = 15;
+
+  int get nearestRadiusKm =>
+      store.getInt('settings.nearest_radius_km', defaultNearestRadiusKm);
+
+  Future<void> setNearestRadiusKm(int km) async {
+    await store.setInt('settings.nearest_radius_km', km.clamp(5, 100));
+    notifyListeners();
+  }
+
   bool get useGps => store.getBool('settings.precise_location', true);
 
   Future<void> setUseGps(bool enabled) async {
@@ -316,17 +326,23 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final nonDigits = RegExp(r'\D');
     String digits(EmergencyContactInfo contact) =>
         contact.phone.replaceAll(nonDigits, '');
+    final gps = gpsPosition;
+    final usePack = _usePackContacts(gps);
     final contacts = <String, EmergencyContactInfo>{
-      for (final contact
-          in sync.pack?.contacts ?? const <EmergencyContactInfo>[])
-        if (digits(contact).isNotEmpty &&
-            !digits(contact).startsWith('08000000'))
-          contact.id: contact,
+      if (usePack)
+        for (final contact
+            in sync.pack?.contacts ?? const <EmergencyContactInfo>[])
+          if (digits(contact).isNotEmpty &&
+              !digits(contact).startsWith('08000000'))
+            contact.id: contact,
     };
+    final localBpbd = _localBpbdFor(gps);
+    if (localBpbd != null &&
+        !contacts.values.any((c) => c.type == 'bpbd')) {
+      contacts.putIfAbsent(localBpbd.id, () => localBpbd);
+    }
     for (final contact in _emergencyContactFallbacks) {
-      if (contact.type != 'bpbd' || sync.regionSlug == 'magelang-sleman') {
-        contacts.putIfAbsent(contact.id, () => contact);
-      }
+      contacts.putIfAbsent(contact.id, () => contact);
     }
     final seen = <String>{};
     return [
@@ -335,19 +351,144 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     ];
   }
 
+  bool _usePackContacts(LatLng? gps) {
+    final pack = sync.pack;
+    if (pack == null) return false;
+    final region = pack.region;
+    if (gps == null || region == null) return true;
+    final inside = region.contains(gps);
+    if (inside != null) return inside;
+    return const Distance().as(LengthUnit.Meter, gps, region.center) /
+            1000.0 <=
+        50.0;
+  }
+
+  static EmergencyContactInfo? _localBpbdFor(LatLng? pos) {
+    if (pos == null) return null;
+    const regions = [
+      (
+        id: 'ct-bpbd-magelang',
+        name: 'Pusdalops BPBD Kabupaten Magelang',
+        phone: '0293-789999',
+        lat: -7.5360,
+        lng: 110.2170,
+        radiusKm: 25.0,
+      ),
+      (
+        id: 'ct-bpbd-sleman',
+        name: 'Pusdalops BPBD Kabupaten Sleman',
+        phone: '0821-2510-1212',
+        lat: -7.7160,
+        lng: 110.3550,
+        radiusKm: 20.0,
+      ),
+      (
+        id: 'ct-bpbd-yogya',
+        name: 'Pusdalops BPBD DIY',
+        phone: '0274-555585',
+        lat: -7.7956,
+        lng: 110.3695,
+        radiusKm: 35.0,
+      ),
+      (
+        id: 'ct-bpbd-jakarta',
+        name: 'Pusdalops BPBD DKI Jakarta',
+        phone: '112',
+        lat: -6.2088,
+        lng: 106.8456,
+        radiusKm: 35.0,
+      ),
+      (
+        id: 'ct-bpbd-jabar',
+        name: 'Pusdalops BPBD Jawa Barat',
+        phone: '022-7310952',
+        lat: -6.9175,
+        lng: 107.6191,
+        radiusKm: 40.0,
+      ),
+      (
+        id: 'ct-bpbd-jateng',
+        name: 'Pusdalops BPBD Jawa Tengah',
+        phone: '024-3519904',
+        lat: -7.0051,
+        lng: 110.4381,
+        radiusKm: 40.0,
+      ),
+      (
+        id: 'ct-bpbd-jatim',
+        name: 'Pusdalops BPBD Jawa Timur',
+        phone: '031-8550222',
+        lat: -7.2575,
+        lng: 112.7521,
+        radiusKm: 40.0,
+      ),
+      (
+        id: 'ct-bpbd-malang',
+        name: 'Pusdalops BPBD Malang Raya',
+        phone: '0341-751535',
+        lat: -7.9797,
+        lng: 112.6304,
+        radiusKm: 35.0,
+      ),
+      (
+        id: 'ct-bpbd-solo',
+        name: 'Pusdalops BPBD Surakarta',
+        phone: '0271-710999',
+        lat: -7.5755,
+        lng: 110.8243,
+        radiusKm: 25.0,
+      ),
+      (
+        id: 'ct-bpbd-bali',
+        name: 'Pusdalops BPBD Bali',
+        phone: '0361-251177',
+        lat: -8.6705,
+        lng: 115.2126,
+        radiusKm: 45.0,
+      ),
+    ];
+
+    const dist = Distance();
+    ({
+      String id,
+      String name,
+      String phone,
+      double lat,
+      double lng,
+      double radiusKm,
+    })? best;
+    var bestKm = double.infinity;
+    for (final r in regions) {
+      final km =
+          dist.as(LengthUnit.Meter, pos, LatLng(r.lat, r.lng)) / 1000.0;
+      if (km <= r.radiusKm && km < bestKm) {
+        best = r;
+        bestKm = km;
+      }
+    }
+    if (best == null) return null;
+    return EmergencyContactInfo(
+      id: best.id,
+      name: best.name,
+      type: 'bpbd',
+      phone: best.phone,
+      smsSos: false,
+    );
+  }
+
   static const _emergencyContactFallbacks = [
     EmergencyContactInfo(
-      id: 'ct-bpbd-magelang',
-      name: 'Pusdalops BPBD Kabupaten Magelang',
+      id: 'ct-darurat-112',
+      name: 'Layanan Darurat Nasional',
       type: 'bpbd',
-      phone: '0293-789999',
+      phone: '112',
       smsSos: false,
     ),
     EmergencyContactInfo(
-      id: 'ct-bpbd-sleman',
-      name: 'Pusdalops BPBD Kabupaten Sleman',
+      id: 'ct-bnpb',
+      name: 'Pusdalops BNPB',
       type: 'bpbd',
-      phone: '0821-2510-1212',
+      phone: '117',
       smsSos: false,
     ),
     EmergencyContactInfo(

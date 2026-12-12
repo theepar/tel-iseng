@@ -52,7 +52,7 @@ void main() {
 
     await tester.tap(_nav(AppStrings.navSettings));
     await tester.pumpAndSettle();
-    expect(find.text(AppStrings.settingsTitle), findsWidgets);
+    expect(find.text(AppStrings.settingsPageTitle), findsWidgets);
     expect(find.text('0274-555000'), findsOneWidget);
   });
 

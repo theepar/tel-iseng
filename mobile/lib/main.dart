@@ -128,7 +128,7 @@ class _AppShellState extends State<AppShell> {
           TickerMode(enabled: _currentIndex == 2, child: const PoskoScreen()),
           TickerMode(
             enabled: _currentIndex == 3,
-            child: DisasterHistoryScreen(onOpenSettings: () => _select(4)),
+            child: const DisasterHistoryScreen(),
           ),
           TickerMode(
             enabled: _currentIndex == 4,

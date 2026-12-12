@@ -216,36 +216,44 @@ class _PoskoScreenState extends State<PoskoScreen> {
     final mineIds = {for (final p in _mine) p.id};
     final others = forums.where((f) => !mineIds.contains(f.poskoId)).toList();
 
-    return SafeArea(
-      bottom: false,
-      child: ColoredBox(
-        color: const Color(0xFFF8FAFC),
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await _data.refresh();
-            await _loadMine();
-          },
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-            children: [
-              const Text(
-                AppStrings.poskoTitle,
-                style: TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: AppColors.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        titleSpacing: 16,
+        title: const Text(
+          AppStrings.poskoTitle,
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await _data.refresh();
+          await _loadMine();
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            const Text(
+              AppStrings.poskoIntro,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppColors.textMuted,
               ),
-              const SizedBox(height: 6),
-              const Text(
-                AppStrings.poskoIntro,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: AppColors.textMuted,
-                ),
-              ),
+            ),
               const SizedBox(height: 14),
               const EvacTripCard(),
               SizedBox(
@@ -304,7 +312,6 @@ class _PoskoScreenState extends State<PoskoScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 }

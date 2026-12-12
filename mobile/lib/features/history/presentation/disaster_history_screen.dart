@@ -11,7 +11,6 @@ import '../../hazard/presentation/hazard_info_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
-import '../../settings/presentation/settings_screen.dart';
 
 enum _HistoryFilter {
   recent,
@@ -117,9 +116,7 @@ class _DisasterEvent {
 }
 
 class DisasterHistoryScreen extends StatefulWidget {
-  const DisasterHistoryScreen({super.key, this.onOpenSettings});
-
-  final VoidCallback? onOpenSettings;
+  const DisasterHistoryScreen({super.key});
 
   @override
   State<DisasterHistoryScreen> createState() => _DisasterHistoryScreenState();
@@ -149,7 +146,7 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
     return data.history.map(_DisasterEvent.fromLive).toList();
   }
 
-  static const double _idealNearestRadiusKm = 15.0;
+  int get _nearestRadiusKm => AppData.instance.nearestRadiusKm;
 
   List<_DisasterEvent> get _filteredEvents {
     final list = switch (_selectedFilter) {
@@ -158,7 +155,7 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
       _HistoryFilter.nearest =>
         _events
             .where(
-              (e) => (e.distanceKm ?? double.infinity) <= _idealNearestRadiusKm,
+              (e) => (e.distanceKm ?? double.infinity) <= _nearestRadiusKm,
             )
             .toList()
           ..sort((a, b) => a.distanceKm!.compareTo(b.distanceKm!)),
@@ -175,104 +172,63 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
     return list;
   }
 
-  void _openSettingsScreen() {
-    final open = widget.onOpenSettings;
-    if (open != null) {
-      open();
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const SettingsScreen(),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final items = _filteredEvents;
 
-    return SafeArea(
-      bottom: false,
-      child: ColoredBox(
-        color: const Color(0xFFF8FAFC),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Expanded(
-                    child: Text(
-                      AppStrings.historyTitle,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: AppColors.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        titleSpacing: 16,
+        title: const Text(
+          AppStrings.historyTitle,
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 14),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                _HistoryFilterChip(
+                  label: AppStrings.historyFilterAll,
+                  selected: _selectedFilter == _HistoryFilter.all,
+                  onTap: () =>
+                      setState(() => _selectedFilter = _HistoryFilter.all),
+                ),
+                const SizedBox(width: 8),
+                _HistoryFilterChip(
+                  icon: Icons.access_time,
+                  label: AppStrings.historyFilterRecent,
+                  selected: _selectedFilter == _HistoryFilter.recent,
+                  onTap: () =>
+                      setState(() => _selectedFilter = _HistoryFilter.recent),
+                ),
+                const SizedBox(width: 8),
+                _HistoryFilterChip(
+                  icon: Icons.near_me_outlined,
+                  label: AppStrings.historyFilterNearestKm(_nearestRadiusKm),
+                  selected: _selectedFilter == _HistoryFilter.nearest,
+                  onTap: () => setState(
+                    () => _selectedFilter = _HistoryFilter.nearest,
                   ),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primaryBlue,
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 9,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                    onPressed: _openSettingsScreen,
-                    icon: const Icon(
-                      Icons.settings,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                    label: const Text(
-                      AppStrings.historySettingsButton,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  _HistoryFilterChip(
-                    icon: Icons.access_time,
-                    label: AppStrings.historyFilterRecent,
-                    selected: _selectedFilter == _HistoryFilter.recent,
-                    onTap: () =>
-                        setState(() => _selectedFilter = _HistoryFilter.recent),
-                  ),
-                  const SizedBox(width: 8),
-                  _HistoryFilterChip(
-                    icon: Icons.near_me_outlined,
-                    label: AppStrings.historyFilterNearest,
-                    selected: _selectedFilter == _HistoryFilter.nearest,
-                    onTap: () => setState(
-                      () => _selectedFilter = _HistoryFilter.nearest,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _HistoryFilterChip(
-                    label: AppStrings.historyFilterAll,
-                    selected: _selectedFilter == _HistoryFilter.all,
-                    onTap: () =>
-                        setState(() => _selectedFilter = _HistoryFilter.all),
-                  ),
+                ),
                   const SizedBox(width: 8),
                   _HistoryFilterChip(
                     icon: Icons.volcano,
@@ -337,7 +293,6 @@ class _DisasterHistoryScreenState extends State<DisasterHistoryScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 }

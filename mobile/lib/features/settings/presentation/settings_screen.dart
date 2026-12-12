@@ -249,6 +249,142 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _showSnack(AppStrings.settingsPurgeMagmaDone);
   }
 
+  void _openNearestRadiusSheet() {
+    const presets = [5, 10, 15, 25, 50, 100];
+    var selectedKm = AppData.instance.nearestRadiusKm.clamp(5, 100);
+    showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
+      backgroundColor: AppColors.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            void updateKm(int km) {
+              setModalState(() => selectedKm = km);
+              AppData.instance.setNearestRadiusKm(km);
+            }
+
+            return SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.dragHandle,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            AppStrings.settingsNearestRadiusTitle,
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE0F0FF),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '≤ $selectedKm km',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryBlue,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      AppStrings.settingsNearestRadiusSheetDesc,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.4,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Slider(
+                      min: 5,
+                      max: 100,
+                      divisions: 19,
+                      activeColor: AppColors.primaryBlue,
+                      value: selectedKm.toDouble(),
+                      label: '$selectedKm km',
+                      onChanged: (v) => updateKm(v.round()),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final km in presets)
+                          ChoiceChip(
+                            label: Text('$km km'),
+                            selected: selectedKm == km,
+                            selectedColor: AppColors.primaryBlue,
+                            labelStyle: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: selectedKm == km
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
+                            ),
+                            onSelected: (_) => updateKm(km),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primaryBlue,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text(
+                          AppStrings.close,
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _openLocationPermissionSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -262,7 +398,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           builder: (context, setModalState) {
             return SafeArea(
               top: false,
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -347,7 +483,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           builder: (context, setModalState) {
             return SafeArea(
               top: false,
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -523,8 +659,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text(
           AppStrings.settingsPageTitle,
           style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
           ),
         ),
@@ -534,19 +670,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              AppStrings.settingsTitle,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
@@ -718,6 +845,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ? 'GPS Akurat aktif untuk Estimasi Jarak Aman'
               : 'GPS presisi nonaktif',
           onTap: _openLocationPermissionSheet,
+        ),
+        const SizedBox(height: 10),
+        ListenableBuilder(
+          listenable: AppData.instance,
+          builder: (context, _) => _QuickActionTile(
+            icon: Icons.radar,
+            title: AppStrings.settingsNearestRadiusTitle,
+            subtitle: AppStrings.settingsNearestRadiusSubtitle(
+              AppData.instance.nearestRadiusKm,
+            ),
+            onTap: _openNearestRadiusSheet,
+          ),
         ),
         const SizedBox(height: 10),
         _QuickActionTile(

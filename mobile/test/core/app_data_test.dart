@@ -7,8 +7,10 @@ import 'package:tel_iseng/core/storage/local_store.dart';
 import 'package:tel_iseng/features/hazard/models/hazard_summary.dart';
 
 class _FixedLocation extends LocationService {
+  _FixedLocation([this.position = const LatLng(-7.6, 110.4)]);
+
   @override
-  LatLng get position => const LatLng(-7.6, 110.4);
+  final LatLng position;
 }
 
 Map<String, dynamic> _pack() => {
@@ -244,12 +246,56 @@ void main() {
     });
     final data = AppData.offline(store);
     expect(data.contacts.map((contact) => contact.phone), [
-      '0293-789999',
-      '0821-2510-1212',
+      '112',
+      '117',
       '115',
       '110',
       '119',
     ]);
     expect(data.contacts.any((contact) => contact.smsSos), isFalse);
+
+    final jakartaData = AppData.offline(
+      store,
+      location: _FixedLocation(const LatLng(-6.2088, 106.8456)),
+    );
+    expect(jakartaData.contacts.first.name, 'Pusdalops BPBD DKI Jakarta');
+    expect(jakartaData.contacts.first.phone, '112');
+
+    await store.setJson('sync.magelang-sleman.pack', {
+      ..._pack(),
+      'region': {
+        'slug': 'magelang-sleman',
+        'name': 'Magelang + Sleman',
+        'bbox': [110.1, -7.8, 110.6, -7.4],
+        'center': [110.4, -7.6],
+        'volcano_codes': ['MER'],
+      },
+      'contacts': [
+        {
+          'id': 'ct-bpbd-magelang',
+          'name': 'Pusdalops BPBD Kabupaten Magelang',
+          'type': 'bpbd',
+          'phone': '0293-789999',
+          'sms_sos': false,
+        },
+        {
+          'id': 'ct-bpbd-sleman',
+          'name': 'Pusdalops BPBD Kabupaten Sleman',
+          'type': 'bpbd',
+          'phone': '0821-2510-1212',
+          'sms_sos': false,
+        },
+      ],
+    });
+    final malangData = AppData.offline(
+      store,
+      location: _FixedLocation(const LatLng(-7.9797, 112.6304)),
+    );
+    expect(malangData.contacts.first.name, 'Pusdalops BPBD Malang Raya');
+    expect(malangData.contacts.first.phone, '0341-751535');
+    expect(
+      malangData.contacts.any((c) => c.name.contains('Magelang') || c.name.contains('Sleman')),
+      isFalse,
+    );
   });
 }
