@@ -14,11 +14,13 @@ const (
 	keyMapAttempt = "map_attempt"
 	keyMapEvents  = "map:events:"
 
-	MapRetain    = 90 * 24 * time.Hour
+	MapRetain    = 365 * 24 * time.Hour
 	MapEvery     = 10 * time.Minute
 	mapStale     = time.Hour
-	pagesPerRun  = 5
-	maxMapEvents = 1000
+	pagesPerRun  = 20
+	maxMapEvents = 5000
+	mapMarkers   = 75
+	logVersion   = 2
 
 	pathMovementList = "/api/v2/ground-movement"
 	pathQuakeList    = "/api/v2/earthquake-tsunami"
@@ -29,8 +31,17 @@ func validPoint(lat, lng *float64) bool {
 	return lat != nil && lng != nil && *lat >= -13 && *lat <= 9 && *lng >= 92 && *lng <= 143
 }
 
-func inArea(events []Event) []Event {
-	return slices.DeleteFunc(events, func(e Event) bool { return !validPoint(e.Lat, e.Lng) })
+func markers(records []Record) []Event {
+	out := []Event{}
+	for _, r := range records {
+		if len(out) == mapMarkers {
+			break
+		}
+		if validPoint(r.Lat, r.Lng) {
+			out = append(out, r.Event)
+		}
+	}
+	return out
 }
 
 type Event struct {
@@ -53,21 +64,24 @@ type MapData struct {
 }
 
 type eventLog struct {
-	Events []Event `json:"events"`
-	Next   int     `json:"next"`
+	Events  []Record `json:"events"`
+	Next    int      `json:"next"`
+	Version int      `json:"version"`
 }
 
 type eventKind struct {
 	name     string
 	path     string
 	maxPages int
+	maxAge   time.Duration
 	title    func(map[string]any) string
+	detail   func(map[string]any, *Record)
 }
 
 var eventKinds = []eventKind{
-	{"movement", pathMovementList, 100, func(m map[string]any) string { return str(m, keysRegency) }},
-	{"earthquake", pathQuakeList, 100, quakeTitle},
-	{"eruption", pathVenList, 10, func(m map[string]any) string { return str(m, keysName) }},
+	{"movement", pathMovementList, 100, 0, func(m map[string]any) string { return str(m, keysRegency) }, movementDetail},
+	{"earthquake", pathQuakeList, 100, 0, quakeTitle, quakeDetail},
+	{"eruption", pathVenList, 200, eruptionHistory, func(m map[string]any) string { return str(m, keysName) }, eruptionDetail},
 }
 
 func quakeTitle(m map[string]any) string {
@@ -126,14 +140,18 @@ func (a *Aggregator) RefreshMap(ctx context.Context) error {
 
 func (a *Aggregator) refreshEvents(ctx context.Context, kind eventKind) error {
 	log, _ := a.readEvents(ctx, kind.name)
-	if log.Next == 0 {
-		log.Next = 2
+	if log.Next == 0 || log.Version != logVersion {
+		log.Next, log.Version = 2, logVersion
+	}
+	var cutoff time.Time
+	if kind.maxAge > 0 {
+		cutoff = a.Now().Add(-kind.maxAge)
 	}
 	pages := []int{1}
 	for p := log.Next; p < log.Next+pagesPerRun-1 && p <= kind.maxPages; p++ {
 		pages = append(pages, p)
 	}
-	seen := map[string]Event{}
+	seen := map[string]Record{}
 	for _, ev := range log.Events {
 		seen[ev.ID] = ev
 	}
@@ -145,19 +163,28 @@ func (a *Aggregator) refreshEvents(ctx context.Context, kind eventKind) error {
 			break
 		}
 		rows := asList(doc)
+		recent := false
 		for _, m := range rows {
-			ev := Event{ID: str(m, keysID), Datetime: str(m, keysDatetime), Title: kind.title(m), Lat: num(m, keysLat), Lng: num(m, keysLng)}
+			ev := Record{Event: Event{ID: str(m, keysID), Title: kind.title(m), Lat: num(m, keysLat), Lng: num(m, keysLng)}}
+			ev.Datetime = eventTime(str(m, keysDatetime), str(m, []string{"time_zone"}))
 			flag, _ := lookup(m, keysTsunami)
 			ev.Tsunami = parseBool(flag)
-			if ev.ID != "" && ev.Lat != nil && ev.Lng != nil {
-				seen[ev.ID] = ev
+			if !validPoint(ev.Lat, ev.Lng) {
+				ev.Lat, ev.Lng = nil, nil
+			}
+			kind.detail(m, &ev)
+			if at := parseEventTime(ev.Datetime); at.IsZero() || !at.Before(cutoff) {
+				recent = true
+				if ev.ID != "" {
+					seen[ev.ID] = ev
+				}
 			}
 		}
 		if page == 1 {
 			continue
 		}
 		log.Next = page + 1
-		if len(rows) == 0 {
+		if !recent {
 			log.Next = kind.maxPages + 1
 			break
 		}
@@ -165,11 +192,11 @@ func (a *Aggregator) refreshEvents(ctx context.Context, kind eventKind) error {
 	if len(seen) == 0 {
 		return failed
 	}
-	log.Events = make([]Event, 0, len(seen))
+	log.Events = make([]Record, 0, len(seen))
 	for _, ev := range seen {
 		log.Events = append(log.Events, ev)
 	}
-	slices.SortFunc(log.Events, func(x, y Event) int {
+	slices.SortFunc(log.Events, func(x, y Record) int {
 		switch {
 		case x.Datetime > y.Datetime:
 			return -1
@@ -209,7 +236,7 @@ func (a *Aggregator) Map(ctx context.Context) (*MapData, error) {
 	for name, dst := range map[string]*[]Event{"movement": &data.GroundMovements, "earthquake": &data.Earthquakes, "eruption": &data.Eruptions} {
 		log, e := a.readEvents(ctx, name)
 		if len(log.Events) > 0 {
-			*dst = inArea(log.Events)
+			*dst = markers(log.Events)
 			keep(e)
 		}
 	}

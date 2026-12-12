@@ -1998,6 +1998,7 @@
       }
     },
     "/api/magma/map": {"get": {"summary": "All cached volcanoes, ground movements, earthquakes and eruptions", "responses": {"200": {"description": "Saved MAGMA map data, with fetched_at and stale"}, "503": {"description": "No saved data yet"}}}},
+    "/api/magma/history": {"get": {"summary": "Stored earthquakes and ground movements plus 90 days of eruptions, with detail, newest first", "responses": {"200": {"description": "source, fetched_at, stale, eruptions_days and events; lat and lng are null when MAGMA sent no usable point"}, "503": {"description": "No saved data yet"}}}},
     "/api/magma/feed/{name}": {"get": {"summary": "Cached MAGMA feed: vona, reports, press-releases, cctv, seismograms, highlights, statistics, volcano-summary or esdm", "parameters": [{"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "source, fetched_at, stale and data"}, "404": {"description": "Unknown feed"}, "503": {"description": "No saved data yet"}}}},
     "/api/magma/hazard-at": {"get": {"summary": "Hazard zones at a coordinate in Indonesia, cached per 110 m cell", "parameters": [{"name": "lat", "in": "query", "required": true, "schema": {"type": "number"}}, {"name": "lng", "in": "query", "required": true, "schema": {"type": "number"}}], "responses": {"200": {"description": "source, fetched_at, stale and data"}, "400": {"description": "Coordinate outside Indonesia"}, "503": {"description": "Unavailable, retry later"}}}},
     "/api/magma/status": {

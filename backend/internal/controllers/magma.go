@@ -83,6 +83,20 @@ func (c Magma) writeFeed(w http.ResponseWriter, feed *magma.Feed, err error) {
 	}
 }
 
+func (c Magma) History(w http.ResponseWriter, r *http.Request) {
+	if c.Service == nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "magma_disabled", "")
+		return
+	}
+	data, err := c.Service.History(r.Context())
+	if err != nil {
+		c.Log.Warn("magma history", "err", err)
+		httpx.Error(w, http.StatusServiceUnavailable, "magma_unavailable", "")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, data)
+}
+
 func (c Magma) VAR(w http.ResponseWriter, r *http.Request) {
 	code := strings.ToUpper(r.PathValue("code"))
 	if !volcanoCodeRe.MatchString(code) {

@@ -216,7 +216,9 @@ Ringkasan publik menghitung SOS yang masuk dalam 24 jam terakhir. Di klien, tamp
 
 ### MAGMA dan peringatan
 
-`GET /api/magma/map` (publik) mengembalikan semua gunung api, gerakan tanah, gempa, dan letusan yang tersimpan di SQLite. Backend menambah halaman lama sedikit demi sedikit tiap 10 menit dan menyimpannya 90 hari, jadi HP tidak pernah menambah panggilan ke MAGMA. Data lama ditandai `stale`.
+`GET /api/magma/map` (publik) mengembalikan semua gunung api, gerakan tanah, gempa, dan letusan yang tersimpan di SQLite. Backend menambah halaman lama sedikit demi sedikit tiap 10 menit dan menyimpannya 365 hari, jadi HP tidak pernah menambah panggilan ke MAGMA. Data lama ditandai `stale`.
+
+`GET /api/magma/history` (publik) mengembalikan riwayat dengan detail: semua gempa dan gerakan tanah yang disediakan MAGMA, plus letusan 90 hari terakhir. Kejadian tanpa koordinat yang valid tetap ada dengan `lat` dan `lng` kosong. `GET /api/magma/map` hanya mengirim 75 titik terbaru per jenis.
 
 `GET /api/magma/feed/{name}` (publik) mengembalikan salinan `vona`, `reports`, `press-releases`, `cctv`, `seismograms`, `highlights`, `statistics`, `volcano-summary`, atau `esdm`, diperbarui tiap 30 menit. `GET /api/magma/hazard-at?lat=&lng=` mengembalikan zona bahaya di satu titik, disimpan per sel sekitar 110 m, dengan jarak minimal 3 detik antar panggilan ke MAGMA.
 

@@ -247,6 +247,7 @@ func (a *Aggregator) Var(ctx context.Context, code string) (*VarReport, error) {
 	} else if e != nil {
 		var rep VarReport
 		if json.Unmarshal(e.Value, &rep) == nil {
+			rep.setRadius()
 			if e.Fresh(a.Now()) {
 				return &rep, nil
 			}
@@ -310,10 +311,14 @@ func mapVar(code string, doc any, now time.Time) *VarReport {
 		rep.Level = parseLevel(lv)
 	}
 	rep.Status = LevelNames[rep.Level]
-	if km, ok := geo.MaxRadiusKm(rek); ok {
-		rep.DangerRadiusKm = &km
-	}
+	rep.setRadius()
 	return rep
+}
+
+func (r *VarReport) setRadius() {
+	if km, ok := geo.MaxRadiusKm(r.Rekomendasi); ok {
+		r.DangerRadiusKm = &km
+	}
 }
 
 func mapEruption(m map[string]any) *Eruption {

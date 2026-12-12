@@ -54,3 +54,51 @@ func TestMapBackfillsOnceAndSurvivesOutage(t *testing.T) {
 		t.Fatalf("movements = %+v", data.GroundMovements)
 	}
 }
+
+type historyAPI struct{}
+
+func (historyAPI) Get(_ context.Context, path string, query url.Values) (any, error) {
+	body := `{"data":[]}`
+	if query.Get("page") == "1" {
+		switch path {
+		case pathMovementList:
+			body = `{"data":[{"id":"m","judul":"Laporan","local_datetime":"2025-01-02 10:00:00","time_zone":"WIB","latitude":0,"longitude":0,"kecamatan":"BATAHAN"}]}`
+		case pathQuakeList:
+			body = `{"data":[{"id":"q","lokasi":"X","magnitude":5.4,"kedalaman":10,"local_datetime":"2026-11-22 14:00:00","time_zone":"WIT","latitude":3.1,"longitude":126.5,"deskripsi":"<p>Analisis</p>"}]}`
+		case pathVenList:
+			body = `{"data":[{"id":"new","nama_gunung_api":"Ibu","iso_datetime":"2026-12-09T00:00:00Z","latitude":1.4,"longitude":127.6,"tingkat_aktivitas":"Level II (Waspada)","deskripsi":{"visual":"Kolom abu"}},{"id":"old","nama_gunung_api":"Ibu","iso_datetime":"2020-01-01T00:00:00Z","latitude":1.4,"longitude":127.6}]}`
+		}
+	}
+	var doc any
+	err := json.Unmarshal([]byte(body), &doc)
+	return doc, err
+}
+
+func TestHistoryKeepsDetailAndDropsBadPoints(t *testing.T) {
+	e := newEnv(t)
+	e.now = time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	a := e.aggregator()
+	a.API = historyAPI{}
+	if err := a.RefreshMap(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	h, err := a.History(ctx)
+	if err != nil || len(h.Events) != 3 {
+		t.Fatalf("history = %+v %v", h, err)
+	}
+	ven, quake, move := h.Events[0], h.Events[1], h.Events[2]
+	if ven.ID != "new" || ven.Level != 2 || ven.Detail != "Kolom abu" || ven.Kind != "eruption" {
+		t.Fatalf("eruption = %+v", ven)
+	}
+	if quake.Datetime != "2026-11-22T14:00:00+09:00" || *quake.Magnitude != 5.4 || *quake.DepthKm != 10 || quake.Detail != "Analisis" {
+		t.Fatalf("earthquake = %+v", quake)
+	}
+	if move.Lat != nil || move.Title != "Laporan" || move.Location != "BATAHAN" {
+		t.Fatalf("movement = %+v", move)
+	}
+	data, err := a.Map(ctx)
+	if err != nil || len(data.GroundMovements) != 0 || len(data.Earthquakes) != 1 {
+		t.Fatalf("map = %+v %v", data, err)
+	}
+}
