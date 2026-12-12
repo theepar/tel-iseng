@@ -1997,6 +1997,7 @@
         "operationId": "get_tiles_file"
       }
     },
+    "/api/magma/map": {"get": {"summary": "All cached volcanoes, ground movements, earthquakes and eruptions", "responses": {"200": {"description": "Saved MAGMA map data, with fetched_at and stale"}, "503": {"description": "No saved data yet"}}}},
     "/api/magma/status": {
       "get": {
         "tags": [

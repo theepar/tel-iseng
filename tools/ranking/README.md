@@ -2,6 +2,14 @@
 
 Folder ini berisi alur lengkap untuk melatih pemeringkat posko, barak, dan titik kumpul yang kelak bisa menggantikan skor aturan `Evaluate` di `backend/internal/routing/rank.go`: generator skenario, fitur, simulator keterpaparan, templat penilaian pakar, pelatihan, evaluasi dengan selang kepercayaan, ekspor bobot untuk Go, dan replay erupsi Merapi 2010.
 
+## Sumber data sekarang: terbuka saja
+
+Model di `model/` (dan salinannya di `backend/internal/routing/ranker.json`) dilatih ulang hanya dengan titik kumpul usulan dari OpenStreetMap di paket wilayah backend, elevasi SRTM, dan lingkaran 5 km dari puncak sebagai pengganti KRB III. Data BPBD dan Geoportal tidak dipakai (`load_context(open_only=True)`, bawaan).
+
+Hasil pada 2504 skenario uji terhadap simulator: NDCG@3 0,685 lawan aturan 0,645 (selisih 0,040 [0,010; 0,069]). Top-1 27,1 persen lawan 26,8 persen, jadi praktis sama. Keunggulannya kecil.
+
+Angka, tabel, dan replay 2010 di bawah serta `model/backtest.json` berasal dari data lama dan tidak dihitung ulang.
+
 ## Ringkasan jujur
 
 - **Tidak ada data pengungsi nyata dan tidak ada penilaian pakar.** Semua label berasal dari simulator keterpaparan buatan sendiri. Jumlah pasangan pakar yang dipakai melatih: **0**. Berkas ekspor memuat `"label_source": "simulated exposure score; expert pairs: 0"`.

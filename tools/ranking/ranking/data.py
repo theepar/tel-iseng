@@ -18,6 +18,7 @@ DEFAULT_PACK_DIR = REPO_ROOT / "backend" / "data" / "regions" / REGION_SLUG
 DEFAULT_DATA_DIR = PACKAGE_ROOT / "data"
 SNAPSHOT_NAME = "dataset_snapshot.db"
 
+OPEN_EXCLUSION_KM = 5.0
 ROLE_TO_TYPE = {"shelter": "shelter", "assembly": "assembly_point"}
 ABSENT_WORDS = {"", "-", "tidak ada", "tidak", "none", "no", "null"}
 
@@ -289,18 +290,30 @@ def _pack_candidates(shelters, dem, krb_rings):
     return out
 
 
-def load_context(snapshot_db=None, pack_dir=None, data_dir=None, refresh=False):
+def summit_circle(radius_km, steps=72):
+    angles = np.linspace(0.0, 2.0 * np.pi, steps + 1)
+    dlat = radius_km / 111.32
+    dlng = dlat / np.cos(np.radians(SUMMIT_LAT))
+    return np.column_stack([SUMMIT_LNG + dlng * np.cos(angles), SUMMIT_LAT + dlat * np.sin(angles)])
+
+
+def load_context(snapshot_db=None, pack_dir=None, data_dir=None, refresh=False, open_only=True):
     snapshot_db = Path(snapshot_db) if snapshot_db else snapshot_copy(dst_dir=data_dir, refresh=refresh)
     data_dir = Path(data_dir) if data_dir else DEFAULT_DATA_DIR
     region, shelters, zones = load_region_pack(pack_dir)
     bbox = tuple(region.get("bbox", REGION_BBOX))
     dem = load_dem_from_snapshot(snapshot_db, cache_dir=data_dir)
-    krb_rings = load_krb_rings(snapshot_db)
-    conn = _open_snapshot(snapshot_db)
-    try:
-        rows = _snapshot_candidates(conn, dem, krb_rings)
-    finally:
-        conn.close()
+    if open_only:
+        krb_rings = {1: [], 2: [], 3: [summit_circle(OPEN_EXCLUSION_KM)]}
+        rows = []
+    else:
+        krb_rings = load_krb_rings(snapshot_db)
+        shelters = [s for s in shelters if not str(s.get("id", "")).startswith("tk-")]
+        conn = _open_snapshot(snapshot_db)
+        try:
+            rows = _snapshot_candidates(conn, dem, krb_rings)
+        finally:
+            conn.close()
     pack_rows = _pack_candidates(shelters, dem, krb_rings)
     frame = pd.DataFrame(rows + pack_rows, columns=CANDIDATE_COLUMNS)
     inside = [geo.in_bbox(bbox, r.lat, r.lng) for r in frame.itertuples()]

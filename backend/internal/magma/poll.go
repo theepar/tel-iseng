@@ -64,6 +64,9 @@ func (a *Aggregator) Poll(ctx context.Context, every time.Duration, store *alert
 		if err := a.PollOnce(ctx, store); err != nil {
 			a.Log.Warn("magma poll", "err", err)
 		}
+		if err := a.RefreshMap(ctx); err != nil {
+			a.Log.Warn("magma map", "err", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

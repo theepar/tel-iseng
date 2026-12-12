@@ -88,7 +88,7 @@ HP hanya memanggil backend ini, tidak pernah MAGMA atau sumber lain secara langs
 
 ### Zona bahaya dan penutupan jalan
 
-**Zona bahaya tetap** dibaca dari `data/regions/<slug>/hazard_zones.geojson` (opsional) dan dikirim di paket sebagai `hazard_zones`. Isinya `FeatureCollection` berisi `Polygon` dengan properti `id`, `name`, `kind` (`krb3`, `krb2`, `krb1`, `lahar`, `landslide`, `tsunami`, `other`), `hazard_type`, dan `notes`. Semua titik harus di dalam bbox wilayah dan totalnya paling banyak 2000 titik. Sederhanakan bentuk besar, misalnya dengan `mapshaper -simplify`, agar paket tetap kecil. Radius bahaya yang berubah mengikuti status gunung api datang dari bagian `magma`. Paket Magelang–Sleman menunggu data resmi untuk geometri KRB, jalur statis, dan titik evakuasi statis. Fixture simulasi berada di `internal/testdata/regions`. Saat zona belum tersedia, pemeriksaan bahaya mengembalikan `hazard_data_unavailable`.
+**Zona bahaya tetap** dibaca dari `data/regions/<slug>/hazard_zones.geojson` (opsional) dan dikirim di paket sebagai `hazard_zones`. Isinya `FeatureCollection` berisi `Polygon` dengan properti `id`, `name`, `kind` (`krb3`, `krb2`, `krb1`, `lahar`, `landslide`, `tsunami`, `other`), `hazard_type`, dan `notes`. Semua titik harus di dalam bbox wilayah dan totalnya paling banyak 2000 titik. Sederhanakan bentuk besar, misalnya dengan `mapshaper -simplify`, agar paket tetap kecil. Radius bahaya yang berubah mengikuti status gunung api datang dari bagian `magma`. Paket Magelang–Sleman menunggu data resmi untuk geometri KRB dan jalur statis. Titik kumpul di paket adalah usulan dari data OpenStreetMap (ODbL), di luar 10 km dari puncak Merapi (15 km di sisi selatan dan barat), dan belum diverifikasi petugas. Fixture simulasi berada di `internal/testdata/regions`. Saat zona belum tersedia, pemeriksaan bahaya mengembalikan `hazard_data_unavailable`.
 
 Nomor telepon di paket Magelang–Sleman mengikuti layanan resmi. [BPBD Magelang](https://bpbd.magelangkab.go.id/), [BPBD Sleman](https://bpbd.slemankab.go.id/), [Basarnas](https://banten.basarnas.go.id/), [Polri](https://polri.go.id/kontak/call-center-110), [PSC 119](https://kemkes.go.id/id/layanan/psc-119).
 
@@ -216,6 +216,8 @@ Ringkasan publik menghitung SOS yang masuk dalam 24 jam terakhir. Di klien, tamp
 
 ### MAGMA dan peringatan
 
+`GET /api/magma/map` (publik) mengembalikan semua gunung api, gerakan tanah, gempa, dan letusan yang tersimpan di SQLite. Backend menambah halaman lama sedikit demi sedikit tiap 10 menit dan menyimpannya 90 hari, jadi HP tidak pernah menambah panggilan ke MAGMA. Data lama ditandai `stale`.
+
 Backend mengambil status gunung api, kejadian letusan, gempa dan potensi tsunami, serta gerakan tanah. Poll status berjalan tiap 3 menit secara bawaan. Permintaan status membaca snapshot SQLite. Cache VAR per gunung berlaku 10 menit. Respons dapat memuat `partial: true` saat salah satu sumber gagal atau `stale: true` saat snapshot sudah melewati masa segar. Data cache dan peringatan disimpan hingga 24 jam.
 
 Set `MAGMA_BASE_URL=https://vsi.esdm.go.id/data` di environment backend. Jika sudah memiliki token, impor nilainya lewat stdin ke database yang dipakai backend. Dari direktori `backend/` di PowerShell:
@@ -283,6 +285,7 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `MAGMA_BASE_URL` | Kosong | URL HTTPS upstream MAGMA. Isi `https://vsi.esdm.go.id/data` untuk mengaktifkan integrasi. |
 | `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Kredensial untuk login otomatis setelah token tidak tersedia. Backend dapat memakai token yang diimpor tanpa kedua nilai ini. |
 | `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca laporan VAR rinci. Status dan peringatan publik. Pisahkan dengan koma. |
+| `RANKER` | Kosong | Isi `on` untuk mengurutkan saran rute dengan model linear dari `tools/ranking`. Rute bebas bahaya dan posko tetap didahulukan. Model dilatih dari simulasi, bukan data pengungsi nyata. |
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
 | `FCM_PROJECT_ID` | Kosong | Proyek Firebase untuk push peringatan Android. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Opsional | Path file ADC jika runtime memerlukan file kredensial. |

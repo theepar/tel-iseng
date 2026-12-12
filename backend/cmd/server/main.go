@@ -102,6 +102,14 @@ func serve(log *slog.Logger) error {
 	var advisor *routing.Advisor
 	if cfg.ValhallaURL != "" {
 		advisor = routing.NewAdvisor(community.NewStore(db, regions), closures.NewStore(db, regions), routing.NewClient(cfg.ValhallaURL))
+		if cfg.Ranker {
+			if ranker, err := routing.DefaultRanker(); err != nil {
+				log.Warn("ranker disabled, using rules", "err", err)
+			} else {
+				advisor.Ranker = ranker
+				log.Info("ranker enabled")
+			}
+		}
 	} else {
 		log.Warn("VALHALLA_URL not set: /api/regions/{slug}/route-advice disabled")
 	}

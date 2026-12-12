@@ -31,6 +31,20 @@ func (c Magma) Status(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, st)
 }
 
+func (c Magma) Map(w http.ResponseWriter, r *http.Request) {
+	if c.Service == nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "magma_disabled", "")
+		return
+	}
+	data, err := c.Service.Map(r.Context())
+	if err != nil {
+		c.Log.Warn("magma map", "err", err)
+		httpx.Error(w, http.StatusServiceUnavailable, "magma_unavailable", "")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, data)
+}
+
 func (c Magma) VAR(w http.ResponseWriter, r *http.Request) {
 	code := strings.ToUpper(r.PathValue("code"))
 	if !volcanoCodeRe.MatchString(code) {

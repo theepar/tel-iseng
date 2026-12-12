@@ -147,6 +147,7 @@ func (a *Aggregator) refresh(ctx context.Context) (*Status, error) {
 	}
 	if levelErr == nil {
 		a.enrichVolcanoLevels(ctx, st.VolcanoLevels)
+		a.saveRadii(ctx, st.VolcanoLevels)
 	}
 
 	now := a.Now()
@@ -179,6 +180,7 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 		return nil, errors.New("magma volcano list: expected an array")
 	}
 	levels := make([]VolcanoLevel, 0, len(rows))
+	all := make([]VolcanoLevel, 0, len(rows))
 	for _, m := range asList(rows) {
 		code := str(m, keysCode)
 		if code == "" {
@@ -187,14 +189,14 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 		lv, _ := lookup(m, keysLevel)
 		level := parseLevel(lv)
 
-		if level == 0 || (level < 2 && !slices.Contains(a.RegionCodes, code)) {
+		if level == 0 {
 			continue
 		}
 		since := str(m, keysSince)
 		if since == "" {
 			since = str(obj(m, []string{"since"}), []string{"date"})
 		}
-		levels = append(levels, VolcanoLevel{
+		volcano := VolcanoLevel{
 			Code:   code,
 			Name:   str(m, keysName),
 			Level:  level,
@@ -202,7 +204,14 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 			Since:  since,
 			Lat:    num(m, keysLat),
 			Lng:    num(m, keysLng),
-		})
+		}
+		all = append(all, volcano)
+		if level >= 2 || slices.Contains(a.RegionCodes, code) {
+			levels = append(levels, volcano)
+		}
+	}
+	if len(all) > 0 {
+		a.storeVolcanoes(ctx, all)
 	}
 
 	slices.SortFunc(levels, func(x, y VolcanoLevel) int { return y.Level - x.Level })
@@ -286,9 +295,9 @@ func mapVar(code string, doc any, now time.Time) *VarReport {
 	if report == nil {
 		report = m
 	}
-	rek := str(report, keysRekomendasi)
+	rek := plainText(str(report, keysRekomendasi))
 	if rek == "" {
-		rek = str(m, keysRekomendasi)
+		rek = plainText(str(m, keysRekomendasi))
 	}
 	volcano := obj(m, []string{"gunung_api"})
 	if volcano == nil {
@@ -317,7 +326,7 @@ func mapEruption(m map[string]any) *Eruption {
 		Datetime:    str(m, keysDatetime),
 		Lat:         num(m, keysLat),
 		Lng:         num(m, keysLng),
-		Rekomendasi: str(m, keysRekomendasi),
+		Rekomendasi: plainText(str(m, keysRekomendasi)),
 	}
 }
 
@@ -334,7 +343,7 @@ func mapEarthquake(m map[string]any) *Earthquake {
 		Lat:               num(m, keysLat),
 		Lng:               num(m, keysLng),
 		BerpotensiTsunami: parseBool(tsu),
-		Rekomendasi:       str(m, keysRekomendasi),
+		Rekomendasi:       plainText(str(m, keysRekomendasi)),
 	}
 }
 
@@ -352,6 +361,6 @@ func mapGroundMovement(m map[string]any) *GroundMovement {
 		Lat:           num(report, keysLat),
 		Lng:           num(report, keysLng),
 		KabupatenKota: str(report, keysRegency),
-		Rekomendasi:   recommendations(m),
+		Rekomendasi:   plainText(recommendations(m)),
 	}
 }

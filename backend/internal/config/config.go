@@ -28,6 +28,7 @@ type Config struct {
 	FCMProjectID        string
 
 	ValhallaURL string
+	Ranker      bool
 
 	SigningKey ed25519.PrivateKey
 
@@ -56,6 +57,7 @@ func Load(envFile string) (Config, error) {
 		ValhallaURL:         strings.TrimRight(os.Getenv("VALHALLA_URL"), "/"),
 		MagmaAllowedDevices: map[string]struct{}{},
 		FCMProjectID:        strings.TrimSpace(os.Getenv("FCM_PROJECT_ID")),
+		Ranker:              os.Getenv("RANKER") == "on",
 	}
 
 	if cfg.FCMProjectID != "" && !projectIDPattern.MatchString(cfg.FCMProjectID) {

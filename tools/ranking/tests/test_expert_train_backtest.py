@@ -40,7 +40,7 @@ class ExpertTrainTests(unittest.TestCase):
 
     @unittest.skipUnless(SNAPSHOT.exists(), "snapshot missing")
     def test_filled_rows_become_training_pairs(self):
-        ctx = data.load_context()
+        ctx = data.load_context(open_only=False)
         with tempfile.TemporaryDirectory() as tmp:
             path = filled_copy(tmp)
             result = expert_train.load_expert(path, TEMPLATE)
@@ -98,7 +98,7 @@ class BacktestDefinitionTests(unittest.TestCase):
 
     @unittest.skipUnless(SNAPSHOT.exists(), "snapshot missing")
     def test_shelters_without_a_dataset_match_are_reported_as_missing(self):
-        ctx = data.load_context()
+        ctx = data.load_context(open_only=False)
         found = backtest.shelters_2010(ctx, backtest.facts_text(self.facts))
         by_label = {s["label"]: s for s in found}
         self.assertFalse(by_label["Maguwoharjo stadium (GOR)"]["in_candidate_set"])

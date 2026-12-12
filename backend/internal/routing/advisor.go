@@ -46,6 +46,8 @@ const (
 	hazardSampleM  = 100.0
 	hazardMaxSteps = 2000
 
+	unverifiedWarning = "Titik ini usulan dari data OpenStreetMap, belum diverifikasi petugas."
+
 	Disclaimer = "Saran ini dihitung dari zona bahaya resmi dan penutupan jalan yang dilaporkan warga. Ini bukan status gunung api dan bukan pengganti arahan petugas."
 )
 
@@ -76,6 +78,8 @@ type Advisor struct {
 	closures *closures.Store
 	client   *Client
 	slots    chan struct{}
+
+	Ranker *Ranker
 }
 
 func NewAdvisor(sites *community.Store, cl *closures.Store, client *Client) *Advisor {
@@ -150,6 +154,7 @@ type candidate struct {
 	avoids  bool
 	height  *float64
 	score   float64
+	model   float64
 	verdict Assessment
 }
 
@@ -259,6 +264,16 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 			c.verdict = Evaluate(buildFeatures(c, origin, advice.Origin.ElevationM, in))
 			c.score = c.verdict.Score
 		}
+		if a.Ranker != nil {
+			aheadKm, ahead := 0.0, false
+			if in.Heading != nil {
+				aheadKm, ahead = hazardAhead(hazards, origin, *in.Heading)
+			}
+			for _, c := range reachable {
+				f := buildFeatures(c, origin, advice.Origin.ElevationM, in)
+				c.model = a.Ranker.Score(rankerVector(f, len(c.shelter.Facilities), c.cell.DistanceM, mode, len(in.Needs), aheadKm, ahead))
+			}
+		}
 		sort.SliceStable(reachable, func(i, j int) bool { return ranksBefore(reachable[i], reachable[j]) })
 		if len(reachable) > limit {
 			reachable = reachable[:limit]
@@ -307,6 +322,9 @@ func ranksBefore(a, b *candidate) bool {
 	aPosko, bPosko := a.shelter.Type == "posko", b.shelter.Type == "posko"
 	if aPosko != bPosko {
 		return aPosko
+	}
+	if a.model != b.model {
+		return a.model > b.model
 	}
 	return a.score < b.score
 }
@@ -437,6 +455,9 @@ func buildOption(slug string, c *candidate, leg *Leg, mode string, origin *float
 	}
 	if n := strings.TrimSpace(s.Needs); n != "" {
 		reasons = append(reasons, "Kebutuhan posko: "+n+".")
+	}
+	if strings.Contains(strings.ToLower(s.Description), "belum diverifikasi") {
+		warnings = append(warnings, unverifiedWarning)
 	}
 	reasons = append(reasons, c.verdict.Reasons...)
 	warnings = append(warnings, c.verdict.Warnings...)

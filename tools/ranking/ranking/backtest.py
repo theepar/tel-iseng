@@ -322,7 +322,7 @@ def case_study(records, name):
 
 
 def run_backtest(log=print, out_path=None):
-    ctx = datamod.load_context()
+    ctx = datamod.load_context(open_only=False)
     facts = load_facts()
     text = facts_text(facts)
     stages = stage_definitions(facts)

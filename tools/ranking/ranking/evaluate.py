@@ -163,7 +163,7 @@ def expert_agreement():
     expert = expert_train.load_expert()
     if not expert.valid or expert.n_filled == 0:
         return {"n_pairs": 0, "note": "no filled expert rows, nothing to compare"}
-    ctx = datamod.load_context()
+    ctx = datamod.load_context(open_only=False)
     rows = expert_train.expert_feature_rows(ctx, expert.preferences())
     if not rows:
         return {"n_pairs": 0, "note": "filled rows could not be matched to scenarios"}
