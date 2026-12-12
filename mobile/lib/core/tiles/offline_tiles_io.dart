@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -28,6 +29,7 @@ class IoOfflineTiles extends OfflineTiles {
     required this.store,
     this.directory,
     http.Client? client,
+    this.bundle,
   }) : _client = client ?? http.Client();
 
   final String regionSlug;
@@ -35,6 +37,7 @@ class IoOfflineTiles extends OfflineTiles {
   final LocalStore store;
   final http.Client _client;
   String? directory;
+  final AssetBundle? bundle;
 
   static const int cacheBytes = 300 * 1024 * 1024;
   static const Duration _idleTimeout = Duration(seconds: 60);
@@ -71,11 +74,32 @@ class IoOfflineTiles extends OfflineTiles {
       );
     }
     await Directory(directory!).create(recursive: true);
+    await _installBundled();
     _open();
     if (_db == null && File(_part).existsSync()) {
       _state = OfflineTilesState.paused;
     }
     notifyListeners();
+  }
+
+  /// Copies the map shipped in the APK, if any, because sqlite cannot open an
+  /// asset directly. A newer map from the server still replaces it.
+  Future<void> _installBundled() async {
+    if (File(_file).existsSync()) return;
+    try {
+      final data = await (bundle ?? rootBundle).load(
+        'assets/tiles/$regionSlug.mbtiles',
+      );
+      final temp = File('$_file.bundled');
+      await temp.writeAsBytes(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        flush: true,
+      );
+      _verify(temp.path);
+      await temp.rename(_file);
+    } on Object catch (e) {
+      debugPrint('no bundled map installed: $e');
+    }
   }
 
   void _open() {

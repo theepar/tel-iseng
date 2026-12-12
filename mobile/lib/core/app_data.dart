@@ -21,6 +21,7 @@ import '../features/posko/data/posko_service.dart';
 import '../features/evacuation/data/route_service.dart';
 import '../features/sos/data/sos_service.dart';
 import 'storage/local_store.dart';
+import 'sync/bundled_pack.dart';
 import 'sync/sync_service.dart';
 import 'tiles/offline_tiles.dart';
 
@@ -126,11 +127,12 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       identity = DeviceIdentity.ephemeral();
     }
     final api = ApiClient(identity: identity);
+    final bundledPack = await loadBundledPack(AppConfig.defaultRegionSlug);
     final data = AppData._(
       store: store,
       api: api,
       identity: identity,
-      sync: SyncService(api, store),
+      sync: SyncService(api, store, bundledPack: bundledPack),
       sos: SosService(api, store),
       forums: ForumService(api, store),
       poskos: PoskoService(api),
