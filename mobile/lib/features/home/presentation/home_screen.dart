@@ -7,6 +7,8 @@ import '../../../core/models/models.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/utils/error_text.dart';
 import '../../closures/presentation/closure_layer.dart';
+import '../../shelters/presentation/shelter_layer.dart';
+import '../../../core/platform/maps_launcher.dart';
 import '../../hazard/data/magma_map.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
@@ -146,6 +148,12 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  Future<void> _directions(LatLng point) async {
+    if (!await openInGoogleMaps(point.latitude, point.longitude)) {
+      _toast(AppStrings.shelterOpenFailed);
+    }
+  }
+
   Widget? _placeCard(Object? place) {
     final gps = AppData.instance.gpsPosition;
     final card = switch (place) {
@@ -161,6 +169,14 @@ class _HomeScreenState extends State<HomeScreen>
         busy: _voting,
         onVote: (blocked) => _vote(closure, blocked),
       ),
+      Shelter shelter => ShelterPeekCard(
+        shelter: shelter,
+        distanceKm: gps == null
+            ? null
+            : const Distance().as(LengthUnit.Meter, gps, shelter.point) /
+                  1000.0,
+        onDirections: () => _directions(shelter.point),
+      ),
       _ => null,
     };
     if (card == null) return null;
@@ -168,6 +184,7 @@ class _HomeScreenState extends State<HomeScreen>
       key: ValueKey(switch (place) {
         PoskoForum forum => 'posko-${forum.id}',
         RoadClosure closure => 'closure-${closure.id}',
+        Shelter shelter => 'shelter-${shelter.id}',
         _ => '',
       }),
       onDismiss: _dismissCard,
@@ -278,6 +295,11 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
               ],
+            ),
+            ShelterLayer(
+              shelters: AppData.instance.shelters,
+              selectedId: place is Shelter ? place.id : null,
+              onSelect: (s) => _selectPlace(s, s.point),
             ),
             ClosureLayer(
               closures: AppData.instance.roadClosures,

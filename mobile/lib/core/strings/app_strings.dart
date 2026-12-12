@@ -108,6 +108,11 @@ abstract final class AppStrings {
   static const String closureConfirmations = 'konfirmasi';
   static const String closureStillBlocked = 'Masih tertutup';
   static const String closureCleared = 'Sudah bisa lewat';
+  static const String shelterCapacity = 'orang';
+  static const String shelterDirections = 'Petunjuk arah';
+  static const String shelterUnverified =
+      'Titik usulan OpenStreetMap, belum diverifikasi petugas.';
+  static const String shelterOpenFailed = 'Tidak bisa membuka peta.';
   static const String poskoOpenForum = 'Buka forum';
   static const String poskoMessagesSuffix = 'pesan';
   static const String poskoEditNeeds = 'Ubah kebutuhan';
