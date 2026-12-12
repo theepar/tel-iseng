@@ -76,6 +76,25 @@ void main() {
     expect(find.text('Jauhi kawah'), findsOneWidget);
   });
 
+  testWidgets('camera card shows all data only after opening it', (
+    tester,
+  ) async {
+    final item = parseMagmaFeed('cctv', [
+      {'volcano_name': 'Merapi', 'station': 'Pos Babadan'},
+    ]).single;
+    await tester.pumpWidget(_app(MagmaCctvCard(item: item)));
+    expect(find.textContaining('Semua data'), findsNothing);
+
+    await tester.tap(find.text('Merapi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MagmaImageViewer), findsOneWidget);
+    await tester.tap(find.textContaining('Semua data'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stasiun'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('image viewer zooms on double tap and resets on the next', (
     tester,
   ) async {

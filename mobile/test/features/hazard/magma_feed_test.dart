@@ -172,6 +172,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('info list keeps all data on the detail page', (tester) async {
+    AppData.instance = await seededAppData();
+    await AppData.instance.store.setJson('magma.feed.esdm', {
+      'fetched_at': '2026-12-12T15:00:00Z',
+      'data': {
+        'gunung_api': {'code': 'AWU', 'nama': 'Awu'},
+      },
+    });
+    await tester.pumpWidget(const MaterialApp(home: MagmaInfoScreen()));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Semua data'), findsNothing);
+
+    await tester.tap(find.text('Daftar gunung api (ESDM)'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MagmaDetailScreen), findsOneWidget);
+    expect(find.text('Semua data (2)'), findsOneWidget);
+    expect(find.text(AppStrings.magmaEmpty), findsNothing);
+  });
+
   testWidgets('press release text is read inside the app', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

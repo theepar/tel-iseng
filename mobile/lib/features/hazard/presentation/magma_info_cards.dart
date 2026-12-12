@@ -454,7 +454,6 @@ class MagmaStatsCard extends StatelessWidget {
               ],
             ],
           ),
-          MagmaAllData(fields: item.fields),
         ],
       ),
     );
@@ -555,7 +554,6 @@ class MagmaHighlightCard extends StatelessWidget {
                   item.subtitle,
                   style: const TextStyle(fontSize: 12, color: _muted),
                 ),
-                MagmaAllData(fields: item.fields),
               ],
             ),
           ),
@@ -785,7 +783,7 @@ class MagmaCctvCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return MagmaPanel(
       padding: EdgeInsets.zero,
-      onTap: item.imageUrl.isEmpty ? null : () => openMagmaImage(context, item),
+      onTap: () => openMagmaImage(context, item),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -825,10 +823,6 @@ class MagmaCctvCard extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
-            child: MagmaAllData(fields: item.fields),
-          ),
         ],
       ),
     );
@@ -843,7 +837,7 @@ class MagmaSeismogramCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MagmaPanel(
-      onTap: item.imageUrl.isEmpty ? null : () => openMagmaImage(context, item),
+      onTap: () => openMagmaImage(context, item),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -875,7 +869,6 @@ class MagmaSeismogramCard extends StatelessWidget {
               ),
             ),
           ),
-          MagmaAllData(fields: item.fields),
         ],
       ),
     );
@@ -938,7 +931,6 @@ class MagmaPressCard extends StatelessWidget {
                     color: _ink,
                   ),
                 ),
-                MagmaAllData(fields: item.fields),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(

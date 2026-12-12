@@ -109,7 +109,7 @@ class MagmaDetailScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 14, height: 1.55, color: _soft),
           ),
         )
-      else
+      else if (item.fields.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 24),
           child: Center(child: Text(AppStrings.magmaEmpty)),
@@ -402,6 +402,16 @@ class _MagmaImageViewerState extends State<MagmaImageViewer>
               ),
             ),
           ),
+          if (item.fields.isNotEmpty)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                child: MagmaAllData(fields: item.fields),
+              ),
+            ),
           const SafeArea(
             top: false,
             child: Padding(
