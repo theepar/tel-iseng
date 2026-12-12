@@ -953,9 +953,13 @@ class _EvacPlan {
       routePoints: route?.points ?? const [],
       distanceKm: route == null ? null : route.distanceM / 1000,
       minutes: route != null && route.estWalkMin > 0 ? route.estWalkMin : null,
-      note: route == null
-          ? 'Belum ada rute jalan ke tempat ini.'
-          : (route.notes.isEmpty ? route.name : route.notes),
+      note: [
+        if (shelter.description.toLowerCase().contains('belum diverifikasi'))
+          'Titik usulan OpenStreetMap, belum diverifikasi petugas.',
+        route == null
+            ? 'Belum ada rute jalan ke tempat ini.'
+            : (route.notes.isEmpty ? route.name : route.notes),
+      ].join(' '),
     );
   }
 

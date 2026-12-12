@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../hazard/data/magma_map.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
@@ -133,6 +134,8 @@ class _HomeScreenState extends State<HomeScreen>
               userAgentPackageName: 'id.teliseng.tel_iseng',
               tileProvider: _tileProvider,
             ),
+            MagmaCoverageLayer(filter: _selectedLayer),
+            MagmaMapLayer(filter: _selectedLayer),
             MarkerLayer(
               rotate: true,
               markers: [
