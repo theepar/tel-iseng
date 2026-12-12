@@ -32,6 +32,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        EvacBridge.detach()
         mapHeading.onCancel(null)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/map_heading")
             .setStreamHandler(null)

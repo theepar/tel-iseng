@@ -53,6 +53,8 @@ class TripConfig(
     val maxAccuracyM: Double = 100.0,
     val offRouteAccuracyM: Double = 50.0,
     val arriveAccuracyM: Double = 60.0,
+    val arriveStrictAccuracyM: Double = 30.0,
+    val arriveConfirmFixes: Int = 2,
     val routeEndConsumedM: Double = 20.0,
     val routeEndArriveM: Double = 150.0,
     val startProgress: Double = 0.03,
@@ -72,6 +74,7 @@ class TripEngine(
     private var prev: Fix? = null
     private var initialStraight = -1.0
     private var bestRemaining = Double.MAX_VALUE
+    private var arriveCount = 0
 
     var lastSnapshot: Snapshot? = null
         private set
@@ -83,6 +86,7 @@ class TripEngine(
         path = newPath
         lastAlong = 0.0
         offCount = 0
+        arriveCount = 0
         bestRemaining = Double.MAX_VALUE
     }
 
@@ -100,7 +104,7 @@ class TripEngine(
         if (path.usable) {
             val p = path.project(fix.lat, fix.lng, lastAlong)
             if (p != null) {
-                lastAlong = max(lastAlong, p.along)
+                if (p.lateral <= config.offRouteM) lastAlong = max(lastAlong, p.along)
                 lateral = p.lateral
             }
             val routeRemaining = path.length - lastAlong
@@ -121,8 +125,11 @@ class TripEngine(
         val atRouteEnd = path.usable &&
             path.length - lastAlong <= config.routeEndConsumedM &&
             straight <= config.routeEndArriveM
-        val arrived = (straight <= config.arriveRadiusM || atRouteEnd) &&
+        val arriveCandidate = (straight <= config.arriveRadiusM || atRouteEnd) &&
             fix.accuracyM <= config.arriveAccuracyM
+        arriveCount = if (arriveCandidate) arriveCount + 1 else 0
+        val arrived = arriveCandidate &&
+            (fix.accuracyM <= config.arriveStrictAccuracyM || arriveCount >= config.arriveConfirmFixes)
         val stage = when {
             arrived -> Stage.ARRIVED
             remaining <= config.nearM -> Stage.NEAR

@@ -105,7 +105,8 @@ abstract final class AppStrings {
   static const String editorNameHint = 'Contoh: Balai Dusun Kaliurang';
   static const String editorAddressLabel = 'Alamat singkat (opsional)';
   static const String editorNeedsLabel = 'Kebutuhan saat ini (opsional)';
-  static const String editorNeedsHint = 'Contoh: air minum, selimut, popok bayi';
+  static const String editorNeedsHint =
+      'Contoh: air minum, selimut, popok bayi';
   static const String editorDescriptionLabel = 'Keterangan (opsional)';
   static const String editorCapacityLabel = 'Perkiraan daya tampung (orang)';
   static const String editorLocationTitle = 'Lokasi posko';
@@ -119,7 +120,8 @@ abstract final class AppStrings {
   static const String editorSubmit = 'Terbitkan posko';
   static const String editorNameRequired = 'Nama posko wajib diisi.';
   static const String editorNameTooLong = 'Nama posko terlalu panjang.';
-  static const String editorCapacityInvalid = 'Daya tampung harus berupa angka.';
+  static const String editorCapacityInvalid =
+      'Daya tampung harus berupa angka.';
   static const String editorCreated = 'Posko diterbitkan.';
   static const String editorDangerDialogTitle = 'Yakin buat posko di sini?';
   static const String editorDangerDialogChange = 'Pilih lokasi lain';
@@ -127,7 +129,8 @@ abstract final class AppStrings {
 
   static const String forumHint = 'Tulis pesan...';
   static const String forumSend = 'Kirim';
-  static const String forumEmpty = 'Belum ada pesan. Jadilah yang pertama menulis.';
+  static const String forumEmpty =
+      'Belum ada pesan. Jadilah yang pertama menulis.';
   static const String forumPublicNote =
       'Forum terbuka dan tidak dienkripsi. Jangan menulis data pribadi.';
   static const String forumClosedBanner =
@@ -137,13 +140,16 @@ abstract final class AppStrings {
   static const String forumRename = 'Ubah nama tampilan';
   static const String forumRenameHint = 'Nama yang tampil di pesan';
   static const String forumRenameSave = 'Simpan';
-  static const String forumLoadFailed = 'Gagal memuat pesan. Tarik untuk mencoba lagi.';
+  static const String forumLoadFailed =
+      'Gagal memuat pesan. Tarik untuk mencoba lagi.';
   static const String forumRetry = 'Coba lagi';
 
   static const String cancel = 'Batal';
   static const String save = 'Simpan';
-  static const String errNoSignal = 'Tidak ada sinyal. Coba lagi saat tersambung.';
-  static const String errRateLimited = 'Terlalu sering. Tunggu sebentar lalu coba lagi.';
+  static const String errNoSignal =
+      'Tidak ada sinyal. Coba lagi saat tersambung.';
+  static const String errRateLimited =
+      'Terlalu sering. Tunggu sebentar lalu coba lagi.';
   static const String errPoskoLimit =
       'Batas posko aktif tercapai. Tutup posko lama dulu.';
   static const String errForumClosed = 'Forum posko ini sudah ditutup.';
@@ -191,7 +197,14 @@ abstract final class AppStrings {
       'Perjalanan tidak bisa dimulai. Coba lagi.';
   static const String tripUnsupported =
       'Pelacakan perjalanan hanya tersedia di Android.';
-  static const String tripStarted = 'Perjalanan dimulai. Ikuti progres di notifikasi.';
+  static const String tripStarted =
+      'Perjalanan dimulai. Ikuti progres di notifikasi.';
+  static const String tripRerouteNote =
+      'Jika Anda keluar jalur, posisi dikirim ke server SIAGA hanya untuk menghitung rute baru.';
+  static const String tripEtaUnderMinute = '< 1 mnt';
+  static const String tripUnitMinute = 'mnt';
+  static const String tripUnitHour = 'j';
+  static const String tripRemainingEta = 'lagi · sekitar';
 
   static const String routeSheetTitle = 'Posko tujuan';
   static const String routeSheetSubtitle =

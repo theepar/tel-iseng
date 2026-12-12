@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/models/models.dart';
+import '../../../core/network/api_client.dart';
 import '../../posko/data/forum_service.dart';
 
 enum EvacStage { start, enRoute, half, near, arrived }
@@ -324,6 +325,12 @@ class EvacTracker extends ChangeNotifier {
     }
   }
 
+  void clearError() {
+    if (_lastError.isEmpty) return;
+    _lastError = '';
+    notifyListeners();
+  }
+
   void dismissArrived() {
     if (_trip?.arrived ?? false) {
       _trip = null;
@@ -405,21 +412,20 @@ class EvacTracker extends ChangeNotifier {
         if (advice.suggestPosko != null) advice.suggestPosko!,
       ];
       final match = all.where((o) => o.destination.id == trip.destId);
-      final points = match.isEmpty
-          ? [from, trip.destPoint]
-          : [from, ...match.first.points];
-      final distanceM = match.isEmpty
-          ? const Distance().as(LengthUnit.Meter, from, trip.destPoint)
-          : match.first.distanceM.toDouble();
-      final durationS = match.isEmpty ? 0 : match.first.durationS.toDouble();
+      if (match.isEmpty) return;
+      final option = match.first;
+      final points = [from, ...option.points];
       await _method.invokeMethod<bool>('updateRoute', {
-        'distanceM': distanceM,
-        'durationS': durationS,
+        'distanceM': option.distanceM.toDouble(),
+        'durationS': option.durationS.toDouble(),
         'lats': [for (final p in points) p.latitude],
         'lngs': [for (final p in points) p.longitude],
       });
     } catch (e) {
-      debugPrint('evac reroute: $e');
+      debugPrint(
+        'evac reroute failed: '
+        '${e is ApiException ? 'api ${e.statusCode} ${e.code}' : e.runtimeType}',
+      );
     } finally {
       _rerouting = false;
       if (_trip != null && _trip!.tripId == trip.tripId) {

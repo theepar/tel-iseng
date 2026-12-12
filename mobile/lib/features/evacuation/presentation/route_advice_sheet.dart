@@ -58,6 +58,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
   String _error = '';
   int _seq = 0;
   bool _hadGps = false;
+  bool _starting = false;
 
   AppData get _data => AppData.instance;
 
@@ -126,6 +127,16 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
   }
 
   Future<void> _start(RouteOption option) async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      await _startTrip(option);
+    } finally {
+      _starting = false;
+    }
+  }
+
+  Future<void> _startTrip(RouteOption option) async {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final tracker = EvacTracker.instance;
@@ -153,7 +164,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
     switch (result) {
       case EvacStartResult.ok:
         final caps = await tracker.capabilities();
-        if (mounted) navigator.pop();
+        if (mounted) navigator.maybePop();
         messenger.showSnackBar(
           const SnackBar(content: Text(AppStrings.tripStarted)),
         );
@@ -281,10 +292,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
           ],
         ),
         const SizedBox(height: 14),
-        _ProfileEditor(
-          profile: _data.evacProfile,
-          onChanged: _saveProfile,
-        ),
+        _ProfileEditor(profile: _data.evacProfile, onChanged: _saveProfile),
         const SizedBox(height: 14),
         ...[
           if (_loading && advice == null)
@@ -345,9 +353,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
           onForum: o.destination.forumId.isEmpty
               ? null
               : () => _openForum(o.destination),
-          onStart: EvacTracker.instance.supported
-              ? () => _start(o)
-              : null,
+          onStart: EvacTracker.instance.supported ? () => _start(o) : null,
         ),
       );
       out.add(const SizedBox(height: 10));
@@ -410,7 +416,10 @@ class _ProfileEditor extends StatelessWidget {
               const Expanded(
                 child: Text(
                   AppStrings.routeProfilePeople,
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
               IconButton.outlined(
@@ -439,7 +448,9 @@ class _ProfileEditor extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 onPressed: (people ?? 0) >= EvacProfile.maxPeople
                     ? null
-                    : () => onChanged(profile.copyWith(people: (people ?? 0) + 1)),
+                    : () => onChanged(
+                        profile.copyWith(people: (people ?? 0) + 1),
+                      ),
                 icon: const Icon(Icons.add, size: 18),
               ),
             ],
@@ -608,7 +619,9 @@ class _OptionCard extends StatelessWidget {
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: [for (final n in splitNeeds(d.needs)) NeedChip(label: n)],
+              children: [
+                for (final n in splitNeeds(d.needs)) NeedChip(label: n),
+              ],
             ),
           ],
           for (final r in option.reasons)
@@ -677,7 +690,10 @@ class _SuggestCard extends StatelessWidget {
         children: [
           const Row(
             children: [
-              Icon(Icons.add_location_alt_outlined, color: AppColors.primaryBlue),
+              Icon(
+                Icons.add_location_alt_outlined,
+                color: AppColors.primaryBlue,
+              ),
               SizedBox(width: 8),
               Expanded(
                 child: Text(

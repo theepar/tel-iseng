@@ -26,11 +26,25 @@ object EvacBridge : EventChannel.StreamHandler, MethodChannel.MethodCallHandler 
     private var appContext: Context? = null
     private var lastState: Map<String, Any?>? = null
     private var pendingLaunch: Map<String, Any?>? = null
+    private var methodChannel: MethodChannel? = null
+    private var eventChannel: EventChannel? = null
 
     fun attach(engine: FlutterEngine, context: Context) {
         appContext = context.applicationContext
-        MethodChannel(engine.dartExecutor.binaryMessenger, METHOD_CHANNEL).setMethodCallHandler(this)
-        EventChannel(engine.dartExecutor.binaryMessenger, EVENT_CHANNEL).setStreamHandler(this)
+        methodChannel = MethodChannel(engine.dartExecutor.binaryMessenger, METHOD_CHANNEL).also {
+            it.setMethodCallHandler(this)
+        }
+        eventChannel = EventChannel(engine.dartExecutor.binaryMessenger, EVENT_CHANNEL).also {
+            it.setStreamHandler(this)
+        }
+    }
+
+    fun detach() {
+        methodChannel?.setMethodCallHandler(null)
+        eventChannel?.setStreamHandler(null)
+        methodChannel = null
+        eventChannel = null
+        sink = null
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {

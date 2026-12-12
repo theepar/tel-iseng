@@ -181,6 +181,46 @@ class TripEngineTest {
     }
 
     @Test
+    fun moderateAccuracyArrivalNeedsTwoConsecutiveFixes() {
+        val engine = TripEngine(spec(), route())
+        val first = engine.onFix(fix(endLat, acc = 45.0))!!
+        assertTrue(first.stage != Stage.ARRIVED)
+        val second = engine.onFix(fix(endLat, acc = 45.0, t = 3000))!!
+        assertEquals(Stage.ARRIVED, second.stage)
+    }
+
+    @Test
+    fun aMissedFixResetsTheArrivalConfirmation() {
+        val engine = TripEngine(spec(), route())
+        engine.onFix(fix(endLat, acc = 45.0))
+        engine.onFix(fix(latAt(0.5), acc = 10.0, t = 3000))
+        val again = engine.onFix(fix(endLat, acc = 45.0, t = 6000))!!
+        assertTrue(again.stage != Stage.ARRIVED)
+    }
+
+    @Test
+    fun fixesFarFromTheRouteDoNotAdvanceProgress() {
+        val u = RoutePath(
+            doubleArrayOf(-7.600, -7.620, -7.620, -7.600),
+            doubleArrayOf(110.400, 110.400, 110.403, 110.403),
+        )
+        val engine = TripEngine(spec(), u)
+        engine.onFix(fix(-7.600, 110.400))
+        val side = engine.onFix(fix(-7.610, 110.4015, t = 3000))!!
+        assertTrue(side.lateralM > 80.0)
+        assertEquals(0.0, engine.coveredMeters, 1.0)
+    }
+
+    @Test
+    fun offRouteIgnoresFixesLessAccurateThanTheOffRouteLimit() {
+        val engine = TripEngine(spec(), route())
+        val sideLng = lng + 0.0015
+        for (i in 0 until 5) {
+            assertFalse(engine.onFix(fix(latAt(0.3), sideLng, acc = 70.0, t = i * 3000L))!!.offRoute)
+        }
+    }
+
+    @Test
     fun speedDefaultsApplyWhenRouteMetaIsMissing() {
         assertEquals(1.25, TripEngine.avgSpeed("pedestrian", 0.0, 0.0), 0.0)
         assertEquals(7.0, TripEngine.avgSpeed("motorcycle", -1.0, 10.0), 0.0)

@@ -1,8 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tel_iseng/core/models/models.dart';
+import 'package:tel_iseng/core/strings/app_strings.dart';
 import 'package:tel_iseng/features/evacuation/data/evac_tracker.dart';
+import 'package:tel_iseng/features/evacuation/presentation/evac_trip_card.dart';
 
 RouteOption option({
   String id = 'p1',
@@ -240,7 +243,7 @@ void main() {
   });
 
   test(
-    'off route falls back to a straight line when the destination vanished',
+    'off route keeps the old route when the destination is not offered',
     () async {
       tracker.rerouter = (from, mode) async =>
           adviceWith([option(id: 'other')]);
@@ -254,14 +257,79 @@ void main() {
       });
       await pump();
       await pump();
-      final update = calls.firstWhere((c) => c.method == 'updateRoute');
-      final args = update.arguments as Map;
-      expect((args['lats'] as List).length, 2);
-      expect((args['lats'] as List).last, -7.6);
-      expect(args['durationS'], 0);
-      expect((args['distanceM'] as num) > 1000, isTrue);
+      expect(calls.where((c) => c.method == 'updateRoute'), isEmpty);
+      expect(tracker.trip?.rerouting, isFalse);
     },
   );
+
+  test('reroute failures never leak the position into logs', () async {
+    final logs = <String?>[];
+    final original = debugPrint;
+    debugPrint = (message, {wrapWidth}) => logs.add(message);
+    tracker.rerouter = (from, mode) async =>
+        throw Exception('GET /v1/route?lat=-7.7&lng=110.5');
+    sink.success(stateEvent());
+    await pump();
+    sink.success({
+      'type': 'offRoute',
+      'tripId': 't1',
+      'lat': -7.7,
+      'lng': 110.5,
+    });
+    await pump();
+    await pump();
+    debugPrint = original;
+    expect(logs.where((l) => l?.contains('-7.7') ?? false), isEmpty);
+    expect(
+      logs.any((l) => l?.contains('evac reroute failed') ?? false),
+      isTrue,
+    );
+  });
+
+  testWidgets('trip card shows a native start error until dismissed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: EvacTripCard(tracker: tracker)),
+      ),
+    );
+    expect(find.text(AppStrings.tripStartFailed), findsNothing);
+    await tester.runAsync(() async {
+      sink.success({'type': 'error', 'code': 'foreground_denied'});
+      await pump();
+    });
+    await tester.pump();
+    expect(find.text(AppStrings.tripStartFailed), findsOneWidget);
+    await tester.tap(find.text(AppStrings.tripDismiss));
+    await tester.pump();
+    expect(find.text(AppStrings.tripStartFailed), findsNothing);
+    expect(tracker.lastError, isEmpty);
+  });
+
+  testWidgets('trip card maps a location error and discloses rerouting', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: EvacTripCard(tracker: tracker)),
+      ),
+    );
+    await tester.runAsync(() async {
+      sink.success({'type': 'error', 'code': 'no_location_permission'});
+      await pump();
+    });
+    await tester.pump();
+    expect(find.text(AppStrings.tripNeedLocation), findsOneWidget);
+    await tester.tap(find.text(AppStrings.tripDismiss));
+    await tester.pump();
+    await tester.runAsync(() async {
+      sink.success(stateEvent());
+      await pump();
+    });
+    await tester.pump();
+    expect(find.textContaining(AppStrings.tripRerouteNote), findsOneWidget);
+  });
 
   test('reroute is throttled', () async {
     var asked = 0;

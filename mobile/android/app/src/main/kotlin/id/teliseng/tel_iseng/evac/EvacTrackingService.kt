@@ -76,7 +76,7 @@ class EvacTrackingService : Service(), LocationListener {
         }
         if (finished) return
         handler.postDelayed(timeoutTask, MAX_TRIP_MS)
-        EvacBridge.emitState(parsed.first, null, gpsOn, running = true)
+        EvacBridge.emitState(parsed.first, engine?.lastSnapshot, gpsOn, running = true)
     }
 
     private fun parse(intent: Intent): Pair<TripSpec, RoutePath>? {
@@ -129,24 +129,24 @@ class EvacTrackingService : Service(), LocationListener {
 
     private fun startUpdates(): Boolean {
         val lm = locationManager ?: return false
-        return try {
-            val providers = lm.allProviders
-            var registered = false
-            for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-                if (p in providers) {
-                    lm.requestLocationUpdates(p, MIN_TIME_MS, MIN_DISTANCE_M, this, Looper.getMainLooper())
-                    registered = true
-                }
+        val providers = lm.allProviders
+        val registered = ArrayList<String>()
+        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+            if (p !in providers) continue
+            try {
+                lm.requestLocationUpdates(p, MIN_TIME_MS, MIN_DISTANCE_M, this, Looper.getMainLooper())
+                registered.add(p)
+            } catch (e: SecurityException) {
+            } catch (e: IllegalArgumentException) {
             }
-            if (registered) {
-                for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-                    if (p in providers) lm.getLastKnownLocation(p)?.let { onLocationChanged(it) }
-                }
-            }
-            registered
-        } catch (e: SecurityException) {
-            false
         }
+        for (p in registered) {
+            try {
+                lm.getLastKnownLocation(p)?.let { onLocationChanged(it) }
+            } catch (e: SecurityException) {
+            }
+        }
+        return registered.isNotEmpty()
     }
 
     private fun stopUpdates() {

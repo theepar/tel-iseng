@@ -15,14 +15,21 @@ String evacStageLabel(EvacStage stage) => switch (stage) {
 };
 
 String evacEtaLabel(double seconds) {
-  if (seconds < 60) return '< 1 mnt';
+  if (seconds < 60) return AppStrings.tripEtaUnderMinute;
   final minutes = (seconds / 60).ceil();
-  if (minutes < 60) return '$minutes mnt';
-  return '${minutes ~/ 60} j ${minutes % 60} mnt';
+  if (minutes < 60) return '$minutes ${AppStrings.tripUnitMinute}';
+  return '${minutes ~/ 60} ${AppStrings.tripUnitHour} '
+      '${minutes % 60} ${AppStrings.tripUnitMinute}';
 }
 
 String evacRemainingLabel(EvacTripState t) =>
-    '${formatKm(t.remainingM / 1000.0)} lagi · sekitar ${evacEtaLabel(t.etaS)}';
+    '${formatKm(t.remainingM / 1000.0)} ${AppStrings.tripRemainingEta} '
+    '${evacEtaLabel(t.etaS)}';
+
+String evacErrorLabel(String code) => switch (code) {
+  'no_location_permission' => AppStrings.tripNeedLocation,
+  _ => AppStrings.tripStartFailed,
+};
 
 class EvacTripCard extends StatelessWidget {
   const EvacTripCard({super.key, this.tracker});
@@ -36,12 +43,56 @@ class EvacTripCard extends StatelessWidget {
       listenable: source,
       builder: (context, _) {
         final trip = source.trip;
-        if (trip == null) return const SizedBox.shrink();
+        if (trip == null) {
+          if (source.lastError.isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _ErrorCard(tracker: source),
+          );
+        }
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: _Card(trip: trip, tracker: source),
         );
       },
+    );
+  }
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.tracker});
+
+  final EvacTracker tracker;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.iconRed, width: 1.4),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline, size: 20, color: AppColors.iconRed),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              evacErrorLabel(tracker.lastError),
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.3,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: tracker.clearError,
+            child: const Text(AppStrings.tripDismiss),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -146,8 +197,11 @@ class _Card extends StatelessWidget {
               if (!arrived)
                 const Expanded(
                   child: Text(
-                    AppStrings.tripLiveHint,
-                    style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                    '${AppStrings.tripLiveHint} ${AppStrings.tripRerouteNote}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 )
               else
