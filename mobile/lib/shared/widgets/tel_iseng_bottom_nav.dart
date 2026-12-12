@@ -139,7 +139,7 @@ class _BroadcastHaloState extends State<_BroadcastHalo>
     with SingleTickerProviderStateMixin {
   late final AnimationController _wave = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2600),
+    duration: const Duration(milliseconds: 3600),
   );
 
   bool get _inTest => WidgetsBinding.instance.runtimeType.toString().contains(
@@ -199,8 +199,7 @@ class _BroadcastPainter extends CustomPainter {
   _BroadcastPainter({required this.wave, required this.active})
     : super(repaint: wave);
 
-  static const _rings = 3;
-  static const _reach = 0.62;
+  static const _reach = 0.28;
 
   final AnimationController wave;
   final bool active;
@@ -213,28 +212,20 @@ class _BroadcastPainter extends CustomPainter {
     canvas.drawCircle(
       center,
       base,
-      Paint()..color = AppColors.primaryBlue.withValues(alpha: 0.22),
+      Paint()..color = AppColors.primaryBlue.withValues(alpha: 0.12),
     );
     if (!wave.isAnimating) return;
-    for (var i = 0; i < _rings; i++) {
-      final t = (wave.value + i / _rings) % 1.0;
-      final eased = Curves.easeOutCubic.transform(t);
-      final radius = base + base * _reach * eased;
-      final fade = math.pow(1 - t, 1.6).toDouble();
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()..color = AppColors.primaryBlue.withValues(alpha: 0.14 * fade),
-      );
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4 * (1 - t) + 0.6
-          ..color = const Color(0xFF4DA8FF).withValues(alpha: 0.75 * fade),
-      );
-    }
+    final t = wave.value;
+    canvas.drawCircle(
+      center,
+      base + base * _reach * Curves.easeOutSine.transform(t),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = AppColors.primaryBlue.withValues(
+          alpha: 0.28 * math.sin(math.pi * t),
+        ),
+    );
   }
 
   @override
