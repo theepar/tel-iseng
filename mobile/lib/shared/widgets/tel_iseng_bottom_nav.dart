@@ -97,8 +97,9 @@ class TelIsengBottomNav extends StatelessWidget {
                     : Colors.transparent,
               ),
               child: Material(
-                color: AppColors.primaryBlue,
+                color: const Color(0xFF006CEB),
                 shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
                 elevation: 4,
                 shadowColor: const Color(0x400084FF),
                 child: Pressable(
@@ -109,7 +110,7 @@ class TelIsengBottomNav extends StatelessWidget {
                     child: const SizedBox(
                       width: 60,
                       height: 60,
-                      child: Icon(Icons.shield, color: Colors.white, size: 28),
+                      child: CustomPaint(painter: _AppLogoPainter()),
                     ),
                   ),
                 ),
@@ -163,4 +164,101 @@ class _NavItem extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AppLogoPainter extends CustomPainter {
+  const _AppLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 400, size.height / 400);
+
+    // Layered terrain
+    final terrainBack = Path()
+      ..moveTo(0, 344)
+      ..cubicTo(35, 329, 62, 323, 101, 332)
+      ..cubicTo(135, 342, 161, 304, 195, 325)
+      ..cubicTo(232, 343, 268, 291, 304, 302)
+      ..cubicTo(338, 313, 356, 339, 400, 316)
+      ..lineTo(400, 400)
+      ..lineTo(0, 400)
+      ..close();
+    canvas.drawPath(terrainBack, Paint()..color = const Color(0xFF0062D4));
+
+    final terrainFront = Path()
+      ..moveTo(0, 323)
+      ..cubicTo(31, 306, 49, 300, 65, 305)
+      ..cubicTo(99, 315, 139, 345, 178, 355)
+      ..cubicTo(212, 366, 265, 345, 300, 329)
+      ..cubicTo(334, 313, 345, 308, 366, 323)
+      ..lineTo(400, 335)
+      ..lineTo(400, 400)
+      ..lineTo(0, 400)
+      ..close();
+    canvas.drawPath(terrainFront, Paint()..color = const Color(0xFF064783));
+
+    // Safe-point pin
+    final pinOuter = Path()
+      ..moveTo(200, 40)
+      ..cubicTo(127, 40, 68, 98, 68, 172)
+      ..cubicTo(68, 229, 102, 264, 138, 306)
+      ..lineTo(193, 367)
+      ..quadraticBezierTo(200, 374, 207, 367)
+      ..lineTo(262, 306)
+      ..cubicTo(298, 264, 331, 229, 331, 172)
+      ..cubicTo(331, 98, 273, 40, 200, 40)
+      ..close();
+    canvas.drawPath(pinOuter, Paint()..color = Colors.white);
+
+    final pinInner = Path()
+      ..moveTo(200, 74)
+      ..cubicTo(144, 74, 99, 120, 99, 176)
+      ..cubicTo(99, 233, 144, 280, 200, 280)
+      ..cubicTo(256, 280, 301, 233, 301, 176)
+      ..cubicTo(301, 120, 256, 74, 200, 74)
+      ..close();
+    canvas.drawPath(pinInner, Paint()..color = const Color(0xFF0458C8));
+
+    // Mountain
+    final mountain = Path()
+      ..moveTo(115, 196)
+      ..lineTo(192, 107)
+      ..quadraticBezierTo(198, 100, 204, 107)
+      ..lineTo(228, 139)
+      ..quadraticBezierTo(231, 142, 236, 139)
+      ..lineTo(244, 134)
+      ..quadraticBezierTo(249, 130, 253, 137)
+      ..lineTo(287, 183)
+      ..quadraticBezierTo(290, 189, 284, 186)
+      ..lineTo(250, 163)
+      ..quadraticBezierTo(246, 158, 242, 164)
+      ..lineTo(231, 179)
+      ..quadraticBezierTo(228, 184, 223, 181)
+      ..lineTo(203, 168)
+      ..quadraticBezierTo(198, 165, 194, 168)
+      ..lineTo(166, 185)
+      ..quadraticBezierTo(145, 185, 119, 200)
+      ..quadraticBezierTo(112, 203, 115, 196)
+      ..close();
+    canvas.drawPath(mountain, Paint()..color = Colors.white);
+
+    // Wave
+    final wave = Path()
+      ..moveTo(127, 218)
+      ..cubicTo(151, 200, 173, 201, 197, 211)
+      ..cubicTo(225, 224, 249, 232, 273, 212)
+      ..quadraticBezierTo(282, 206, 280, 218)
+      ..cubicTo(275, 235, 253, 248, 229, 245)
+      ..cubicTo(207, 243, 188, 229, 170, 227)
+      ..cubicTo(156, 224, 144, 229, 135, 235)
+      ..cubicTo(125, 240, 118, 225, 127, 218)
+      ..close();
+    canvas.drawPath(wave, Paint()..color = const Color(0xFF20B6F6));
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
