@@ -16,6 +16,8 @@ class StartupGate extends StatefulWidget {
   final Future<void> Function(Future<void> firstScreenVisible) initialize;
   final Widget child;
 
+  static const slowStart = Duration(milliseconds: 900);
+
   @override
   State<StartupGate> createState() => _StartupGateState();
 }
@@ -24,8 +26,10 @@ class _StartupGateState extends State<StartupGate>
     with SingleTickerProviderStateMixin {
   late final _timeline = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1080),
+    duration: const Duration(milliseconds: 700),
   );
+  Timer? _slowTimer;
+  bool _slow = false;
   bool _ready = false;
   bool _failed = false;
   bool _finished = false;
@@ -40,22 +44,28 @@ class _StartupGateState extends State<StartupGate>
   Future<void> _start() async {
     if (_failed) setState(() => _failed = false);
     final entrance = _timeline.animateTo(.45);
+    _slow = false;
+    _slowTimer?.cancel();
+    _slowTimer = Timer(StartupGate.slowStart, () => _slow = true);
     try {
       await Future<void>.microtask(
         () => widget.initialize(_firstScreenVisible.future),
       );
     } catch (error) {
+      _slowTimer?.cancel();
       debugPrint('Startup failed: $error');
       if (mounted) setState(() => _failed = true);
       return;
     }
+    _slowTimer?.cancel();
     if (!mounted) return;
     setState(() {
       _ready = true;
-      _finished = !Motion.instance.enabled;
+      _finished = _slow || !Motion.instance.enabled;
     });
     if (!_finished) {
       await entrance;
+      await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       await _timeline.forward();
       if (!mounted) return;
@@ -67,6 +77,7 @@ class _StartupGateState extends State<StartupGate>
 
   @override
   void dispose() {
+    _slowTimer?.cancel();
     _timeline.dispose();
     super.dispose();
   }
@@ -140,30 +151,22 @@ class _LaunchView extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Opacity(
-              opacity: 1 - reveal,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    SiagaLogo.blue.withValues(alpha: 1 - reveal),
+                    Color.lerp(
                       SiagaLogo.blue,
-                      Color.lerp(
-                        SiagaLogo.blue,
-                        const Color(0xFF003794),
-                        enter,
-                      )!,
-                    ],
-                  ),
-                ),
-                child: Opacity(
-                  opacity: enter,
-                  child: const RepaintBoundary(
-                    child: CustomPaint(painter: _Contours()),
-                  ),
+                      const Color(0xFF003794),
+                      enter,
+                    )!.withValues(alpha: 1 - reveal),
+                  ],
                 ),
               ),
+              child: CustomPaint(painter: _Contours(enter * (1 - reveal))),
             ),
             Positioned(
               left: 24,
@@ -261,7 +264,9 @@ class _LaunchView extends StatelessWidget {
 }
 
 class _Contours extends CustomPainter {
-  const _Contours();
+  const _Contours(this.strength);
+
+  final double strength;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -272,7 +277,7 @@ class _Contours extends CustomPainter {
     final h = size.height;
     for (var i = 0; i < 15; i++) {
       final t = i / 14;
-      pen.color = Colors.white.withValues(alpha: .04 + t * .12);
+      pen.color = Colors.white.withValues(alpha: (.04 + t * .12) * strength);
       final line = Path()
         ..moveTo(0, h * (.69 + .23 * t))
         ..cubicTo(
@@ -296,5 +301,5 @@ class _Contours extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Contours oldDelegate) => false;
+  bool shouldRepaint(_Contours oldDelegate) => oldDelegate.strength != strength;
 }

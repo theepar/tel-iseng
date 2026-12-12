@@ -36,7 +36,7 @@ void main() {
         },
       ),
     );
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('SIAGA'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(appNavigatorKey.currentState, isNull);
@@ -45,9 +45,9 @@ void main() {
     await tester.pump();
     await tester.pump();
     final home = tester.state(find.byType(AppShell));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(tester.getCenter(logo).dy, greaterThan(start.dy));
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 150));
     final target = find.descendant(
       of: find.byType(TelIsengBottomNav),
       matching: find.byType(SiagaLogo),
@@ -59,6 +59,18 @@ void main() {
     expect(logo, findsNothing);
     expect(tester.state(find.byType(AppShell)), same(home));
     expect(find.text('Beranda'), findsOneWidget);
+  });
+
+  testWidgets('skips the transition after a slow start', (tester) async {
+    final ready = Completer<void>();
+    await tester.pumpWidget(TelIsengApp(initialize: (_) => ready.future));
+    await tester.pump(const Duration(seconds: 2));
+    ready.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(logo, findsNothing);
+    expect(find.text('Beranda'), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('skips the transition when motion is disabled at startup', (

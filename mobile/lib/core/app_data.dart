@@ -930,7 +930,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
             ? '-'
             : dateOnly
             ? formatDaysAgo(at, now)
-            : formatClock(at),
+            : formatRelativeShort(at, now),
         scaleValue: scale,
         distanceValue: _distanceFromGps(center),
         kind: kind,

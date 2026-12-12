@@ -7,6 +7,8 @@ import 'package:tel_iseng/core/storage/local_store.dart';
 import 'package:tel_iseng/features/hazard/data/magma_map.dart';
 import 'package:tel_iseng/features/hazard/models/hazard_summary.dart';
 
+import '../support/fixtures.dart';
+
 class _FixedLocation extends LocationService {
   _FixedLocation([this.position = const LatLng(-7.6, 110.4)]);
 
@@ -77,6 +79,13 @@ Map<String, dynamic> _pack() => {
 };
 
 void main() {
+  test('an old hazard shows its age, not only a clock time', () async {
+    final data = await seededAppData();
+    final merapi = data.hazards.firstWhere((h) => h.name == 'Gunung Merapi');
+
+    expect(merapi.timeValue, '3 hari lalu');
+  });
+
   test('live data builds hazard cards, evacuation plan and history', () async {
     SharedPreferences.setMockInitialValues({});
     final store = await LocalStore.open();
@@ -159,7 +168,9 @@ void main() {
     });
 
     final data = AppData.offline(store, location: _FixedLocation());
-    final tsunami = data.hazards.singleWhere((h) => h.kind == HazardKind.tsunami);
+    final tsunami = data.hazards.singleWhere(
+      (h) => h.kind == HazardKind.tsunami,
+    );
     expect(tsunami.requiresEvacuation, isTrue);
     expect(tsunami.regionLabel, contains('Berpotensi tsunami'));
     expect(data.history.single.summary.kind, HazardKind.tsunami);
@@ -295,7 +306,9 @@ void main() {
     expect(malangData.contacts.first.name, 'Pusdalops BPBD Malang Raya');
     expect(malangData.contacts.first.phone, '0341-751535');
     expect(
-      malangData.contacts.any((c) => c.name.contains('Magelang') || c.name.contains('Sleman')),
+      malangData.contacts.any(
+        (c) => c.name.contains('Magelang') || c.name.contains('Sleman'),
+      ),
       isFalse,
     );
   });
@@ -314,8 +327,7 @@ void main() {
         'lat': 3.12,
         'lng': 126.57,
         'berpotensi_tsunami': false,
-        'rekomendasi':
-            '<p class="MsoNormal" style="text-align: justify;"><span style="color: black;">1. Masyarakat diimbau tenang.</span></p><p class="MsoNormal"><span>2. Periksa bangunan.&nbsp;&amp; waspada.</span></p>',
+        'rekomendasi': '<p class="MsoNormal" style="text-align: justify;"><span style="color: black;">1. Masyarakat diimbau tenang.</span></p><p class="MsoNormal"><span>2. Periksa bangunan.&nbsp;&amp; waspada.</span></p>',
       },
       'latest_eruption': null,
       'latest_ground_movement': null,
@@ -323,7 +335,10 @@ void main() {
 
     final data = AppData.offline(store, location: _FixedLocation());
     final eq = data.hazards.singleWhere((h) => h.kind == HazardKind.earthquake);
-    expect(eq.advisoryText, '1. Masyarakat diimbau tenang.\n2. Periksa bangunan. & waspada.');
+    expect(
+      eq.advisoryText,
+      '1. Masyarakat diimbau tenang.\n2. Periksa bangunan. & waspada.',
+    );
   });
 
   test('magmaSummary puts earthquake magnitude in scale and formats location title', () async {

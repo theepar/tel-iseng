@@ -6,8 +6,6 @@ import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/models/hazard_style.dart';
 import '../../hazard/models/hazard_summary.dart';
-import '../../hazard/data/magma_map.dart';
-import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../data/magma_history.dart';
 import 'hazard_zone_info.dart';
 import '../../../core/motion/motion.dart';
@@ -491,7 +489,10 @@ class _DisasterEventCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -522,7 +523,6 @@ class _DisasterEventCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
@@ -541,17 +541,11 @@ class _DisasterEventCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        event.timestampLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
+                    Text(
+                      event.timestampLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ],

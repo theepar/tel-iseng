@@ -138,7 +138,7 @@ class _AppShellState extends State<AppShell> {
       final launch = _pendingEvacLaunch;
       _pendingEvacLaunch = null;
       if (launch != null) _handleEvacLaunch(launch);
-      _prewarm = Timer(const Duration(milliseconds: 1500), _prewarmNext);
+      _prewarm = Timer(const Duration(seconds: 4), _prewarmNext);
     });
   }
 
@@ -147,7 +147,7 @@ class _AppShellState extends State<AppShell> {
     final next = [1, 2, 3].where((i) => !_opened.contains(i)).firstOrNull;
     if (next == null) return;
     setState(() => _opened.add(next));
-    _prewarm = Timer(const Duration(milliseconds: 400), _prewarmNext);
+    _prewarm = Timer(const Duration(milliseconds: 900), _prewarmNext);
   }
 
   @override
