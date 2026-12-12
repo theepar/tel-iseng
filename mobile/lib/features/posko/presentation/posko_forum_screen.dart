@@ -10,6 +10,7 @@ import '../../../core/models/models.dart';
 import '../data/forum_service.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/motion/motion.dart';
 
 class PoskoForumScreen extends StatefulWidget {
   const PoskoForumScreen({
@@ -190,7 +191,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
       } else {
         _scroll.animateTo(
           end,
-          duration: const Duration(milliseconds: 200),
+          duration: Motion.d(const Duration(milliseconds: 200)),
           curve: Curves.easeOut,
         );
       }
@@ -201,6 +202,7 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
     final controller = TextEditingController(text: _name);
     final result = await showDialog<String>(
       context: context,
+      animationStyle: Motion.instance.overlayStyle,
       builder: (ctx) => AlertDialog(
         title: const Text(AppStrings.forumRename),
         content: TextField(

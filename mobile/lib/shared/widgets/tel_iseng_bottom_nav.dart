@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/motion/motion.dart';
 
 class TelIsengBottomNav extends StatelessWidget {
   const TelIsengBottomNav({
@@ -100,16 +101,15 @@ class TelIsengBottomNav extends StatelessWidget {
                 shape: const CircleBorder(),
                 elevation: 4,
                 shadowColor: const Color(0x400084FF),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onCenterPressed,
-                  child: const SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: Icon(
-                      Icons.shield,
-                      color: Colors.white,
-                      size: 28,
+                child: Pressable(
+                  scale: 0.9,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onCenterPressed,
+                    child: const SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: Icon(Icons.shield, color: Colors.white, size: 28),
                     ),
                   ),
                 ),
@@ -140,28 +140,26 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? AppColors.primaryBlue : AppColors.navInactive;
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            selected ? activeIcon : icon,
-            size: 22,
-            color: color,
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: color,
+    return Pressable(
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(selected ? activeIcon : icon, size: 22, color: color),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

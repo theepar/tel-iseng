@@ -4,6 +4,7 @@ import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/motion/motion.dart';
 
 enum HazardLayerFilter { all, earthquake, volcano, landslide }
 
@@ -28,6 +29,7 @@ void showHazardLayerSheet({
 
   showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: Motion.instance.overlayStyle,
     useRootNavigator: true,
     backgroundColor: AppColors.surfaceWhite,
     barrierColor: Colors.black.withValues(alpha: 0.45),

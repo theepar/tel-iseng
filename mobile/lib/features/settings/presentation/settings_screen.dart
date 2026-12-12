@@ -5,6 +5,7 @@ import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/motion/motion.dart';
 
 class _EmergencyContact {
   const _EmergencyContact({
@@ -162,6 +163,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: Motion.instance.overlayStyle,
       builder: (context) {
         return AlertDialog(
           backgroundColor: AppColors.surfaceWhite,
@@ -248,6 +250,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _openLocationPermissionSheet() {
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
       backgroundColor: AppColors.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -332,6 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _openBypassSirenSheet() {
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
       backgroundColor: AppColors.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -422,6 +426,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
       backgroundColor: AppColors.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -721,6 +726,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: 'Jadwal Simulasi Evakuasi Berkala',
           subtitle: _simulationSchedule,
           onTap: _openScheduleSheet,
+        ),
+        const SizedBox(height: 10),
+        ListenableBuilder(
+          listenable: Motion.instance,
+          builder: (context, _) => Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceWhite,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x080F172A),
+                  blurRadius: 12,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: _SwitchSettingRow(
+              title: AppStrings.settingsAnimationsTitle,
+              subtitle: !Motion.instance.preference
+                  ? AppStrings.settingsAnimationsOff
+                  : Motion.instance.enabled
+                  ? AppStrings.settingsAnimationsOn
+                  : AppStrings.settingsAnimationsSystemOff,
+              value: Motion.instance.preference,
+              onChanged: Motion.instance.setEnabled,
+            ),
+          ),
         ),
         const SizedBox(height: 10),
         _QuickActionTile(

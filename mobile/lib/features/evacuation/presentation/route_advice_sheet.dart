@@ -14,10 +14,12 @@ import '../../posko/presentation/posko_editor_screen.dart';
 import '../../posko/presentation/posko_forum_screen.dart';
 import '../../../core/theme/app_theme.dart';
 import 'evac_trip_card.dart';
+import '../../../core/motion/motion.dart';
 
 Future<void> showRouteAdviceSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: Motion.instance.overlayStyle,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: AppColors.surfaceWhite,

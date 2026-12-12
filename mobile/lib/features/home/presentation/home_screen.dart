@@ -9,6 +9,7 @@ import '../../hazard/presentation/hazard_info_card.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
+import '../../../core/motion/motion.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -197,7 +198,7 @@ class _HazardPinMarker extends StatelessWidget {
 
     return AnimatedScale(
       scale: selected ? 1.18 : 1.0,
-      duration: const Duration(milliseconds: 160),
+      duration: Motion.d(const Duration(milliseconds: 160)),
       child: Container(
         decoration: BoxDecoration(
           color: selected ? color : AppColors.surfaceWhite,

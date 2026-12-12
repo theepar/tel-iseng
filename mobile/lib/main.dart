@@ -13,6 +13,7 @@ import 'features/settings/presentation/settings_screen.dart';
 import 'features/posko/presentation/posko_screen.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/widgets/tel_iseng_bottom_nav.dart';
+import 'core/motion/motion.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,7 @@ Future<void> main() async {
     ),
   );
   await AppData.init();
+  Motion.instance.load(AppData.instance.store);
   await _setupEvacTracker();
   runApp(const TelIsengApp());
 }
@@ -104,7 +106,7 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: false,
-      body: IndexedStack(
+      body: FadeIndexedStack(
         index: _currentIndex,
         children: [
           TickerMode(enabled: _currentIndex == 0, child: const HomeScreen()),

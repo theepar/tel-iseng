@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
+
 abstract final class AppColors {
   static const Color primaryBlue = Color(0xFF0084FF);
   static const Color surfaceWhite = Color(0xFFFFFFFF);
@@ -20,6 +22,16 @@ abstract final class AppTheme {
   static ThemeData get light {
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: MotionPageTransitionsBuilder(),
+          TargetPlatform.iOS: MotionPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: MotionPageTransitionsBuilder(),
+          TargetPlatform.linux: MotionPageTransitionsBuilder(),
+          TargetPlatform.macOS: MotionPageTransitionsBuilder(),
+          TargetPlatform.windows: MotionPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primaryBlue,
         surface: AppColors.surfaceWhite,

@@ -239,6 +239,13 @@ abstract final class AppStrings {
   static const String historyFilterEarthquake = 'Gempa';
   static const String historyFilterLandslide = 'Longsor';
   static const String settingsTitle = 'Pengaturan';
+  static const String settingsAnimationsTitle = 'Animasi antarmuka';
+  static const String settingsAnimationsOn =
+      'Transisi halaman, panel, dan gerak kartu aktif.';
+  static const String settingsAnimationsOff =
+      'Semua animasi dimatikan. Perpindahan langsung tanpa gerak.';
+  static const String settingsAnimationsSystemOff =
+      'Dimatikan oleh pengaturan aksesibilitas HP.';
   static const String settingsPageTitle = 'Pengaturan & Siaga';
   static const String settingsTabAlarm = 'Alarm & Modal';
   static const String settingsTabChecklist = 'Checklist';

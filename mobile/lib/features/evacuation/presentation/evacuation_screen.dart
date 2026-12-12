@@ -13,6 +13,7 @@ import '../../../core/utils/format.dart';
 import '../data/evac_tracker.dart';
 import 'route_advice_sheet.dart';
 import 'evacuation_navigation_screen.dart';
+import '../../../core/motion/motion.dart';
 
 enum EvacuationFilter { route, safeDistance, shelter }
 
@@ -103,7 +104,8 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
     final hasActiveEvac = selected != null && selected.requiresEvacuation;
     final data = AppData.instance;
     final gps = data.gpsPosition;
-    final canNavigate = gps != null && (selected?.officialRoute.length ?? 0) >= 2;
+    final canNavigate =
+        gps != null && (selected?.officialRoute.length ?? 0) >= 2;
 
     return Stack(
       children: [
@@ -966,7 +968,7 @@ class _EvacHazardPin extends StatelessWidget {
 
     return AnimatedScale(
       scale: selected ? 1.18 : 1.0,
-      duration: const Duration(milliseconds: 160),
+      duration: Motion.d(const Duration(milliseconds: 160)),
       child: Container(
         decoration: BoxDecoration(
           color: selected ? color : AppColors.surfaceWhite,

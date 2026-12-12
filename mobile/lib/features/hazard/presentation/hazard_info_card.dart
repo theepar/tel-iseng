@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../core/strings/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/motion/motion.dart';
 
 class HazardInfoCard extends StatefulWidget {
   const HazardInfoCard({
@@ -186,11 +187,11 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
         ),
       ),
             AnimatedSize(
-              duration: const Duration(milliseconds: 320),
+              duration: Motion.d(const Duration(milliseconds: 320)),
               curve: Curves.easeOutCubic,
               child: AnimatedOpacity(
                 opacity: _isExpanded ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 240),
+                duration: Motion.d(const Duration(milliseconds: 240)),
                 curve: Curves.easeOutCubic,
                 child: _isExpanded
                     ? Padding(
@@ -385,7 +386,7 @@ class _SwipeFeltButtonState extends State<_SwipeFeltButton> {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 240),
+                duration: Motion.d(const Duration(milliseconds: 240)),
                 curve: Curves.easeOutCubic,
                 width: double.infinity,
                 height: _trackHeight,
@@ -412,7 +413,7 @@ class _SwipeFeltButtonState extends State<_SwipeFeltButton> {
                   alignment: Alignment.center,
                   children: [
                     AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
+                      duration: Motion.d(const Duration(milliseconds: 200)),
                       opacity: _confirmed ? 1.0 : (1.0 - progress * 0.65),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 52),
@@ -452,7 +453,7 @@ class _SwipeFeltButtonState extends State<_SwipeFeltButton> {
                       AnimatedPositioned(
                         duration: _isDragging
                             ? Duration.zero
-                            : const Duration(milliseconds: 220),
+                            : Motion.d(const Duration(milliseconds: 220)),
                         curve: Curves.easeOutCubic,
                         left: _horizontalPadding + _dragOffset,
                         child: GestureDetector(

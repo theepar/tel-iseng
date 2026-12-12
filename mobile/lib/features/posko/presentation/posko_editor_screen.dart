@@ -11,6 +11,7 @@ import '../data/posko_service.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/map_compass.dart';
+import '../../../core/motion/motion.dart';
 
 class PoskoEditorScreen extends StatefulWidget {
   const PoskoEditorScreen({super.key, this.initialPoint});
@@ -171,6 +172,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen> {
         .toList();
     final result = await showDialog<bool>(
       context: context,
+      animationStyle: Motion.instance.overlayStyle,
       builder: (ctx) => AlertDialog(
         icon: const Icon(
           Icons.warning_amber_rounded,

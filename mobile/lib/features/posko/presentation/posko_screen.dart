@@ -12,6 +12,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../evacuation/presentation/evac_trip_card.dart';
 import 'posko_editor_screen.dart';
 import 'posko_forum_screen.dart';
+import '../../../core/motion/motion.dart';
 
 class PoskoScreen extends StatefulWidget {
   const PoskoScreen({super.key});
@@ -100,6 +101,7 @@ class _PoskoScreenState extends State<PoskoScreen> {
     );
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: Motion.instance.overlayStyle,
       builder: (ctx) => AlertDialog(
         title: const Text(AppStrings.poskoEditNeeds),
         content: SingleChildScrollView(
@@ -170,6 +172,7 @@ class _PoskoScreenState extends State<PoskoScreen> {
   Future<void> _close(CommunityPosko p) async {
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: Motion.instance.overlayStyle,
       builder: (ctx) => AlertDialog(
         title: const Text(AppStrings.poskoCloseConfirmTitle),
         content: const Text(AppStrings.poskoCloseConfirmBody),
