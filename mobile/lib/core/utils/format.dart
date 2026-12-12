@@ -35,6 +35,29 @@ const _months = [
   'Des',
 ];
 
+final _dateOnly = RegExp(r'^\d{4}-\d{2}-\d{2}([ T]00:00:00(\.0+)?Z?)?$');
+
+bool isDateOnly(String raw) => _dateOnly.hasMatch(raw.trim());
+
+String formatDay(DateTime t, [DateTime? now]) {
+  final w = _wib(t);
+  final n = _wib(now ?? DateTime.now());
+  final sameDay = w.year == n.year && w.month == n.month && w.day == n.day;
+  return sameDay ? 'Hari ini' : '${w.day} ${_months[w.month - 1]} ${w.year}';
+}
+
+String formatDaysAgo(DateTime t, DateTime now) {
+  final a = _wib(t);
+  final b = _wib(now);
+  final days = DateTime.utc(
+    b.year,
+    b.month,
+    b.day,
+  ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+  if (days <= 0) return 'Hari ini';
+  return days == 1 ? 'Kemarin' : '$days hari lalu';
+}
+
 String formatDayClock(DateTime t, [DateTime? now]) {
   final w = _wib(t);
   final n = _wib(now ?? DateTime.now());

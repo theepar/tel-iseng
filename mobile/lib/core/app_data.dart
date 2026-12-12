@@ -340,6 +340,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   HazardSummary magmaSummary(MagmaPoint p) {
     final at = parseMagmaTime(p.datetime);
+    final dateOnly = isDateOnly(p.datetime);
     final volcano = p.kind == MagmaPointKind.volcano;
     final (kind, type) = switch (p.kind) {
       MagmaPointKind.volcano => (HazardKind.volcano, 'Gunung api'),
@@ -359,12 +360,20 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           ? 'Status ${volcanoStatusLabel(p.level, p.status)}'
           : type,
       coordsAndUpdated:
-          '${formatCoords(p.point)} · ${at == null ? _updatedLabel() : formatDayClock(at)}',
+          '${formatCoords(p.point)} · ${at == null
+              ? _updatedLabel()
+              : dateOnly
+              ? formatDay(at)
+              : formatDayClock(at)}',
       advisoryText: p.radiusKm > 0
           ? 'Radius bahaya hingga ${formatKm(p.radiusKm)}. Ikuti arahan resmi petugas setempat.'
           : 'Ikuti arahan resmi petugas setempat.',
       center: p.point,
-      timeValue: at == null ? '-' : formatRelativeShort(at, DateTime.now()),
+      timeValue: at == null
+          ? '-'
+          : dateOnly
+          ? formatDaysAgo(at, DateTime.now())
+          : formatRelativeShort(at, DateTime.now()),
       scaleValue: volcano ? 'Level ${romanLevel(p.level)}' : '-',
       distanceValue: _distanceFromGps(p.point),
       kind: kind,
@@ -425,8 +434,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
             contact.id: contact,
     };
     final localBpbd = _localBpbdFor(gps);
-    if (localBpbd != null &&
-        !contacts.values.any((c) => c.type == 'bpbd')) {
+    if (localBpbd != null && !contacts.values.any((c) => c.type == 'bpbd')) {
       contacts.putIfAbsent(localBpbd.id, () => localBpbd);
     }
     for (final contact in _emergencyContactFallbacks) {
@@ -446,8 +454,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (gps == null || region == null) return true;
     final inside = region.contains(gps);
     if (inside != null) return inside;
-    return const Distance().as(LengthUnit.Meter, gps, region.center) /
-            1000.0 <=
+    return const Distance().as(LengthUnit.Meter, gps, region.center) / 1000.0 <=
         50.0;
   }
 
@@ -544,11 +551,11 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       double lat,
       double lng,
       double radiusKm,
-    })? best;
+    })?
+    best;
     var bestKm = double.infinity;
     for (final r in regions) {
-      final km =
-          dist.as(LengthUnit.Meter, pos, LatLng(r.lat, r.lng)) / 1000.0;
+      final km = dist.as(LengthUnit.Meter, pos, LatLng(r.lat, r.lng)) / 1000.0;
       if (km <= r.radiusKm && km < bestKm) {
         best = r;
         bestKm = km;
@@ -722,6 +729,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       required String advisory,
       required LatLng center,
       required DateTime? at,
+      bool dateOnly = false,
       required String scale,
       required HazardKind kind,
       required bool evacuate,
@@ -735,12 +743,20 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         name: name,
         regionLabel: regionLabel,
         coordsAndUpdated:
-            '${formatCoords(center)} · ${at == null ? _updatedLabel() : formatDayClock(at)}',
+            '${formatCoords(center)} · ${at == null
+                ? _updatedLabel()
+                : dateOnly
+                ? formatDay(at, now)
+                : formatDayClock(at)}',
         advisoryText: advisory.isEmpty
             ? 'Ikuti arahan resmi petugas setempat.'
             : advisory,
         center: center,
-        timeValue: at == null ? '-' : formatClock(at),
+        timeValue: at == null
+            ? '-'
+            : dateOnly
+            ? formatDaysAgo(at, now)
+            : formatClock(at),
         scaleValue: scale,
         distanceValue: _distanceFromGps(center),
         kind: kind,
@@ -785,6 +801,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         final eruption = magma.eruption?.code == v.code ? magma.eruption : null;
         final at = parseMagmaTime(eruption?.datetime ?? v.since);
         final s = build(
+          dateOnly: isDateOnly(eruption?.datetime ?? v.since),
           name: 'Gunung ${v.name}',
           regionLabel:
               '${volcanoStatusLabel(v.level, v.status)}${eruption != null ? ' · Erupsi terbaru' : ''}',

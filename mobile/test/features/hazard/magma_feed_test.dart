@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tel_iseng/core/app_data.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
+import 'package:tel_iseng/core/utils/format.dart';
 import 'package:tel_iseng/features/hazard/data/magma_feed.dart';
 import 'package:tel_iseng/features/hazard/presentation/magma_info_screen.dart';
 
@@ -36,7 +37,7 @@ void main() {
         },
       },
     ]).single;
-    expect(report.subtitle, 'Level III · 2026-12-11');
+    expect(report.subtitle, 'Level III · 11 Des 2026');
     expect(report.body, 'satu\ndua\n\nJauhi sungai');
 
     final cctv = parseMagmaFeed('cctv', {
@@ -63,6 +64,17 @@ void main() {
       }).single.body,
       'Agung, Batur',
     );
+  });
+
+  test('date-only values never show an invented clock time', () {
+    expect(isDateOnly('2026-12-12'), isTrue);
+    expect(isDateOnly('2026-12-06T00:00:00Z'), isTrue);
+    expect(isDateOnly('2026-12-12T12:15:10Z'), isFalse);
+    final now = DateTime.utc(2026, 12, 12, 16);
+    expect(formatDaysAgo(parseMagmaTime('2026-12-12')!, now), 'Hari ini');
+    expect(formatDaysAgo(parseMagmaTime('2026-12-11')!, now), 'Kemarin');
+    expect(formatDaysAgo(parseMagmaTime('2026-12-06')!, now), '6 hari lalu');
+    expect(formatDay(parseMagmaTime('2026-12-06')!, now), '6 Des 2026');
   });
 
   testWidgets('info screen shows saved items while offline', (tester) async {

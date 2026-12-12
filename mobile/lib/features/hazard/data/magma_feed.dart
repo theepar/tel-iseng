@@ -53,8 +53,10 @@ String _text(Object? v) => switch (v) {
 };
 
 String _when(Object? v) {
-  final at = parseMagmaTime(_text(v));
-  return at == null ? _text(v) : formatDayClock(at);
+  final raw = _text(v);
+  final at = parseMagmaTime(raw);
+  if (at == null) return raw;
+  return isDateOnly(raw) ? formatDay(at) : formatDayClock(at);
 }
 
 String _join(List<String> parts, [String separator = ' · ']) =>
@@ -83,7 +85,7 @@ List<MagmaItem> parseMagmaFeed(String name, Object? data) {
               title: _text(volcano['nama']),
               subtitle: _join([
                 if (level > 0) 'Level ${romanLevel(level)}',
-                _text(report['tanggal']),
+                _when(report['tanggal']),
               ]),
               body: _join([
                 _text(_map(report['visual'])['deskripsi']),
