@@ -1,0 +1,58 @@
+{
+ "features": [
+  {
+   "attributes": {
+    "OBJECTID": 101,
+    "tanggal": "01/01/2025",
+    "waktu": "14:30",
+    "kategori": "default",
+    "jns_kjdn": "Gempa Bumi",
+    "bcn_non": "Non bencana",
+    "kab_kot": "Sleman",
+    "x": 110.33,
+    "y": -7.73,
+    "penyebab": "Aktivitas lempeng",
+    "ket_detail": "Bapak Fiktif 081234567890",
+    "tindak_ljt": "x",
+    "rekomendas": "y",
+    "pngn_akhir": "z",
+    "sdm_libat": 5,
+    "jumlah": 2
+   },
+   "geometry": {
+    "x": 110.33,
+    "y": -7.73
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 102,
+    "tanggal": "15/03/2025",
+    "kategori": "default",
+    "jns_kjdn": "Angin Kencang",
+    "kab_kot": "Sleman",
+    "x": 110.4,
+    "y": -7.7
+   },
+   "geometry": {
+    "x": 110.4,
+    "y": -7.7
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 103,
+    "tanggal": "15/03/2025",
+    "jns_kjdn": "Gempa Bumi",
+    "kab_kot": "Gunungkidul",
+    "x": 110.7,
+    "y": -8.0
+   },
+   "geometry": {
+    "x": 110.7,
+    "y": -8.0
+   }
+  }
+ ],
+ "exceededTransferLimit": false
+}

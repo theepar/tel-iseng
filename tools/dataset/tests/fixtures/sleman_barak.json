@@ -1,0 +1,66 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "a__3404_50kb_pt_sebaran_barak_pengungsian_2020.1",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.46993924,
+     -7.65973607
+    ]
+   },
+   "properties": {
+    "namobj": "Barak Gayam",
+    "alamat": "Gayam, Argomulyo, Cangkringan, Sleman",
+    "kapasitas": "300 orang",
+    "mck": "10 unit, 8 unit berfungsi dgn baik",
+    "air": "Sumur, 1 unit",
+    "listrik": "PLN",
+    "gudang_log": "Ada",
+    "lapangan": "Ada, tanah",
+    "krb_radius": "KRB III_13 km",
+    "kondisi": "Baik",
+    "status": "barak BNPB",
+    "koord_x": 434912,
+    "koord_y": 9160325,
+    "fcode": null,
+    "remark": null
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "a__3404_50kb_pt_sebaran_barak_pengungsian_2020.2",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.3,
+     -7.7
+    ]
+   },
+   "properties": {
+    "namobj": "Barak Contoh Non BNPB",
+    "alamat": null,
+    "kapasitas": null,
+    "krb_radius": "Non KRB_14 km",
+    "status": "barak Non BNPB"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "a__3404_50kb_pt_sebaran_barak_pengungsian_2020.3",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.9,
+     -7.7
+    ]
+   },
+   "properties": {
+    "namobj": "Di luar bbox",
+    "kapasitas": "50 orang"
+   }
+  }
+ ]
+}

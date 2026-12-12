@@ -1,0 +1,23 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "a__3404_50kb_pt_sebaran_titik_kumpul_2020.7",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.41,
+     -7.62
+    ]
+   },
+   "properties": {
+    "namobj": "Titik Kumpul Ds Ngandong 2",
+    "koord_x": 434912,
+    "koord_y": 9160325,
+    "toponim": "Lokasi Titik Kumpul",
+    "sumber": "Badan Penanggulangan Bencana Daerah Kab."
+   }
+  }
+ ]
+}

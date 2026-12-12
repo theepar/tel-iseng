@@ -1,0 +1,53 @@
+{
+ "type": "FeatureCollection",
+ "metadata": {
+  "count": 2
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "id": "fixture-us-2016a",
+   "properties": {
+    "mag": 4.4,
+    "place": "4 km SE of Mertoyudan, Indonesia",
+    "time": 1468796344000,
+    "updated": 1500000000000,
+    "type": "earthquake",
+    "magType": "mb",
+    "net": "us",
+    "sig": 298,
+    "status": "reviewed",
+    "tsunami": 0,
+    "title": "M 4.4 - 4 km SE of Mertoyudan, Indonesia",
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/fixture-us-2016a"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.2483,
+     -7.55,
+     12.01
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "fixture-us-nodepth",
+   "properties": {
+    "mag": 3.7,
+    "place": "Yogyakarta, Indonesia",
+    "time": 1158710400000,
+    "type": "earthquake",
+    "magType": "mb",
+    "net": "us"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.4,
+     -7.9
+    ]
+   }
+  }
+ ]
+}

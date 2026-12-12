@@ -1,0 +1,25 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "v.1",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.446,
+     -7.54
+    ]
+   },
+   "properties": {
+    "Volcano_Number": 263250,
+    "Volcano_Name": "Merapi",
+    "Primary_Volcano_Type": "Stratovolcano",
+    "Last_Eruption_Year": 2026,
+    "Latitude": -7.54,
+    "Longitude": 110.446,
+    "Elevation": 2910
+   }
+  }
+ ]
+}

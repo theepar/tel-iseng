@@ -1,0 +1,43 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "krb.1",
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        110.4,
+        -7.6
+       ],
+       [
+        110.5,
+        -7.6
+       ],
+       [
+        110.5,
+        -7.55
+       ],
+       [
+        110.4,
+        -7.55
+       ],
+       [
+        110.4,
+        -7.6
+       ]
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "namobj": "KRB 3",
+    "metadata": "1080_KRBIII",
+    "remark": "KRB III"
+   }
+  }
+ ]
+}

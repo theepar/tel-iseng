@@ -1,0 +1,30 @@
+{
+ "Infogempa": {
+  "gempa": [
+   {
+    "Tanggal": "10 Des 2026",
+    "Jam": "17:53:29 WIB",
+    "DateTime": "2026-12-10T10:53:29+00:00",
+    "Coordinates": "-8.54,116.04",
+    "Lintang": "8.54 LS",
+    "Bujur": "116.04 BT",
+    "Magnitude": "3.6",
+    "Kedalaman": "7 km",
+    "Wilayah": "Pusat gempa berada di laut 19 km barat laut Lombok Barat",
+    "Dirasakan": "III Kota Mataram , III Kab. Lombok Barat, II Kab. Lombok Tengah"
+   },
+   {
+    "Tanggal": "10 Des 2026",
+    "Jam": "01:01:21 WIB",
+    "DateTime": "2026-12-09T18:01:21+00:00",
+    "Coordinates": "-8.89,111.44",
+    "Lintang": "8.89 LS",
+    "Bujur": "111.44 BT",
+    "Magnitude": "5.3",
+    "Kedalaman": "10 km",
+    "Wilayah": "87 km Tenggara PACITAN-JATIM",
+    "Dirasakan": "III Pacitan"
+   }
+  ]
+ }
+}

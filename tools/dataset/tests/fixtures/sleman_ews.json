@@ -1,0 +1,25 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "a__3404_50kb_pt_sebaran_ews_sleman_2018_2020.3",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.45,
+     -7.6
+    ]
+   },
+   "properties": {
+    "nama_ews": "EWS Kalitengah Lor",
+    "jenis_ews": "EWS Awan Panas",
+    "kondisi": "Hidup",
+    "penjaga": "Nama Fiktif",
+    "desa": "Glagaharjo",
+    "kecamatan": "Cangkringan",
+    "tahun": "2018"
+   }
+  }
+ ]
+}

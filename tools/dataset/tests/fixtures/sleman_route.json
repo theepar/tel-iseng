@@ -1,0 +1,32 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "a__3404_50kb_ln_jaringan_jalan_evakuasi_2020.5",
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       110.4,
+       -7.66
+      ],
+      [
+       110.41,
+       -7.65
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "nm_ruas": "Watuadeg-Pulowatu",
+    "status": "Jalan Lain",
+    "fungsi": "Lokal Primer",
+    "kecamatan": "Pakem",
+    "desa": "Purwobinangun",
+    "panjang_km": 1.01342982898
+   }
+  }
+ ]
+}

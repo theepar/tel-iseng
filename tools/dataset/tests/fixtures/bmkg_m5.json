@@ -1,0 +1,18 @@
+{
+ "Infogempa": {
+  "gempa": [
+   {
+    "Tanggal": "10 Des 2026",
+    "Jam": "01:01:21 WIB",
+    "DateTime": "2026-12-09T18:01:21+00:00",
+    "Coordinates": "-8.89,111.44",
+    "Lintang": "8.89 LS",
+    "Bujur": "111.44 BT",
+    "Magnitude": "5.3",
+    "Kedalaman": "10 km",
+    "Wilayah": "87 km Tenggara PACITAN-JATIM",
+    "Potensi": "Tidak berpotensi tsunami"
+   }
+  ]
+ }
+}
