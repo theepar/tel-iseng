@@ -342,4 +342,71 @@ void main() {
     expect(summary.scaleValue, 'M 5.6');
     expect(summary.name, 'Gempa Tenggara Pacitan');
   });
+
+  test('evacuationTarget picks closest Siaga/Awas hazard and ignores Normal/Waspada', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    await store.setJson('sync.magelang-sleman.pack', {
+      ..._pack(),
+      'region': {
+        'slug': 'magelang-sleman',
+        'name': 'Magelang + Sleman',
+        'center': [110.4, -7.6],
+        'volcano_codes': ['IBU', 'MER'],
+      },
+    });
+    await store.setJson('sync.magelang-sleman.magma', {
+      'fetched_at': '2026-12-11T10:00:00Z',
+      'volcano_levels': [
+        {
+          'code': 'IBU',
+          'name': 'Ibu',
+          'level': 3,
+          'status': 'Siaga',
+          'lat': 1.488,
+          'lng': 127.63,
+        },
+        {
+          'code': 'MER',
+          'name': 'Merapi',
+          'level': 3,
+          'status': 'Siaga',
+          'lat': -7.54,
+          'lng': 110.44,
+        },
+      ],
+      'latest_earthquake': null,
+      'latest_eruption': null,
+      'latest_ground_movement': null,
+    });
+
+    final nearMerapi = AppData.offline(
+      store,
+      location: _FixedLocation(const LatLng(-7.6, 110.4)),
+    );
+    expect(nearMerapi.evacuationTarget.name, 'Gunung Merapi');
+
+    // Only Level II (Waspada) -> should not trigger evacuation
+    await store.setJson('sync.magelang-sleman.magma', {
+      'fetched_at': '2026-12-11T10:00:00Z',
+      'volcano_levels': [
+        {
+          'code': 'MER',
+          'name': 'Merapi',
+          'level': 2,
+          'status': 'Waspada',
+          'lat': -7.54,
+          'lng': 110.44,
+        },
+      ],
+      'latest_earthquake': null,
+      'latest_eruption': null,
+      'latest_ground_movement': null,
+    });
+    final waspadaOnly = AppData.offline(
+      store,
+      location: _FixedLocation(const LatLng(-7.6, 110.4)),
+    );
+    expect(waspadaOnly.evacuationTarget.requiresEvacuation, isFalse);
+  });
 }

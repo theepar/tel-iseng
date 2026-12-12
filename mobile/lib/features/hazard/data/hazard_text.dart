@@ -77,15 +77,23 @@ enum AdviceKind { heading, item, text }
 typedef AdviceBlock = ({AdviceKind kind, String marker, String text});
 
 final _inlineItem = RegExp(r'(?<=[.;:])\s+(?=(\d{1,2}\.|-)\s+[A-Z])');
+final _brokenCapitalWord = RegExp(
+  r'\b([RKBPGTMSDW])\s+(ekomendasi|esimpulan|erdasarkan|otensi|erakan|asyarakat|ingkat|ejadian|ilayah|ampak|umber|ewaspadai|imbauan|aspada|iaga|was|ormal)\b',
+  caseSensitive: false,
+);
+final _multiSpace = RegExp(r'[ \t]{2,}');
 final _runInHeading = RegExp(
-  r'(Kesimpulan dan Rekomendasi|Kesimpulan|Rekomendasi)[ \t]+(?=(Kesimpulan|Rekomendasi|Berdasarkan)\b)',
+  r'(Kesimpulan dan Rekomendasi(?:\s+Teknis)?|Kesimpulan|Rekomendasi(?:\s+Teknis)?)[ \t]+(?=(?:Kesimpulan|Rekomendasi|Berdasarkan)\b)',
 );
 final _numbered = RegExp(r'^(\d{1,2}|[a-z])[.)]\s+(.*)$');
 final _bulleted = RegExp(r'^[-•*]\s+(.*)$');
 
 List<AdviceBlock> parseAdvice(String raw) {
   final out = <AdviceBlock>[];
-  final text = raw.replaceAllMapped(_runInHeading, (m) => '${m[1]}\n');
+  final cleaned = raw
+      .replaceAllMapped(_brokenCapitalWord, (m) => '${m[1]}${m[2]}')
+      .replaceAll(_multiSpace, ' ');
+  final text = cleaned.replaceAllMapped(_runInHeading, (m) => '${m[1]}\n');
   for (final part in text.split('\n')) {
     for (var line in part.split(_inlineItem)) {
       line = line.trim();

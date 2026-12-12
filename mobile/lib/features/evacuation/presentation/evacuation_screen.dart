@@ -42,6 +42,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   HazardLayerFilter _selectedHazardLayer = HazardLayerFilter.all;
   HazardSummary? _selectedHazard = AppData.instance.evacuationTarget;
   bool _userDismissed = false;
+  bool _userPicked = false;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
@@ -63,9 +64,13 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   void _onDataChanged() {
     if (!mounted) return;
     setState(() {
+      final data = AppData.instance;
+      if (!_userPicked && !_userDismissed) {
+        _selectedHazard = data.evacuationTarget;
+        return;
+      }
       final current = _selectedHazard;
       if (current != null) {
-        final data = AppData.instance;
         _selectedHazard =
             data.hazards.where((h) => h.name == current.name).firstOrNull ??
             (data.evacuationTarget.name == current.name
@@ -73,7 +78,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                 : null);
       }
       if (_selectedHazard == null && !_userDismissed) {
-        _selectedHazard = AppData.instance.evacuationTarget;
+        _selectedHazard = data.evacuationTarget;
       }
     });
   }
@@ -84,7 +89,11 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   }
 
   void _selectHazard(HazardSummary hazard) {
-    setState(() => _selectedHazard = hazard);
+    setState(() {
+      _userPicked = true;
+      _userDismissed = false;
+      _selectedHazard = hazard;
+    });
     _camera.moveTo(hazard.center, 11.8);
   }
 

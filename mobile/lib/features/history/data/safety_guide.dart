@@ -18,7 +18,16 @@ const landslideGuide =
     'Sumber: bnpb.go.id/berita/tanah-longsor-1';
 
 String recommendationSection(HazardKind kind, String recommendation) {
-  if (recommendation.isNotEmpty) return 'Rekomendasi:\n$recommendation';
+  final trimmed = recommendation.trim();
+  if (trimmed.isNotEmpty) {
+    if (RegExp(
+      r'^(?:K\s*esimpulan|R\s*ekomendasi)\b',
+      caseSensitive: false,
+    ).hasMatch(trimmed)) {
+      return trimmed;
+    }
+    return 'Rekomendasi:\n$trimmed';
+  }
   return kind == HazardKind.landslide
       ? '$noRecommendation\n\n$landslideGuide'
       : noRecommendation;

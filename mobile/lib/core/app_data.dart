@@ -425,8 +425,17 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   HazardSummary get evacuationTarget {
     final active = _hazards.where((h) => h.requiresEvacuation).toList();
-    if (active.isNotEmpty) return active.first;
-    if (_hazards.isNotEmpty) return _hazards.first;
+    if (active.isNotEmpty) {
+      final gps = gpsPosition;
+      active.sort((a, b) {
+        if (gps != null) {
+          final byDist = _km(gps, a.center).compareTo(_km(gps, b.center));
+          if (byDist != 0) return byDist;
+        }
+        return a.occurredMinutesAgo.compareTo(b.occurredMinutesAgo);
+      });
+      return active.first;
+    }
     final region = sync.pack?.region;
     final plan = _planFor(null, mapCenter);
     return HazardSummary(

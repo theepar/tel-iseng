@@ -38,5 +38,14 @@ void main() {
       ).map((b) => b.kind),
       [AdviceKind.heading, AdviceKind.heading, AdviceKind.text],
     );
+    final fixed = parseAdvice(
+      'Kesimpulan dan R ekomendasi Teknis Kesimpulan Berdasarkan hasil analisis lapangan.',
+    );
+    expect(fixed.map((b) => b.kind), [
+      AdviceKind.heading,
+      AdviceKind.heading,
+      AdviceKind.text,
+    ]);
+    expect(fixed.first.text, 'Kesimpulan dan Rekomendasi Teknis');
   });
 }

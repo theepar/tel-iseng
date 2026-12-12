@@ -48,7 +48,7 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
   Widget build(BuildContext context) {
     final summary = widget.summary;
     final maxDetailsHeight =
-        MediaQuery.sizeOf(context).height * (_isExpanded ? 0.44 : 0.34);
+        MediaQuery.sizeOf(context).height * (_isExpanded ? 0.64 : 0.48);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -186,8 +186,6 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                     ),
                     child: Text(
                       prettyArea(summary.name),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
