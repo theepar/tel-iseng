@@ -95,7 +95,7 @@ echo "live: $(curl -fsS "http://$addr/healthz")"
 cur="$(basename "$(readlink current)")"
 ls -1t releases | grep -v '\.tmp$' | grep -vx "$cur" | tail -n "+$keep_releases" | while read -r old; do rm -rf "releases/$old"; done
 ls -1dt var.bak-* 2>/dev/null | tail -n "+$((keep_backups + 1))" | while read -r old; do rm -rf "$old"; done
-rm -f inbox/*
+rm -rf inbox/*
 echo "releases: $(ls -1 releases | tr '\n' ' ')"
 echo "backups:  $(ls -1d var.bak-* 2>/dev/null | tr '\n' ' ')"
 '@
