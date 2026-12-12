@@ -31,6 +31,20 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
       textButtonTheme: TextButtonThemeData(style: buttonStyle),
       iconButtonTheme: IconButtonThemeData(style: buttonStyle),
+      chipTheme: ChipThemeData(
+        selectedColor: AppColors.primaryBlue,
+        checkmarkColor: AppColors.surfaceWhite,
+        labelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.surfaceWhite
+                : AppColors.textPrimary,
+          ),
+        ),
+      ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: MotionPageTransitionsBuilder(),

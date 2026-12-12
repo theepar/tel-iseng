@@ -283,7 +283,13 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
             for (final (value, label, icon) in _modes)
               ChoiceChip(
                 chipAnimationStyle: Motion.chipStyle,
-                avatar: Icon(icon, size: 17),
+                avatar: Icon(
+                  icon,
+                  size: 17,
+                  color: _mode == value
+                      ? AppColors.surfaceWhite
+                      : AppColors.textPrimary,
+                ),
                 label: Text(label),
                 selected: _mode == value,
                 onSelected: (_) {
