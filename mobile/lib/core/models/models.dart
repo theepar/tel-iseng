@@ -1,5 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
+import '../utils/format.dart';
+
 double _d(Object? v, [double fallback = 0]) =>
     v is num ? v.toDouble() : fallback;
 double? _dn(Object? v) => v is num ? v.toDouble() : null;
@@ -291,7 +293,7 @@ class VolcanoLevel {
       level: _i(j['level']),
       status: _s(j['status']),
       since: _s(j['since']),
-      rekomendasi: _s(j['rekomendasi']),
+      rekomendasi: cleanHtmlText(_s(j['rekomendasi'])),
       point: lat != null && lng != null ? LatLng(lat, lng) : null,
       dangerRadiusKm: _dn(j['danger_radius_km']),
     );
@@ -328,7 +330,7 @@ class MagmaEvent {
       id: _s(j['id']),
       datetime: _s(j['datetime']),
       point: lat != null && lng != null ? LatLng(lat, lng) : null,
-      rekomendasi: _s(j['rekomendasi']),
+      rekomendasi: cleanHtmlText(_s(j['rekomendasi'])),
       code: _s(j['code']),
       magnitude: _dn(j['magnitude']),
       depth: _s(j['kedalaman']),

@@ -863,7 +863,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         name: '${j['name'] ?? ''}',
         regionLabel: '${j['region'] ?? ''}',
         coordsAndUpdated: '${formatCoords(center)} · ${formatDayClock(when)}',
-        advisoryText: '${j['advisory'] ?? ''}',
+        advisoryText: cleanHtmlText('${j['advisory'] ?? ''}'),
         center: center,
         timeValue: formatRelativeShort(when, now),
         scaleValue: '${j['scale'] ?? '-'}',

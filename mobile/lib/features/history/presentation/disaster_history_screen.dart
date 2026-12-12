@@ -63,8 +63,10 @@ class _DisasterEvent {
     final s = e.summary;
     final (category, label, icon) = switch (s.kind) {
       HazardKind.volcano => (_HistoryFilter.volcano, 'Gunung Api', Icons.volcano),
-      HazardKind.earthquake => (_HistoryFilter.earthquake, 'Gempa', Icons.waves),
-      HazardKind.landslide => (_HistoryFilter.landslide, 'Longsor', Icons.terrain),
+      HazardKind.earthquake =>
+        (_HistoryFilter.earthquake, 'Gempa Bumi', Icons.waves),
+      HazardKind.landslide =>
+        (_HistoryFilter.landslide, 'Gerakan Tanah', Icons.terrain),
       HazardKind.tsunami => (_HistoryFilter.tsunami, 'Tsunami', Icons.tsunami),
     };
     return _DisasterEvent(

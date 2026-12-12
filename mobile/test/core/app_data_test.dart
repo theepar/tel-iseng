@@ -298,4 +298,30 @@ void main() {
       isFalse,
     );
   });
+
+  test('cleanHtmlText strips Word/HTML tags from MAGMA rekomendasi', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    await store.setJson('sync.magelang-sleman.pack', _pack());
+    await store.setJson('sync.magelang-sleman.magma', {
+      'volcanoes': <dynamic>[],
+      'latest_earthquake': {
+        'id': 'eq-html',
+        'datetime': '2026-12-11 14:54:00',
+        'magnitude': 5.4,
+        'kedalaman': '10.0',
+        'lat': 3.12,
+        'lng': 126.57,
+        'berpotensi_tsunami': false,
+        'rekomendasi':
+            '<p class="MsoNormal" style="text-align: justify;"><span style="color: black;">1. Masyarakat diimbau tenang.</span></p><p class="MsoNormal"><span>2. Periksa bangunan.&nbsp;&amp; waspada.</span></p>',
+      },
+      'latest_eruption': null,
+      'latest_ground_movement': null,
+    });
+
+    final data = AppData.offline(store, location: _FixedLocation());
+    final eq = data.hazards.singleWhere((h) => h.kind == HazardKind.earthquake);
+    expect(eq.advisoryText, '1. Masyarakat diimbau tenang.\n2. Periksa bangunan. & waspada.');
+  });
 }

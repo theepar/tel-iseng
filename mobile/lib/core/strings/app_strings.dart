@@ -22,7 +22,7 @@ abstract final class AppStrings {
   static const String layerAll = 'Semua Bencana';
   static const String layerEarthquake = 'Gempa Bumi';
   static const String layerVolcano = 'Gunung Api';
-  static const String layerLandslide = 'Gerakan tanah';
+  static const String layerLandslide = 'Gerakan Tanah';
   static const String layerTsunami = 'Tsunami';
 
   static const String metricTimeLabel = 'Waktu';
@@ -246,8 +246,8 @@ abstract final class AppStrings {
   static String historyFilterNearestKm(int km) => 'Terdekat (≤ $km km)';
   static const String historyFilterAll = 'Semua';
   static const String historyFilterVolcano = 'Gunung Api';
-  static const String historyFilterEarthquake = 'Gempa';
-  static const String historyFilterLandslide = 'Longsor';
+  static const String historyFilterEarthquake = 'Gempa Bumi';
+  static const String historyFilterLandslide = 'Gerakan Tanah';
   static const String historyFilterTsunami = 'Tsunami';
   static const String settingsAnimationsTitle = 'Animasi antarmuka';
   static const String settingsNearestRadiusTitle = 'Radius Bencana Terdekat';
@@ -266,7 +266,7 @@ abstract final class AppStrings {
   static const String settingsTabChecklist = 'Checklist';
   static const String settingsAlarmTitle = 'Alarm Notifikasi Darurat';
   static const String settingsAlarmDesc =
-      'Peringatan dini Gunung Api, Gempa & Gerakan Tanah';
+      'Peringatan dini Gunung Api, Gempa Bumi, Tsunami & Gerakan Tanah';
   static const String settingsBypassDnd = 'Bypass Mode Senyap / DND';
   static const String settingsBypassDndDesc =
       'Sirine tetap berbunyi untuk status Awas & Gempa M ≥ 5.5';

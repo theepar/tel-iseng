@@ -131,3 +131,30 @@ String alertBody(Alert a) {
   ];
   return parts.join(' · ');
 }
+
+final _htmlBlockBreak = RegExp(
+  r'<\s*(?:br\s*/?|/\s*(?:p|div|li|h[1-6]))\s*>',
+  caseSensitive: false,
+);
+final _htmlTag = RegExp(r'<[^>]+>');
+final _trailingSpacesBeforeNewline = RegExp(r'[ \t]*\n[ \t]*');
+final _multiBlankLines = RegExp(r'\n{2,}');
+
+String cleanHtmlText(String raw) {
+  if (!raw.contains('<') && !raw.contains('&') && !raw.contains('\n')) {
+    return raw.trim();
+  }
+  var text = raw.replaceAll(_htmlBlockBreak, '\n');
+  text = text.replaceAll(_htmlTag, '');
+  text = text
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&apos;', "'");
+  text = text.replaceAll(_trailingSpacesBeforeNewline, '\n');
+  text = text.replaceAll(_multiBlankLines, '\n');
+  return text.trim();
+}
