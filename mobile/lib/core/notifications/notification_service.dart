@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'simulation_schedule.dart';
+
 class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -76,6 +78,77 @@ class NotificationService {
       debugPrint('notification permission failed: $e');
     }
     return false;
+  }
+
+  // Alert sequence IDs are nonnegative. A single request ID replaces the
+  // previous recurrence without cancelling any real alerts.
+  static const _simulationId = -7001;
+  static const _simulationChannel = AndroidNotificationChannel(
+    'siaga_simulation',
+    'Simulasi evakuasi',
+    description: 'Pengingat latihan evakuasi terjadwal',
+    importance: Importance.high,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
+  );
+
+  Future<SimulationIssue?> applySimulation(
+    SimulationSchedule schedule, {
+    required bool requestAccess,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return schedule == SimulationSchedule.off
+          ? null
+          : SimulationIssue.unsupported;
+    }
+    await init();
+    if (!_ready) return SimulationIssue.failed;
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()!;
+      if (schedule == SimulationSchedule.off) {
+        await android.cancel(id: _simulationId);
+        return null;
+      }
+      if (await android.areNotificationsEnabled() != true &&
+          (!requestAccess || !await requestPermission())) {
+        return SimulationIssue.permission;
+      }
+      await android.createNotificationChannel(_simulationChannel);
+      final channels = await android.getNotificationChannels();
+      if (channels?.any(
+            (channel) =>
+                channel.id == _simulationChannel.id &&
+                channel.importance == Importance.none,
+          ) ==
+          true) {
+        return SimulationIssue.permission;
+      }
+      await android.zonedSchedule(
+        id: _simulationId,
+        title: 'Simulasi evakuasi SIAGA',
+        body: 'Ini pengingat latihan, bukan peringatan bencana. Buka SIAGA untuk memeriksa checklist tas siaga.',
+        scheduledDate: schedule.nextAfter(DateTime.now())!,
+        matchDateTimeComponents: schedule == SimulationSchedule.weekly
+            ? DateTimeComponents.dayOfWeekAndTime
+            : DateTimeComponents.dayOfMonthAndTime,
+        scheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        notificationDetails: AndroidNotificationDetails(
+          _simulationChannel.id,
+          _simulationChannel.name,
+          channelDescription: _simulationChannel.description,
+          importance: _simulationChannel.importance,
+          audioAttributesUsage: _simulationChannel.audioAttributesUsage,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.reminder,
+        ),
+      );
+      return null;
+    } catch (e) {
+      debugPrint('simulation scheduling failed: $e');
+      return SimulationIssue.failed;
+    }
   }
 
   Future<void> show({

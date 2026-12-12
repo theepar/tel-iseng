@@ -17,6 +17,7 @@ import 'location/location_service.dart';
 import 'notifications/alert_notifier.dart';
 import 'notifications/notification_service.dart';
 import 'notifications/push_service.dart';
+import 'notifications/simulation_schedule.dart';
 import '../features/posko/data/posko_service.dart';
 import '../features/evacuation/data/route_service.dart';
 import '../features/sos/data/sos_service.dart';
@@ -180,6 +181,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final access = await location.refreshAccess();
     if (useGps && access == LocationAccess.granted) unawaited(location.start());
     await notifications.requestPermission();
+    unawaited(restoreSimulation());
     if (useGps &&
         (access == LocationAccess.denied || access == LocationAccess.unknown)) {
       unawaited(location.request());
@@ -190,10 +192,57 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (simulationIssue != null) unawaited(restoreSimulation());
       refresh();
       location.refreshAccess().then((a) {
         if (useGps && a == LocationAccess.granted) unawaited(location.start());
       });
+    }
+  }
+
+  SimulationSchedule get simulationSchedule => SimulationSchedule.fromStored(
+    store.getString(SimulationSchedule.storageKey),
+  );
+  SimulationIssue? simulationIssue;
+  bool _applyingSimulation = false;
+
+  Future<void> restoreSimulation() async {
+    final saved = simulationSchedule;
+    if (saved == SimulationSchedule.off || _applyingSimulation) return;
+    await _applySimulation(saved, restore: true);
+  }
+
+  Future<SimulationIssue?> saveSimulation(SimulationSchedule schedule) =>
+      _applySimulation(schedule, restore: false);
+
+  Future<SimulationIssue?> _applySimulation(
+    SimulationSchedule schedule, {
+    required bool restore,
+  }) async {
+    if (_applyingSimulation) return SimulationIssue.failed;
+    _applyingSimulation = true;
+    final previous = simulationSchedule;
+    try {
+      final issue = await notifications.applySimulation(
+        schedule,
+        requestAccess: !restore,
+      );
+      if (issue == null && !restore) {
+        try {
+          await store.setString(SimulationSchedule.storageKey, schedule.label);
+        } catch (e) {
+          debugPrint('simulation preference failed: $e');
+          await notifications.applySimulation(previous, requestAccess: false);
+          return SimulationIssue.failed;
+        }
+      }
+      if (issue == null || restore || issue == SimulationIssue.permission) {
+        simulationIssue = issue;
+      }
+      return issue;
+    } finally {
+      _applyingSimulation = false;
+      notifyListeners();
     }
   }
 

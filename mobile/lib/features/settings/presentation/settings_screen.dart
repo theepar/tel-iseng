@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
+import '../../../core/notifications/simulation_schedule.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
@@ -42,7 +44,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _bypassDnd = true;
   bool _flashAndVibrate = true;
   bool _preciseLocationEnabled = true;
-  String _simulationSchedule = 'Belum dijadwalkan';
 
   static _EmergencyContact _fromInfo(EmergencyContactInfo c) =>
       switch (c.type) {
@@ -94,8 +95,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _bypassDnd = store.getBool('settings.bypass_dnd', true);
     _flashAndVibrate = store.getBool('settings.flash_vibrate', true);
     _preciseLocationEnabled = AppData.instance.useGps;
-    _simulationSchedule =
-        store.getString('settings.simulation_schedule') ?? _simulationSchedule;
     final saved = store.getMapList('settings.checklist');
     if (saved.isNotEmpty) {
       _checklist
@@ -114,7 +113,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final store = AppData.instance.store;
     store.setBool('settings.bypass_dnd', _bypassDnd);
     store.setBool('settings.flash_vibrate', _flashAndVibrate);
-    store.setString('settings.simulation_schedule', _simulationSchedule);
     store.setJson('settings.checklist', [
       for (final item in _checklist)
         {'label': item.label, 'checked': item.checked},
@@ -556,75 +554,104 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _openScheduleSheet() {
-    const options = [
-      'Belum dijadwalkan',
-      'Setiap Minggu · 09:00 WIB',
-      'Setiap Bulan · Tanggal 1',
-    ];
-    showModalBottomSheet<void>(
+  Future<void> _openScheduleSheet() async {
+    final data = AppData.instance;
+    var selection = data.simulationSchedule;
+    final result = await showModalBottomSheet<SimulationSchedule>(
       context: context,
       sheetAnimationStyle: Motion.instance.overlayStyle,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
       backgroundColor: AppColors.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return SafeArea(
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.dragHandle,
-                      borderRadius: BorderRadius.circular(2),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Jadwal simulasi evakuasi',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: AppStrings.close,
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded, size: 22),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                RadioGroup<SimulationSchedule>(
+                  groupValue: selection,
+                  onChanged: (value) {
+                    if (value != null) update(() => selection = value);
+                  },
+                  child: Column(
+                    children: [
+                      for (final option in SimulationSchedule.values)
+                        _ScheduleOption(
+                          option: option,
+                          selected: selection == option,
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 16),
+                  child: Text(
+                    switch (selection.nextAfter(DateTime.now())) {
+                      null => 'Tidak ada pengingat simulasi otomatis.',
+                      final next => 'Simulasi berikutnya sekitar ${formatDayClock(next)}.',
+                    },
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Jadwal Simulasi Evakuasi Berkala',
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    backgroundColor: const Color(0xFF0067CC),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
+                  onPressed: selection == data.simulationSchedule &&
+                          (selection == SimulationSchedule.off ||
+                              data.simulationIssue == null)
+                      ? null
+                      : () => Navigator.pop(context, selection),
+                  child: const Text('Simpan jadwal'),
                 ),
-                const SizedBox(height: 8),
-                for (final option in options)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(option),
-                    trailing: _simulationSchedule == option
-                        ? const Icon(
-                            Icons.check_circle,
-                            color: AppColors.primaryBlue,
-                          )
-                        : null,
-                    onTap: () async {
-                      Navigator.of(context).pop();
-                      final ok = await _confirmAction(
-                        title: 'Ubah Jadwal Simulasi',
-                        message:
-                            'Terapkan jadwal simulasi evakuasi "$option"?',
-                      );
-                      if (!mounted || !ok) return;
-                      setState(() => _simulationSchedule = option);
-                    },
-                  ),
               ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
+    if (!mounted || result == null) return;
+    final issue = await data.saveSimulation(result);
+    if (!mounted) return;
+    final confirmation = result == SimulationSchedule.off
+        ? 'Pengingat simulasi dinonaktifkan.'
+        : 'Pengingat simulasi aktif.';
+    _showSnack(issue?.message ?? confirmation);
   }
 
   Future<void> _confirmContactAction(_EmergencyContact contact) async {
@@ -866,11 +893,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onTap: _openBypassSirenSheet,
         ),
         const SizedBox(height: 10),
-        _QuickActionTile(
-          icon: Icons.event_repeat,
-          title: 'Jadwal Simulasi Evakuasi Berkala',
-          subtitle: _simulationSchedule,
-          onTap: _openScheduleSheet,
+        ListenableBuilder(
+          listenable: AppData.instance,
+          builder: (context, _) {
+            final data = AppData.instance;
+            final schedule = data.simulationSchedule;
+            return _QuickActionTile(
+              icon: Icons.event_repeat,
+              title: 'Jadwal Simulasi Evakuasi Berkala',
+              subtitle: schedule == SimulationSchedule.off
+                  ? schedule.label
+                  : data.simulationIssue?.message ?? schedule.label,
+              onTap: _openScheduleSheet,
+            );
+          },
         ),
         const SizedBox(height: 10),
         ListenableBuilder(
@@ -1052,6 +1088,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ScheduleOption extends StatelessWidget {
+  const _ScheduleOption({required this.option, required this.selected});
+
+  final SimulationSchedule option;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    const accent = Color(0xFF0067CC);
+    final radius = BorderRadius.circular(14);
+    return AnimatedContainer(
+      duration: Motion.selectionDuration,
+      curve: Curves.easeOutCubic,
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFFEDF6FF) : AppColors.surfaceWhite,
+        border: Border.all(color: selected ? accent : AppColors.divider),
+        borderRadius: radius,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: RadioListTile<SimulationSchedule>(
+          value: option,
+          selected: selected,
+          activeColor: accent,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          contentPadding: const EdgeInsets.only(left: 4, right: 16),
+          title: Text(
+            option.label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? accent : AppColors.textPrimary,
+            ),
+          ),
+        ),
       ),
     );
   }
