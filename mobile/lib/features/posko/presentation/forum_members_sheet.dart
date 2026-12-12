@@ -111,34 +111,56 @@ class _ForumMembersSheetState extends State<ForumMembersSheet> {
   @override
   Widget build(BuildContext context) {
     final members = _members;
+    final items = members?.items ?? const <ForumMember>[];
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.75,
         ),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              AppStrings.forumMembers,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      AppStrings.forumMembers,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (members != null)
+                    Text(
+                      '${items.length}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                ],
               ),
             ),
             if (!widget.closed)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(AppStrings.forumShareLocation),
-                subtitle: const Text(AppStrings.forumShareWarning),
-                value: _sharing,
-                onChanged: _busy || members == null ? null : _share,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(AppStrings.forumShareLocation),
+                  subtitle: const Text(AppStrings.forumShareWarning),
+                  value: _sharing,
+                  onChanged: _busy || members == null ? null : _share,
+                ),
               ),
             if (_notice.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(
                   _notice,
                   style: const TextStyle(
@@ -147,6 +169,15 @@ class _ForumMembersSheetState extends State<ForumMembersSheet> {
                   ),
                 ),
               ),
+            if (members != null && members.locationsHidden && !widget.closed)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  AppStrings.forumLocationsHidden,
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                ),
+              ),
+            const Divider(height: 1),
             if (_error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -165,34 +196,32 @@ class _ForumMembersSheetState extends State<ForumMembersSheet> {
                 padding: EdgeInsets.all(24),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else ...[
-              if (members.locationsHidden && !widget.closed)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    AppStrings.forumLocationsHidden,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textMuted,
+            else if (items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Text(
+                  AppStrings.forumNoMembers,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
+              )
+            else
+              Flexible(
+                child: Scrollbar(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 12),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: 1, indent: 56),
+                    itemBuilder: (context, i) => ForumMemberTile(
+                      member: items[i],
+                      from: _data.location.position,
+                      onOpenMaps: () => _openMaps(items[i]),
                     ),
                   ),
                 ),
-              if (members.items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text(
-                    AppStrings.forumNoMembers,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textMuted),
-                  ),
-                ),
-              for (final m in members.items)
-                ForumMemberTile(
-                  member: m,
-                  from: _data.location.position,
-                  onOpenMaps: () => _openMaps(m),
-                ),
-            ],
+              ),
           ],
         ),
       ),
@@ -252,7 +281,7 @@ class ForumMemberTile extends StatelessWidget {
       title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(_detail()),
       trailing: member.hasPoint && !member.mine
-          ? IconButton(
+          ? IconButton.filledTonal(
               tooltip: AppStrings.forumOpenMaps,
               onPressed: onOpenMaps,
               icon: const Icon(Icons.directions, color: AppColors.primaryBlue),
