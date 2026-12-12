@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/app_data.dart';
@@ -812,23 +813,7 @@ class ForumBubble extends StatelessWidget {
     );
     final reply = onReply;
     if (reply == null) return row;
-    return Dismissible(
-      key: const ValueKey('swipe-reply'),
-      direction: DismissDirection.startToEnd,
-      dismissThresholds: const {DismissDirection.startToEnd: 0.2},
-      confirmDismiss: (_) async {
-        reply();
-        return false;
-      },
-      background: const Align(
-        alignment: Alignment.centerLeft,
-        child: Padding(
-          padding: EdgeInsets.only(left: 8),
-          child: Icon(Icons.reply, color: AppColors.primaryBlue),
-        ),
-      ),
-      child: row,
-    );
+    return _SwipeToReply(onReply: reply, child: row);
   }
 
   Widget _bubble(BuildContext context, Color bg, Color fg, Color sub) {
@@ -953,6 +938,81 @@ class _RenameDialogState extends State<_RenameDialog> {
           child: const Text(AppStrings.forumRenameSave),
         ),
       ],
+    );
+  }
+}
+
+/// Drag a message a short way to the right to reply. The bubble follows the
+/// finger only a little and snaps back; the reply icon fills in as it nears
+/// the trigger point.
+class _SwipeToReply extends StatefulWidget {
+  const _SwipeToReply({required this.onReply, required this.child});
+
+  final VoidCallback onReply;
+  final Widget child;
+
+  @override
+  State<_SwipeToReply> createState() => _SwipeToReplyState();
+}
+
+class _SwipeToReplyState extends State<_SwipeToReply> {
+  static const double _trigger = 36;
+  static const double _maxShift = 52;
+
+  double _drag = 0;
+  bool _dragging = false;
+
+  bool get _armed => _drag >= _trigger;
+
+  void _update(DragUpdateDetails details) {
+    final wasArmed = _armed;
+    setState(() => _drag = (_drag + details.delta.dx).clamp(0, _maxShift * 2));
+    if (!wasArmed && _armed) HapticFeedback.selectionClick();
+  }
+
+  void _end() {
+    final fire = _armed;
+    setState(() {
+      _drag = 0;
+      _dragging = false;
+    });
+    if (fire) widget.onReply();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shift = _drag.clamp(0, _maxShift).toDouble();
+    final progress = (_drag / _trigger).clamp(0, 1).toDouble();
+    return GestureDetector(
+      key: const ValueKey('swipe-reply'),
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => setState(() => _dragging = true),
+      onHorizontalDragUpdate: _update,
+      onHorizontalDragEnd: (_) => _end(),
+      onHorizontalDragCancel: _end,
+      child: Stack(
+        alignment: Alignment.centerLeft,
+        children: [
+          Positioned(
+            left: 8,
+            child: Opacity(
+              opacity: progress,
+              child: Transform.scale(
+                scale: 0.6 + 0.4 * progress,
+                child: const Icon(Icons.reply, color: AppColors.primaryBlue),
+              ),
+            ),
+          ),
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: shift),
+            duration: _dragging ? Duration.zero : Motion.selectionDuration,
+            curve: Curves.easeOutCubic,
+            child: widget.child,
+            builder: (context, value, child) =>
+                Transform.translate(offset: Offset(value, 0), child: child),
+          ),
+        ],
+      ),
     );
   }
 }

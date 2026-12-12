@@ -195,6 +195,50 @@ void main() {
     expect(opened, 1);
   });
 
+  testWidgets('a short swipe is enough to reply and the bubble barely moves', (
+    tester,
+  ) async {
+    var replies = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ForumBubble(
+            name: 'Budi',
+            tag: 'AB12',
+            text: 'halo',
+            status: '10:00',
+            mine: false,
+            onReply: () => replies++,
+          ),
+        ),
+      ),
+    );
+    final start = tester.getTopLeft(find.text('halo')).dx;
+
+    // Too short: nothing happens and the bubble returns.
+    await tester.drag(find.text('halo'), const Offset(20, 0));
+    await tester.pumpAndSettle();
+    expect(replies, 0);
+
+    // Hold a short drag and check how far the bubble follows the finger.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('halo')),
+    );
+    await gesture.moveBy(const Offset(120, 0));
+    await tester.pump();
+    final shifted = tester.getTopLeft(find.text('halo')).dx - start;
+    expect(shifted, lessThanOrEqualTo(52.5));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(replies, 1);
+    expect(tester.getTopLeft(find.text('halo')).dx, closeTo(start, 0.5));
+
+    // A short swipe of about 60 px is enough.
+    await tester.drag(find.text('halo'), const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(replies, 2);
+  });
+
   testWidgets('member tile shows the distance and offers Google Maps', (
     tester,
   ) async {

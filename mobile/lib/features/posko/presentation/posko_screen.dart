@@ -201,64 +201,64 @@ class _PoskoScreenState extends State<PoskoScreen> {
                 color: AppColors.textMuted,
               ),
             ),
-              const SizedBox(height: 14),
-              const EvacTripCard(),
-              SizedBox(
-                height: 48,
-                child: FilledButton.icon(
-                  onPressed: _create,
-                  icon: const Icon(Icons.add_location_alt_outlined),
-                  label: const Text(AppStrings.poskoCreate),
-                ),
+            const SizedBox(height: 14),
+            const EvacTripCard(),
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: _create,
+                icon: const Icon(Icons.add_location_alt_outlined),
+                label: const Text(AppStrings.poskoCreate),
               ),
-              if (_mine.isNotEmpty) ...[
-                const SizedBox(height: 22),
-                const _Heading(AppStrings.poskoMineTitle),
-                const SizedBox(height: 10),
-                for (final p in _mine) ...[
-                  Reveal(
-                    key: ValueKey('mine-${p.id}'),
-                    child: _MineCard(
-                      posko: p,
-                      onOpen: () => _openForum(
-                        forumId: p.forumId,
-                        title: p.name,
-                        subtitle: p.address,
-                        needs: p.needs,
-                      ),
-                      onEdit: () => _edit(p),
-                      onClose: () => _close(p),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-              ],
+            ),
+            if (_mine.isNotEmpty) ...[
               const SizedBox(height: 22),
-              const _Heading(AppStrings.poskoNearbyTitle),
+              const _Heading(AppStrings.poskoMineTitle),
               const SizedBox(height: 10),
-              if (others.isEmpty && _mine.isEmpty)
-                const _Empty()
-              else
-                for (final f in others) ...[
-                  Reveal(
-                    key: ValueKey('forum-${f.id}'),
-                    child: _PoskoCard(
-                      forum: f,
-                      km: _km(f.point),
-                      onTap: () => _openForum(
-                        forumId: f.id,
-                        title: f.name,
-                        subtitle: f.address,
-                        needs: f.needs,
-                        closed: !f.open,
-                      ),
+              for (final p in _mine) ...[
+                Reveal(
+                  key: ValueKey('mine-${p.id}'),
+                  child: _MineCard(
+                    posko: p,
+                    onOpen: () => _openForum(
+                      forumId: p.forumId,
+                      title: p.name,
+                      subtitle: p.address,
+                      needs: p.needs,
+                    ),
+                    onEdit: () => _edit(p),
+                    onClose: () => _close(p),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ],
+            const SizedBox(height: 22),
+            const _Heading(AppStrings.poskoNearbyTitle),
+            const SizedBox(height: 10),
+            if (others.isEmpty && _mine.isEmpty)
+              const _Empty()
+            else
+              for (final f in others) ...[
+                Reveal(
+                  key: ValueKey('forum-${f.id}'),
+                  child: _PoskoCard(
+                    forum: f,
+                    km: _km(f.point),
+                    onTap: () => _openForum(
+                      forumId: f.id,
+                      title: f.name,
+                      subtitle: f.address,
+                      needs: f.needs,
+                      closed: !f.open,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                ],
-            ],
-          ),
+                ),
+                const SizedBox(height: 10),
+              ],
+          ],
         ),
+      ),
     );
   }
 }
