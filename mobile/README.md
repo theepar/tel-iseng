@@ -76,3 +76,10 @@ Phones without Google Play services use polling. Enable the sender on the [backe
 ## Map orientation
 
 Tap the compass to select **Utara di atas** or **Ikuti arah HP**. Android follows the device's magnetic heading, including while the phone is stationary. The map stays north-up until a heading is available. GPS readings and distances appear after a device location fix.
+
+## Tests
+
+- `flutter test` runs unit and widget tests (`test/`, mirrors `lib/`).
+- `flutter test integration_test -d <emulator id>` runs the on-device walkthrough in `integration_test/` against seeded data, no backend needed.
+- `test/integration_local` runs against a local backend and is skipped unless `BACKEND_URL` is set.
+- Android unit tests: `cd android && ./gradlew :app:testDebugUnitTest`.
