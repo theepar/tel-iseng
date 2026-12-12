@@ -8,6 +8,7 @@ import '../../hazard/models/hazard_summary.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
+import '../../hazard/presentation/hazard_pin.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
@@ -561,12 +562,11 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                 markers: [
                   Marker(
                     point: widget.summary.center,
-                    width: 38,
-                    height: 38,
-                    child: const Icon(
-                      Icons.warning_amber_rounded,
-                      color: AppColors.iconRed,
-                      size: 34,
+                    width: 68,
+                    height: 68,
+                    child: HazardPin(
+                      hazard: widget.summary,
+                      selected: true,
                     ),
                   ),
                 ],

@@ -8,6 +8,7 @@ import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
+import '../../hazard/presentation/hazard_pin.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
@@ -142,15 +143,15 @@ class _HomeScreenState extends State<HomeScreen>
                 for (final hazard in visibleHazards)
                   Marker(
                     point: hazard.center,
-                    width: 44,
-                    height: 44,
+                    width: 68,
+                    height: 68,
                     child: Semantics(
                       button: true,
                       label: 'Pinpoint ${hazard.name}',
                       child: GestureDetector(
                         onTap: () => _selectHazard(hazard),
                         child: Pressable(
-                          child: _HazardPinMarker(
+                          child: HazardPin(
                             hazard: hazard,
                             selected: selectedHazard?.name == hazard.name,
                           ),
@@ -206,46 +207,6 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ),
       ],
-    );
-  }
-}
-
-class _HazardPinMarker extends StatelessWidget {
-  const _HazardPinMarker({required this.hazard, required this.selected});
-
-  final HazardSummary hazard;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color) = switch (hazard.kind) {
-      HazardKind.volcano => (Icons.volcano, AppColors.iconRed),
-      HazardKind.earthquake => (Icons.waves, AppColors.primaryBlue),
-      HazardKind.landslide => (Icons.landslide, const Color(0xFFD97706)),
-      HazardKind.tsunami => (Icons.tsunami, const Color(0xFF0284C7)),
-    };
-
-    return AnimatedScale(
-      scale: selected ? 1.18 : 1.0,
-      duration: Motion.d(const Duration(milliseconds: 160)),
-      child: Container(
-        decoration: BoxDecoration(
-          color: selected ? color : AppColors.surfaceWhite,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: selected ? Colors.white : color,
-            width: 2.5,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadow,
-              blurRadius: 8,
-              offset: Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Icon(icon, size: 20, color: selected ? Colors.white : color),
-      ),
     );
   }
 }
