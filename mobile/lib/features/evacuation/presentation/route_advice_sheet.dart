@@ -375,7 +375,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
         Text(
           advice.disclaimer,
           style: const TextStyle(
-            fontSize: 11.5,
+            fontSize: 12,
             height: 1.35,
             color: AppColors.textMuted,
           ),
@@ -484,7 +484,7 @@ class _ProfileEditor extends StatelessWidget {
           const SizedBox(height: 4),
           const Text(
             AppStrings.routeProfileHint,
-            style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
           ),
         ],
       ),
@@ -781,7 +781,7 @@ class _Tag extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: color,
         ),

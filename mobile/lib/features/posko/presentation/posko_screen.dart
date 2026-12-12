@@ -385,7 +385,7 @@ class _StatusPill extends StatelessWidget {
       child: Text(
         open ? AppStrings.poskoOpenLabel : AppStrings.poskoClosedLabel,
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: color,
         ),

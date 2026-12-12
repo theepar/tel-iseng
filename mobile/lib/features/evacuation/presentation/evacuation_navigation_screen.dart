@@ -290,7 +290,7 @@ class _DarkInstructionBanner extends StatelessWidget {
                   'Langkah $stepNumber dari $totalSteps · '
                   '${step.distanceLabel} · ${step.durationLabel}',
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.primaryBlue,
                   ),
@@ -416,7 +416,7 @@ class _EmbeddedRouteMap extends StatelessWidget {
                 child: const Text(
                   AppStrings.osmAttribution,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -563,7 +563,7 @@ class _DestinationActionCard extends StatelessWidget {
                     '$remainingDistance\n${AppStrings.activeNavRemainingSuffix}',
                     textAlign: TextAlign.right,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       height: 1.25,
                       color: AppColors.textMuted,
                     ),
@@ -825,7 +825,7 @@ class _FullScreenRouteMapState extends State<_FullScreenRouteMap>
               ),
               child: const Text(
                 AppStrings.osmAttribution,
-                style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
             ),
           ),

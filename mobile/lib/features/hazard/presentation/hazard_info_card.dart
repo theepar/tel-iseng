@@ -8,16 +8,22 @@ import '../../../core/strings/app_strings.dart';
 import '../models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
+import '../../../shared/widgets/freshness_badge.dart';
+import '../../../shared/widgets/magma_attribution.dart';
 
 class HazardInfoCard extends StatefulWidget {
   const HazardInfoCard({
     super.key,
     required this.summary,
     this.onSwipeDown,
+    this.fetchedAt,
+    this.stale = false,
   });
 
   final HazardSummary summary;
   final VoidCallback? onSwipeDown;
+  final DateTime? fetchedAt;
+  final bool stale;
 
   @override
   State<HazardInfoCard> createState() => _HazardInfoCardState();
@@ -182,6 +188,13 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
                   iconColor: AppColors.iconRed,
                   text: summary.advisoryText,
                 ),
+                const SizedBox(height: 8),
+                FreshnessBadge(
+                  fetchedAt: widget.fetchedAt,
+                  stale: widget.stale,
+                ),
+                const SizedBox(height: 4),
+                const MagmaAttribution(),
               ],
             ),
           ),
@@ -249,7 +262,7 @@ class _MetricSlot extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
             ),

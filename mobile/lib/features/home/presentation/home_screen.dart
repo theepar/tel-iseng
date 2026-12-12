@@ -171,7 +171,7 @@ class _HomeScreenState extends State<HomeScreen>
             ),
             child: const Text(
               AppStrings.osmAttribution,
-              style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -194,6 +194,8 @@ class _HomeScreenState extends State<HomeScreen>
             child: HazardInfoCard(
               key: ValueKey(selectedHazard.name),
               summary: selectedHazard,
+              fetchedAt: AppData.instance.sync.magma?.fetchedAt,
+              stale: AppData.instance.sync.magma?.stale ?? false,
               onSwipeDown: () => setState(() {
                 _selectedHazard = null;
                 _userDismissed = true;
