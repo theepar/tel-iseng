@@ -6,15 +6,15 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tel_iseng/data/api/api_client.dart';
-import 'package:tel_iseng/data/identity/device_identity.dart';
+import 'package:tel_iseng/core/network/api_client.dart';
+import 'package:tel_iseng/core/identity/device_identity.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:tel_iseng/data/services/forum_service.dart';
-import 'package:tel_iseng/data/services/posko_service.dart';
-import 'package:tel_iseng/data/services/route_service.dart';
-import 'package:tel_iseng/data/services/sos_service.dart';
-import 'package:tel_iseng/data/store/local_store.dart';
-import 'package:tel_iseng/data/sync/sync_service.dart';
+import 'package:tel_iseng/features/posko/data/forum_service.dart';
+import 'package:tel_iseng/features/posko/data/posko_service.dart';
+import 'package:tel_iseng/features/evacuation/data/route_service.dart';
+import 'package:tel_iseng/features/sos/data/sos_service.dart';
+import 'package:tel_iseng/core/storage/local_store.dart';
+import 'package:tel_iseng/core/sync/sync_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class _MemStorage extends FlutterSecureStorage {

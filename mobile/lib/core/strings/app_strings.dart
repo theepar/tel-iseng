@@ -1,0 +1,258 @@
+abstract final class AppStrings {
+  static const String appName = 'SIAGA';
+
+  static const String navHome = 'Beranda';
+  static const String navEvacuation = 'Evakuasi';
+  static const String navPosko = 'Posko';
+  static const String navSettings = 'Pengaturan';
+  static const String centerHistorySemanticLabel = 'Riwayat Bencana';
+
+  static const String zoomInLabel = 'Perbesar peta';
+  static const String zoomOutLabel = 'Perkecil peta';
+  static const String layersLabel = 'Lapisan peta';
+  static const String mapNorthUp = 'Utara di atas';
+  static const String mapFollowHeading = 'Ikuti arah HP';
+  static const String mapCompassUnavailable = 'Kompas tidak tersedia';
+  static const String mapCompassWaiting = 'Menunggu arah kompas';
+  static const String osmAttribution = '© OpenStreetMap contributors';
+
+  static const String mapLayerTitle = 'Layer Peta Bencana';
+  static const String mapLayerSubtitle =
+      'Pilih jenis bencana geologi atau aktifkan peta offline.';
+  static const String layerAll = 'Semua Bencana';
+  static const String layerEarthquake = 'Gempa Bumi';
+  static const String layerVolcano = 'Gunung Api';
+  static const String layerLandslide = 'Gerakan tanah';
+
+  static const String metricTimeLabel = 'Waktu';
+  static const String metricScaleLabel = 'Skala';
+  static const String metricDistanceLabel = 'Jarak';
+  static const String feltButtonLabel = 'Saya juga merasakannya';
+  static const String feltButtonConfirmed = 'Tercatat • Saya juga merasakannya';
+
+  static const String sosTitle = 'Sinyal Darurat SOS';
+  static const String sosInstruction =
+      'Tahan tombol selama 2 detik untuk mengirim SOS melalui jaringan antar-HP (Nearby).';
+  static const String sosHoldButton = 'Tahan 2 Detik untuk SOS';
+  static const String sosHolding = 'Menahan...';
+  static const String sosCountdownTitle = 'SOS akan dikirim dalam';
+  static const String sosCancel = 'Batalkan';
+  static const String sosSentTitle = 'SOS Terkirim ke Antrean Mesh';
+  static const String sosSentDesc =
+      'Perangkat di sekitar akan meneruskan sinyal Anda secara otomatis.';
+  static const String close = 'Tutup';
+
+  static const String evacuationTitle = 'Rute Evakuasi';
+  static const String evacuationPillRoute = 'Rute Evakuasi';
+  static const String evacuationPillSafeDistance = 'Jarak Aman';
+  static const String evacuationPillShelter = 'Posko';
+  static const String evacuationMetricTimeLabel = 'Estimasi';
+  static const String evacuationMetricDistanceLabel = 'Jarak Rute';
+  static const String evacuationMetricCapacityLabel = 'Kapasitas';
+  static const String evacuationCardTitle = 'Rute Menuju Posko';
+  static const String evacuationShelterCardTitle = 'Posko Evakuasi Terdekat';
+  static const String evacuationOfficialDisclaimer =
+      'Rute resmi — perhatikan kondisi jalan';
+  static const String evacuationStartButton = 'Mulai Navigasi Evakuasi';
+  static const String safeDistanceTitle = 'Status Jarak Aman (GPS)';
+  static const String safeDistanceOutsideStatus =
+      'Sudah Aman · Di Luar Radius 7 km';
+  static const String safeDistanceInsideStatus =
+      'Belum Aman · Di Dalam Radius 7 km';
+  static const String safeDistanceAutoGps = 'Deteksi GPS otomatis aktif';
+
+  static const String activeNavTitle = 'Navigasi Evakuasi Aktif';
+  static const String activeNavDestUnknown = 'Titik aman terdekat';
+  static const String activeNavRemainingSuffix = 'tersisa';
+  static const String activeNavSimulateNext = 'Simulasi Langkah Berikutnya';
+  static const String activeNavMarkSafe = 'Tandai Sudah Aman di Posko';
+  static const String activeNavMarkedSafeMsg = 'Status aman di posko tercatat.';
+  static const String activeNavAllStepsTitle = 'Panduan Jalur Lengkap';
+  static const String activeNavExpandMap = 'Perluas peta';
+  static const String activeNavCollapseMap = 'Kecilkan peta';
+
+  static const String poskoTitle = 'Posko';
+  static const String poskoIntro =
+      'Posko adalah tempat berkumpul, tempat aman, dan tempat mengobrol. '
+      'Ketuk posko untuk membuka forumnya. Siapa pun boleh ikut tanpa mendaftar.';
+  static const String poskoCreate = 'Buat posko';
+  static const String poskoMineTitle = 'Posko saya';
+  static const String poskoNearbyTitle = 'Posko di sekitar';
+  static const String poskoEmpty = 'Belum ada posko di wilayah ini.';
+  static const String poskoEmptyHint =
+      'Buat posko pertama agar warga tahu ke mana harus berkumpul.';
+  static const String poskoOpenLabel = 'Buka';
+  static const String poskoClosedLabel = 'Ditutup';
+  static const String poskoNeedsLabel = 'Kebutuhan';
+  static const String poskoMessagesSuffix = 'pesan';
+  static const String poskoEditNeeds = 'Ubah kebutuhan';
+  static const String poskoClose = 'Tutup posko';
+  static const String poskoCloseConfirmTitle = 'Tutup posko ini?';
+  static const String poskoCloseConfirmBody =
+      'Posko hilang dari peta dan forumnya ditutup. Pesan lama tetap bisa dibaca sementara.';
+  static const String poskoCloseConfirmYes = 'Ya, tutup';
+  static const String poskoSaved = 'Perubahan disimpan.';
+  static const String poskoClosedDone = 'Posko ditutup.';
+  static const String poskoOfflineNote =
+      'Perlu internet untuk melihat dan membuat posko.';
+  static const String poskoTypePosko = 'Posko';
+  static const String poskoTypeShelter = 'Tempat pengungsian';
+  static const String poskoTypeAssembly = 'Titik kumpul';
+  static const String poskoTypeSafePoint = 'Titik aman';
+
+  static const String editorTitle = 'Buat Posko';
+  static const String editorNameLabel = 'Nama posko';
+  static const String editorNameHint = 'Contoh: Balai Dusun Kaliurang';
+  static const String editorAddressLabel = 'Alamat singkat (opsional)';
+  static const String editorNeedsLabel = 'Kebutuhan saat ini (opsional)';
+  static const String editorNeedsHint = 'Contoh: air minum, selimut, popok bayi';
+  static const String editorDescriptionLabel = 'Keterangan (opsional)';
+  static const String editorCapacityLabel = 'Perkiraan daya tampung (orang)';
+  static const String editorLocationTitle = 'Lokasi posko';
+  static const String editorLocationHint =
+      'Ketuk peta untuk memindahkan titik, atau pakai lokasi saya.';
+  static const String editorUseMyLocation = 'Lokasi saya';
+  static const String editorChecking = 'Memeriksa zona bahaya...';
+  static const String editorSafeHere = 'Titik ini di luar zona bahaya.';
+  static const String editorDangerHere =
+      'Titik ini masih di dalam zona bahaya. Pilih titik yang lebih aman bila bisa.';
+  static const String editorSubmit = 'Terbitkan posko';
+  static const String editorNameRequired = 'Nama posko wajib diisi.';
+  static const String editorNameTooLong = 'Nama posko terlalu panjang.';
+  static const String editorCapacityInvalid = 'Daya tampung harus berupa angka.';
+  static const String editorCreated = 'Posko diterbitkan.';
+  static const String editorDangerDialogTitle = 'Yakin buat posko di sini?';
+  static const String editorDangerDialogChange = 'Pilih lokasi lain';
+  static const String editorDangerDialogConfirm = 'Tetap buat di sini';
+
+  static const String forumHint = 'Tulis pesan...';
+  static const String forumSend = 'Kirim';
+  static const String forumEmpty = 'Belum ada pesan. Jadilah yang pertama menulis.';
+  static const String forumPublicNote =
+      'Forum terbuka dan tidak dienkripsi. Jangan menulis data pribadi.';
+  static const String forumClosedBanner =
+      'Posko ini sudah ditutup. Pesan lama masih bisa dibaca.';
+  static const String forumQueued = 'Menunggu sinyal';
+  static const String forumFailed = 'Gagal terkirim';
+  static const String forumRename = 'Ubah nama tampilan';
+  static const String forumRenameHint = 'Nama yang tampil di pesan';
+  static const String forumRenameSave = 'Simpan';
+  static const String forumLoadFailed = 'Gagal memuat pesan. Tarik untuk mencoba lagi.';
+  static const String forumRetry = 'Coba lagi';
+
+  static const String cancel = 'Batal';
+  static const String save = 'Simpan';
+  static const String errNoSignal = 'Tidak ada sinyal. Coba lagi saat tersambung.';
+  static const String errRateLimited = 'Terlalu sering. Tunggu sebentar lalu coba lagi.';
+  static const String errPoskoLimit =
+      'Batas posko aktif tercapai. Tutup posko lama dulu.';
+  static const String errForumClosed = 'Forum posko ini sudah ditutup.';
+  static const String errDuplicateText = 'Pesan yang sama baru saja dikirim.';
+  static const String errNotFound = 'Data tidak ditemukan.';
+  static const String errGeneric = 'Terjadi kendala. Coba lagi sebentar.';
+
+  static const String routeProfileTitle = 'Kebutuhan rombongan';
+  static const String routeProfilePeople = 'Jumlah orang';
+  static const String routeProfileHint = 'Tersimpan di perangkat ini saja.';
+  static const String needAccessible = 'Ramah disabilitas';
+  static const String needWater = 'Air bersih';
+  static const String needToilet = 'Toilet';
+  static const String needKitchen = 'Dapur umum';
+  static const String needPower = 'Listrik';
+  static const String needMedical = 'Medis';
+
+  static const String tripStart = 'Mulai menuju sini';
+  static const String tripActiveTitle = 'Perjalanan aktif';
+  static const String tripActiveButton = 'Perjalanan aktif';
+  static const String tripStop = 'Berhenti';
+  static const String tripArrivedTitle = 'Anda sudah tiba';
+  static const String tripArrivedBody =
+      'Tetap di lokasi aman dan ikuti arahan petugas.';
+  static const String tripDismiss = 'Tutup';
+  static const String tripOpenForum = 'Buka forum';
+  static const String tripStageStart = 'Berangkat';
+  static const String tripStageEnRoute = 'Dalam perjalanan';
+  static const String tripStageHalf = 'Setengah jalan';
+  static const String tripStageNear = 'Hampir tiba';
+  static const String tripStageArrived = 'Tiba';
+  static const String tripSearchingGps = 'Mencari lokasi Anda...';
+  static const String tripGpsOff = 'Aktifkan GPS agar posisi diperbarui.';
+  static const String tripRerouting = 'Mencari rute baru...';
+  static const String tripLiveHint =
+      'Progres juga tampil di notifikasi dan layar kunci.';
+  static const String tripNeedLocation =
+      'Izinkan akses lokasi agar perjalanan bisa dilacak.';
+  static const String tripNeedNotifications =
+      'Aktifkan notifikasi SIAGA agar progres perjalanan tampil.';
+  static const String tripOpenSettings = 'Pengaturan';
+  static const String tripPromotedHint =
+      'Aktifkan "Pembaruan langsung" agar progres tampil di layar kunci dan bilah status.';
+  static const String tripStartFailed =
+      'Perjalanan tidak bisa dimulai. Coba lagi.';
+  static const String tripUnsupported =
+      'Pelacakan perjalanan hanya tersedia di Android.';
+  static const String tripStarted = 'Perjalanan dimulai. Ikuti progres di notifikasi.';
+
+  static const String routeSheetTitle = 'Posko tujuan';
+  static const String routeSheetSubtitle =
+      'Posko terdekat didahulukan. Rute menghindari zona bahaya dan jalan yang dilaporkan tertutup.';
+  static const String routeModeWalk = 'Jalan kaki';
+  static const String routeModeBike = 'Motor';
+  static const String routeModeCar = 'Mobil';
+  static const String routeButton = 'Pilihan posko';
+  static const String routeNearestPosko = 'Posko terdekat';
+  static const String routeAvoids = 'Menghindari zona bahaya';
+  static const String routeCrossesHazard = 'Melewati zona bahaya';
+  static const String routeOpenForum = 'Forum';
+  static const String routeLoading = 'Menghitung rute...';
+  static const String routeOfflineCached =
+      'Tidak ada sinyal. Menampilkan saran terakhir.';
+  static const String routeUnavailable =
+      'Saran rute belum bisa dihitung. Coba lagi sebentar.';
+  static const String routeEmpty = 'Belum ada tujuan yang bisa dijangkau.';
+  static const String routeSuggestTitle = 'Belum ada posko yang terjangkau';
+  static const String routeSuggestBody =
+      'Titik aman terdekat bisa dijadikan posko baru agar warga punya tempat berkumpul.';
+  static const String routeSuggestAction = 'Buat posko di sini';
+  static const String routeRetry = 'Hitung ulang';
+
+  // Disaster history screen (Riwayat Bencana)
+  static const String historyTitle = 'Riwayat Bencana';
+  static const String historySettingsButton = 'Pengaturan';
+  static const String historyFilterRecent = 'Terkini (24 Jam)';
+  static const String historyFilterNearest = 'Terdekat (≤ 15 km)';
+  static const String historyFilterAll = 'Semua';
+  static const String historyFilterVolcano = 'Gunung Api';
+  static const String historyFilterEarthquake = 'Gempa';
+  static const String historyFilterLandslide = 'Longsor';
+  static const String settingsTitle = 'Pengaturan';
+  static const String settingsPageTitle = 'Pengaturan & Siaga';
+  static const String settingsTabAlarm = 'Alarm & Modal';
+  static const String settingsTabChecklist = 'Checklist';
+  static const String settingsAlarmTitle = 'Alarm Notifikasi Darurat';
+  static const String settingsAlarmDesc =
+      'Peringatan dini Gunung Api, Gempa & Gerakan Tanah';
+  static const String settingsBypassDnd = 'Bypass Mode Senyap / DND';
+  static const String settingsBypassDndDesc =
+      'Sirine tetap berbunyi untuk status Awas & Gempa M ≥ 5.5';
+  static const String settingsFlashSos = 'Getaran Pola Darurat & Flash';
+  static const String settingsFlashSosDesc =
+      'Pola getaran SOS berulang saat peringatan aktif';
+  static const String settingsTestAlarm = 'Uji Simulasi Alarm Darurat';
+  static const String settingsTestAlarmMsg =
+      'Simulasi alarm darurat diuji (sirine & getaran SOS).';
+  static const String settingsQuickSection = 'Pengaturan & Dialog Cepat';
+  static const String settingsChecklistTitle = 'Checklist Tas Siaga Bencana';
+  static const String settingsChecklistHint = 'Tambah perlengkapan siaga...';
+  static const String settingsChecklistAddLabel = 'Tambah item checklist';
+  static const String settingsPurgeMagma = 'Hapus data MAGMA';
+  static const String settingsPurgeMagmaDesc =
+      'Hapus cache status gunung api, VAR, dan peringatan lokal.';
+  static const String settingsPurgeMagmaDone = 'Data MAGMA lokal dihapus.';
+  static const String settingsEmergencyContactsTitle = 'Call Center Darurat';
+  static const String settingsEmergencyContactsSubtitle =
+      'Ketuk nomor untuk menyalin';
+  static const String settingsConfirmCancel = 'Batal';
+  static const String settingsConfirmContinue = 'Ya, Lanjutkan';
+  static const String settingsConfirmDelete = 'Ya, Hapus';
+}

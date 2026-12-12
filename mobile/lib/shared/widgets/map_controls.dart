@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+
+import '../../core/strings/app_strings.dart';
+import '../../core/theme/app_theme.dart';
+import 'map_compass.dart';
+
+class MapControls extends StatelessWidget {
+  const MapControls({
+    super.key,
+    required this.mapController,
+    required this.onZoomIn,
+    required this.onZoomOut,
+    required this.onLayersPressed,
+  });
+
+  final MapController mapController;
+  final VoidCallback onZoomIn;
+  final VoidCallback onZoomOut;
+  final VoidCallback onLayersPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MapCompass(mapController: mapController),
+        const SizedBox(height: 10),
+        _MapControlButton(
+          icon: Icons.add,
+          semanticLabel: AppStrings.zoomInLabel,
+          onPressed: onZoomIn,
+        ),
+        const SizedBox(height: 10),
+        _MapControlButton(
+          icon: Icons.remove,
+          semanticLabel: AppStrings.zoomOutLabel,
+          onPressed: onZoomOut,
+        ),
+        const SizedBox(height: 10),
+        _MapControlButton(
+          icon: Icons.layers_outlined,
+          semanticLabel: AppStrings.layersLabel,
+          onPressed: onLayersPressed,
+        ),
+      ],
+    );
+  }
+}
+
+class _MapControlButton extends StatelessWidget {
+  const _MapControlButton({
+    required this.icon,
+    required this.semanticLabel,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String semanticLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Material(
+        color: AppColors.surfaceWhite,
+        shape: const CircleBorder(),
+        elevation: 3,
+        shadowColor: AppColors.shadow,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(icon, size: 22, color: AppColors.textPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}

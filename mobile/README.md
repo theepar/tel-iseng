@@ -61,7 +61,7 @@ The app subscribes to the topic `region-<slug>`, for example `region-magelang-sl
 Message the server sends (FCM HTTP v1, `POST /v1/projects/<project>/messages:send`):
 
 ```json
-{"message": {"topic": "region-magelang-sleman", "data": {"type": "alert"}, "android": {"priority": "high"}}}
+{"message": {"topic": "region-magelang-sleman", "data": {"type": "alert"}, "android": {"priority": "HIGH", "collapse_key": "alert-sync", "ttl": "86400s"}}}
 ```
 
 `type` is `alert` or `wake`. Any other type is ignored.
@@ -71,4 +71,8 @@ Push is off until a Firebase config exists. Without `android/app/google-services
 2. Download `google-services.json` into `mobile/android/app/`.
 3. Rebuild the app.
 
-Phones without Google Play services never get pushes and rely on polling. The server side sender needs a Firebase service account and is not built yet.
+Phones without Google Play services use polling. Enable the sender on the [backend](../backend/README.md#notifikasi-push-fcm). The console notification test checks Android delivery. To exercise alert sync, use a data-only wake after a signed alert has been saved on a test backend.
+
+## Map orientation
+
+Tap the compass to select **Utara di atas** or **Ikuti arah HP**. Android follows the device's magnetic heading, including while the phone is stationary. The map stays north-up until a heading is available. GPS readings and distances appear after a device location fix.

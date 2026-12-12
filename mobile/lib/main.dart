@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'data/app_data.dart';
-import 'data/services/evac_tracker.dart';
-import 'l10n/app_strings.dart';
-import 'screens/disaster_history_screen.dart';
-import 'screens/evacuation_screen.dart';
-import 'screens/home_screen.dart';
-import 'screens/posko_editor_screen.dart';
-import 'screens/posko_forum_screen.dart';
-import 'screens/settings_screen.dart';
-import 'screens/posko_screen.dart';
-import 'theme/app_theme.dart';
-import 'widgets/tel_iseng_bottom_nav.dart';
+import 'core/app_data.dart';
+import 'features/evacuation/data/evac_tracker.dart';
+import 'core/strings/app_strings.dart';
+import 'features/history/presentation/disaster_history_screen.dart';
+import 'features/evacuation/presentation/evacuation_screen.dart';
+import 'features/home/presentation/home_screen.dart';
+import 'features/posko/presentation/posko_editor_screen.dart';
+import 'features/posko/presentation/posko_forum_screen.dart';
+import 'features/settings/presentation/settings_screen.dart';
+import 'features/posko/presentation/posko_screen.dart';
+import 'core/theme/app_theme.dart';
+import 'shared/widgets/tel_iseng_bottom_nav.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -106,11 +106,17 @@ class _AppShellState extends State<AppShell> {
       extendBody: false,
       body: IndexedStack(
         index: _currentIndex,
-        children: const [
-          HomeScreen(),
-          EvacuationScreen(),
-          PoskoScreen(),
-          DisasterHistoryScreen(),
+        children: [
+          TickerMode(enabled: _currentIndex == 0, child: const HomeScreen()),
+          TickerMode(
+            enabled: _currentIndex == 1,
+            child: const EvacuationScreen(),
+          ),
+          TickerMode(enabled: _currentIndex == 2, child: const PoskoScreen()),
+          TickerMode(
+            enabled: _currentIndex == 3,
+            child: const DisasterHistoryScreen(),
+          ),
         ],
       ),
       bottomNavigationBar: TelIsengBottomNav(
