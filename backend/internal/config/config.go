@@ -25,6 +25,7 @@ type Config struct {
 	MagmaSecretKey      string
 	MagmaPollEvery      time.Duration
 	MagmaAllowedDevices map[string]struct{}
+	FCMProjectID        string
 
 	ValhallaURL string
 
@@ -34,6 +35,7 @@ type Config struct {
 }
 
 var deviceIDPattern = regexp.MustCompile(`^[a-z2-7]{16}$`)
+var projectIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
 
 func (c Config) MagmaEnabled() bool {
 	return c.MagmaBaseURL != ""
@@ -53,8 +55,12 @@ func Load(envFile string) (Config, error) {
 		MagmaSecretKey:      os.Getenv("MAGMA_SECRET_KEY"),
 		ValhallaURL:         strings.TrimRight(os.Getenv("VALHALLA_URL"), "/"),
 		MagmaAllowedDevices: map[string]struct{}{},
+		FCMProjectID:        strings.TrimSpace(os.Getenv("FCM_PROJECT_ID")),
 	}
 
+	if cfg.FCMProjectID != "" && !projectIDPattern.MatchString(cfg.FCMProjectID) {
+		return Config{}, errors.New("FCM_PROJECT_ID must be a Google Cloud project ID")
+	}
 	if cfg.MagmaBaseURL != "" {
 		upstream, err := url.Parse(cfg.MagmaBaseURL)
 		if err != nil || upstream.Scheme != "https" || upstream.Hostname() == "" ||

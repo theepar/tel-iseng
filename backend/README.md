@@ -230,6 +230,12 @@ Backend memberi jarak minimal 5 detik antar-GET dan membatasi satu percobaan log
 
 Status bahaya (`GET /api/magma/status`) dan daftar peringatan (`GET /api/alerts`) publik, tanpa tanda tangan. Setiap HP hanya membaca salinan di server, jadi jumlah pengguna tidak menambah panggilan ke MAGMA. Peringatan tetap ditandatangani Ed25519; verifikasi dengan kunci dari `/api/alerts/public-key`. Laporan VAR rinci (`GET /api/magma/var/{code}`) tetap memakai tanda tangan dan hanya untuk perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. Daftar kosong menolak semua perangkat untuk VAR. Pastikan ketentuan kredensial MAGMA mengizinkan data status ditampilkan ke publik.
 
+## Notifikasi push FCM
+
+Isi `FCM_PROJECT_ID=tel-iseng` di environment backend dan sediakan [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials) dengan izin `cloudmessaging.messages.create` pada proyek Firebase tersebut. Bila memakai file kredensial, simpan di luar repositori dan arahkan `GOOGLE_APPLICATION_CREDENTIALS` ke lokasi yang dapat dibaca service. Untuk Docker, isi `FCM_CREDENTIALS_FILE` dengan path file di host. `compose.yaml` me-mount file itu read-only ke `/run/secrets/fcm.json` dan mengisi `GOOGLE_APPLICATION_CREDENTIALS` otomatis.
+
+Setelah peringatan tersimpan, backend segera mengirim wake data-only berprioritas tinggi ke topik `region-<slug>` wilayah yang dipublikasikan. Android menyinkronkan dan memverifikasi tanda tangan Ed25519 sebelum menampilkan peringatan. Backend menyimpan cursor pengiriman di SQLite dan mencoba ulang wake yang gagal selama peringatan masih berlaku. Deteksi peringatan baru mengikuti `MAGMA_POLL_EVERY`. Sinkronisasi berkala tetap tersedia. [FCM HTTP v1](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
+
 ## Menjalankan lokal
 
 Cara utama memakai Docker Compose, jadi Go tidak perlu terpasang. Dari direktori `backend/`, buat `.env` jika belum ada.
@@ -276,6 +282,8 @@ Buka [Swagger lokal](http://localhost:8090/swagger) atau cek [status server](htt
 | `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | Opsional | Kredensial untuk login otomatis setelah token tidak tersedia. Backend dapat memakai token yang diimpor tanpa kedua nilai ini. |
 | `MAGMA_ALLOWED_DEVICE_IDS` | Kosong | ID perangkat yang boleh membaca laporan VAR rinci. Status dan peringatan publik. Pisahkan dengan koma. |
 | `MAGMA_POLL_EVERY` | `3m` | Interval pembaruan MAGMA. Minimum `1m`. |
+| `FCM_PROJECT_ID` | Kosong | Proyek Firebase untuk push peringatan Android. |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Opsional | Path file ADC jika runtime memerlukan file kredensial. |
 | `VALHALLA_URL` | Kosong | URL dasar Valhalla (`http://host:8002`) untuk saran rute. Kosong menonaktifkan `route-advice`. |
 | `TRUST_PROXY` | `false` | Pakai `true` untuk reverse proxy yang terhubung lewat loopback. Atur proxy agar mengganti `X-Forwarded-For` dengan satu alamat IP klien. Batas per IP (forum publik, koneksi realtime, pembuatan posko) bergantung pada pengaturan ini. |
 | `TRUSTED_PROXIES` | kosong | Daftar IP atau CIDR proxy tepercaya, dipisah koma, misalnya alamat tempat cloudflared terhubung. Dari peer ini server membaca `CF-Connecting-IP`, lalu hop paling kanan yang tidak tepercaya di `X-Forwarded-For`. Dari peer lain kedua header diabaikan. |

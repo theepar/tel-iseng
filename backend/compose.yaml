@@ -21,6 +21,7 @@ services:
         required: false
     environment:
       ADDR: ":8090"
+      GOOGLE_APPLICATION_CREDENTIALS: ${FCM_CREDENTIALS_FILE:+/run/secrets/fcm.json}
     ports:
       - "${PORT:-8090}:8090"
     volumes:
@@ -28,6 +29,7 @@ services:
       - db:/app/var
       # Raster tiles are large and never baked into the image.
       - ./data/tiles:/app/data/tiles:ro
+      - ${FCM_CREDENTIALS_FILE:-/dev/null}:/run/secrets/fcm.json:ro
     read_only: true
     tmpfs:
       - /tmp

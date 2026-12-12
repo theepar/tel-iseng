@@ -21,6 +21,7 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/config"
+	"github.com/theepar/tel-iseng/backend/internal/fcm"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/routes"
@@ -80,6 +81,9 @@ func serve(log *slog.Logger) error {
 
 	alertStore := alerts.NewStore(db, cfg.SigningKey)
 	cache := magma.NewCache(db)
+	if cfg.FCMProjectID != "" {
+		startAlertPush(ctx, log, cfg.FCMProjectID, regions, alertStore)
+	}
 
 	var agg *magma.Aggregator
 	if cfg.MagmaEnabled() {
@@ -138,6 +142,28 @@ func serve(log *slog.Logger) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+func startAlertPush(ctx context.Context, log *slog.Logger, project string, regions *region.Store, alertStore *alerts.Store) {
+	client, err := fcm.New(ctx, project)
+	if err != nil {
+		log.Warn("alert push disabled", "err", err)
+		return
+	}
+	var topics []string
+	for _, region := range regions.Regions() {
+		topics = append(topics, "region-"+region.Slug)
+	}
+	if len(topics) == 0 {
+		return
+	}
+	push, err := alertStore.NewPush(ctx, project, topics, client.Wake)
+	if err != nil {
+		log.Warn("alert push disabled", "err", err)
+		return
+	}
+	log.Info("alert push enabled", "project", project, "topics", len(topics))
+	go push.Run(ctx, log)
 }
 
 func cleanupLoop(ctx context.Context, log *slog.Logger, cache *magma.Cache, as *alerts.Store) {

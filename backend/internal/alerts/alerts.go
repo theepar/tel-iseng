@@ -38,13 +38,14 @@ type Signed struct {
 }
 
 type Store struct {
-	db  *sql.DB
-	key ed25519.PrivateKey
-	Now func() time.Time
+	db      *sql.DB
+	key     ed25519.PrivateKey
+	changed chan struct{}
+	Now     func() time.Time
 }
 
 func NewStore(db *sql.DB, key ed25519.PrivateKey) *Store {
-	return &Store{db: db, key: key, Now: time.Now}
+	return &Store{db: db, key: key, changed: make(chan struct{}, 1), Now: time.Now}
 }
 
 func (s *Store) PublicKey() string {
@@ -73,6 +74,10 @@ func (s *Store) Add(ctx context.Context, a Alert) (*Signed, error) {
 		return nil, err
 	}
 	seq, _ := res.LastInsertId()
+	select {
+	case s.changed <- struct{}{}:
+	default:
+	}
 	return &Signed{Seq: seq, Payload: base64.StdEncoding.EncodeToString(payload), Sig: base64.StdEncoding.EncodeToString(sig)}, nil
 }
 
