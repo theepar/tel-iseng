@@ -113,6 +113,9 @@ abstract final class AppStrings {
   static const String editorLocationHint =
       'Ketuk peta untuk memindahkan titik, atau pakai lokasi saya.';
   static const String editorUseMyLocation = 'Lokasi saya';
+  static const String deviceLocationLabel = 'Posisi perangkat';
+  static const String deviceLocationUnavailable =
+      'Lokasi belum tersedia. Periksa izin dan layanan lokasi.';
   static const String editorChecking = 'Memeriksa zona bahaya...';
   static const String editorSafeHere = 'Titik ini di luar zona bahaya.';
   static const String editorDangerHere =

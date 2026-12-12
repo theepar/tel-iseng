@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
+import '../../../shared/widgets/device_location_layer.dart';
 import '../../settings/presentation/settings_screen.dart';
 
 enum _HistoryFilter { recent, nearest, all, volcano, earthquake, landslide }
@@ -592,6 +593,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                   ),
                 ],
               ),
+              const DeviceLocationLayer(),
             ],
           ),
           Positioned(
@@ -648,6 +650,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
               onZoomOut: () => _zoomBy(-1),
               onLayersPressed: () =>
                   _camera.moveTo(widget.summary.center, 12.0),
+              onLocate: (point) => _camera.moveTo(point, 14),
             ),
           ),
           Positioned(

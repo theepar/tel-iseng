@@ -13,6 +13,8 @@ class LocationService extends ChangeNotifier {
   static const double minSpeedForHeading = 1.0;
   LocationAccess _access = LocationAccess.unknown;
   StreamSubscription<Position>? _sub;
+  Future<void>? _starting;
+  int _generation = 0;
 
   LatLng? get position => _position;
 
@@ -50,12 +52,20 @@ class LocationService extends ChangeNotifier {
     }
   }
 
-  Future<void> start() async {
-    if (_access != LocationAccess.granted) return;
+  Future<void> start() {
+    if (!granted || (_sub != null && _position != null)) return Future.value();
+    final generation = _generation;
+    return _starting ??= _start(generation).whenComplete(() {
+      if (generation == _generation) _starting = null;
+    });
+  }
+
+  Future<void> _start(int generation) async {
     try {
       if (!kIsWeb) {
         final last = await Geolocator.getLastKnownPosition();
-        if (last != null) _update(last);
+        if (generation != _generation) return;
+        if (last != null && _position == null) _update(last);
       }
       final now = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -63,16 +73,34 @@ class LocationService extends ChangeNotifier {
           timeLimit: Duration(seconds: 15),
         ),
       );
+      if (generation != _generation) return;
       _update(now);
     } catch (e) {
       debugPrint('location fix failed: $e');
     }
-    _sub ??= Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 25,
-      ),
-    ).listen(_update, onError: (Object e) => debugPrint('location stream: $e'));
+    if (generation != _generation) return;
+    try {
+      _sub ??=
+          Geolocator.getPositionStream(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 10,
+            ),
+          ).listen((position) {
+            if (generation == _generation) _update(position);
+          }, onError: (Object e) => debugPrint('location stream: $e'));
+    } catch (e) {
+      debugPrint('location stream failed to start: $e');
+    }
+  }
+
+  void stop() {
+    _generation++;
+    _starting = null;
+    unawaited(_sub?.cancel());
+    _sub = null;
+    _position = null;
+    _heading = null;
   }
 
   Future<bool> openSettings() => Geolocator.openAppSettings();
@@ -91,6 +119,7 @@ class LocationService extends ChangeNotifier {
   LocationAccess _setAccess(LocationAccess a) {
     if (a != _access) {
       _access = a;
+      if (!granted) stop();
       notifyListeners();
     }
     return a;
@@ -106,7 +135,7 @@ class LocationService extends ChangeNotifier {
 
   @override
   void dispose() {
-    _sub?.cancel();
+    stop();
     super.dispose();
   }
 }

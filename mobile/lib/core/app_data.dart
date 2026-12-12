@@ -175,15 +175,12 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(
       push.start(regionSlug: sync.regionSlug, onWake: _refreshAfterPush),
     );
-    await notifications.requestPermission();
     final access = await location.refreshAccess();
-    if (useGps) {
-      if (access == LocationAccess.granted) {
-        await location.start();
-      } else if (access == LocationAccess.denied ||
-          access == LocationAccess.unknown) {
-        await location.request();
-      }
+    if (useGps && access == LocationAccess.granted) unawaited(location.start());
+    await notifications.requestPermission();
+    if (useGps &&
+        (access == LocationAccess.denied || access == LocationAccess.unknown)) {
+      unawaited(location.request());
     }
     await refresh();
   }
@@ -193,7 +190,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       refresh();
       location.refreshAccess().then((a) {
-        if (a == LocationAccess.granted) location.start();
+        if (useGps && a == LocationAccess.granted) unawaited(location.start());
       });
     }
   }
@@ -248,6 +245,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       } else if (access == LocationAccess.serviceOff) {
         await location.openLocationSettings();
       }
+    } else {
+      location.stop();
     }
     _rebuild();
     notifyListeners();

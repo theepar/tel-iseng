@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
+import '../../../shared/widgets/device_location_layer.dart';
 import '../../../core/utils/format.dart';
 import '../data/evac_tracker.dart';
 import 'route_advice_sheet.dart';
@@ -186,29 +187,9 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                       ),
                     ),
                   ),
-                if (gps != null &&
-                    hasActiveEvac &&
-                    _selectedFilter == EvacuationFilter.safeDistance)
-                  Marker(
-                    point: gps,
-                    width: 26,
-                    height: 26,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBlue,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: AppColors.shadow,
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                else if (hasActiveEvac && selected.shelterPoint != null)
+                if (hasActiveEvac &&
+                    _selectedFilter != EvacuationFilter.safeDistance &&
+                    selected.shelterPoint != null)
                   Marker(
                     point: selected.shelterPoint!,
                     width: 38,
@@ -235,6 +216,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                   ),
               ],
             ),
+            const DeviceLocationLayer(),
           ],
         ),
         Positioned(
@@ -340,6 +322,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           right: 16,
           child: MapControls(
             mapController: _mapController,
+            onLocate: (point) => _camera.moveTo(point, 14),
             onZoomIn: () => _zoomBy(1),
             onZoomOut: () => _zoomBy(-1),
             onLayersPressed: () => showHazardLayerSheet(

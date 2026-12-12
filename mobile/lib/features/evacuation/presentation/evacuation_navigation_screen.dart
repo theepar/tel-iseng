@@ -9,6 +9,7 @@ import '../../hazard/models/hazard_summary.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/map_compass.dart';
+import '../../../shared/widgets/device_location_layer.dart';
 
 class _NavStep {
   const _NavStep({
@@ -386,16 +387,11 @@ class _EmbeddedRouteMap extends StatelessWidget {
                       point: activePoint,
                       width: 22,
                       height: 22,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryBlue,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3),
-                        ),
-                      ),
+                      child: const Icon(Icons.flag, color: AppColors.iconRed),
                     ),
                   ],
                 ),
+                const DeviceLocationLayer(),
               ],
             ),
             Positioned(
@@ -774,16 +770,11 @@ class _FullScreenRouteMapState extends State<_FullScreenRouteMap>
                     point: widget.step.point,
                     width: 24,
                     height: 24,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBlue,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                      ),
-                    ),
+                    child: const Icon(Icons.flag, color: AppColors.iconRed),
                   ),
                 ],
               ),
+              const DeviceLocationLayer(),
             ],
           ),
           Positioned(

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../core/strings/app_strings.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import 'map_compass.dart';
+import 'device_location_layer.dart';
 
 class MapControls extends StatelessWidget {
   const MapControls({
@@ -13,19 +15,36 @@ class MapControls extends StatelessWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onLayersPressed,
+    required this.onLocate,
   });
 
   final MapController mapController;
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onLayersPressed;
+  final ValueChanged<LatLng> onLocate;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        MapCompass(mapController: mapController),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _MapControlButton(
+              icon: Icons.my_location,
+              semanticLabel: AppStrings.editorUseMyLocation,
+              onPressed: () async {
+                final point = await locateDevice(context);
+                if (context.mounted && point != null) onLocate(point);
+              },
+            ),
+            const SizedBox(width: 10),
+            MapCompass(mapController: mapController),
+          ],
+        ),
         const SizedBox(height: 10),
         _MapControlButton(
           icon: Icons.add,

@@ -9,6 +9,7 @@ import '../../hazard/presentation/hazard_info_card.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
+import '../../../shared/widgets/device_location_layer.dart';
 import '../../../core/motion/motion.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,6 +32,8 @@ class _HomeScreenState extends State<HomeScreen>
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
   HazardSummary? _selectedHazard = AppData.instance.latestHazard;
   bool _userDismissed = false;
+  bool _mapReady = false;
+  bool _centerOnFirstFix = true;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
@@ -51,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _onDataChanged() {
     if (!mounted) return;
+    _showFirstFix();
     setState(() {
       final current = _selectedHazard;
       if (current != null) {
@@ -65,12 +69,22 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _selectHazard(HazardSummary hazard) {
+    _centerOnFirstFix = false;
     setState(() => _selectedHazard = hazard);
     _camera.moveTo(hazard.center, 11.5);
   }
 
-  void _zoomBy(double delta) =>
-      _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
+  void _showFirstFix() {
+    final point = AppData.instance.gpsPosition;
+    if (!_mapReady || !_centerOnFirstFix || point == null) return;
+    _centerOnFirstFix = false;
+    _camera.moveTo(point, _mapController.camera.zoom);
+  }
+
+  void _zoomBy(double delta) {
+    _centerOnFirstFix = false;
+    _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
+  }
 
   void _openLayersSheet() {
     showHazardLayerSheet(
@@ -92,10 +106,18 @@ class _HomeScreenState extends State<HomeScreen>
           mapController: _mapController,
           options: MapOptions(
             interactionOptions: MapCompass.interactions,
-            initialCenter: AppData.instance.mapCenter,
+            initialCenter:
+                AppData.instance.gpsPosition ?? AppData.instance.mapCenter,
             initialZoom: _initialZoom,
             minZoom: _minZoom,
             maxZoom: _maxZoom,
+            onMapReady: () {
+              _mapReady = true;
+              _showFirstFix();
+            },
+            onPositionChanged: (_, byGesture) {
+              if (byGesture) _centerOnFirstFix = false;
+            },
             onTap: (_, _) {
               if (_selectedHazard != null) {
                 setState(() {
@@ -135,6 +157,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
               ],
             ),
+            const DeviceLocationLayer(),
           ],
         ),
         Positioned(
@@ -160,6 +183,7 @@ class _HomeScreenState extends State<HomeScreen>
             onZoomIn: () => _zoomBy(1),
             onZoomOut: () => _zoomBy(-1),
             onLayersPressed: _openLayersSheet,
+            onLocate: (point) => _camera.moveTo(point, 14),
           ),
         ),
         if (selectedHazard != null)

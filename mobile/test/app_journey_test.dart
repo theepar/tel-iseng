@@ -19,6 +19,7 @@ void main() {
     await tester.pumpWidget(const TelIsengApp());
 
     expect(find.text(AppStrings.osmAttribution), findsOneWidget);
+    expect(find.bySemanticsLabel(AppStrings.deviceLocationLabel), findsOneWidget);
 
     // Initially shows the latest hazard card (Gunung Merapi)
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
@@ -77,7 +78,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(AppStrings.navEvacuation));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(AppStrings.deviceLocationLabel), findsOneWidget);
     expect(find.text(AppStrings.evacuationShelterCardTitle), findsOneWidget);
     expect(find.text(AppStrings.evacuationStartButton), findsOneWidget);
     expect(find.text('93 mnt'), findsOneWidget);
