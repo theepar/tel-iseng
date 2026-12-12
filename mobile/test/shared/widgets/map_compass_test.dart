@@ -15,12 +15,6 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final methods = <String>[];
-    Finder option(String label) => find.ancestor(
-      of: find.text(label),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is CheckedPopupMenuItem,
-      ),
-    );
     messenger.setMockMethodCallHandler(channel, (call) async {
       methods.add(call.method);
       return null;
@@ -54,9 +48,8 @@ void main() {
 
     expect(controller.camera.rotation, 0);
     expect(methods, isEmpty);
-    await tester.tap(find.byTooltip(AppStrings.mapNorthUp));
-    await tester.pumpAndSettle();
-    await tester.tap(option(AppStrings.mapFollowHeading));
+    expect(find.byType(PopupMenuButton), findsNothing);
+    await tester.tap(find.byType(MapCompass));
     await tester.pumpAndSettle();
     expect(methods, ['listen']);
 
@@ -69,9 +62,11 @@ void main() {
     expect(controller.camera.rotation % 360, 270);
     expect(controller.camera.center, const LatLng(-7.6, 110.4));
 
-    await tester.tap(find.byTooltip('${AppStrings.mapFollowHeading} · 90°'));
-    await tester.pumpAndSettle();
-    await tester.tap(option(AppStrings.mapNorthUp));
+    expect(
+      find.bySemanticsLabel('${AppStrings.mapFollowHeading} · 90°'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(MapCompass));
     await tester.pumpAndSettle();
     expect(controller.camera.rotation, 0);
     expect(methods, ['listen', 'cancel']);

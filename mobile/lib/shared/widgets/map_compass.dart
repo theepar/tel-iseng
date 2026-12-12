@@ -59,8 +59,11 @@ class _MapCompassState extends State<MapCompass> {
     }
   }
 
-  void _select(_MapOrientation mode) {
-    if (mode == _mode) return;
+  void _toggle() {
+    final mode = _follow
+        ? _MapOrientation.northUp
+        : _MapOrientation.followHeading;
+    if (mode == _MapOrientation.followHeading && !_supported) return;
     setState(() {
       _mode = mode;
       _unavailable = false;
@@ -105,34 +108,15 @@ class _MapCompassState extends State<MapCompass> {
     return Semantics(
       label: label,
       button: true,
+      onTap: _toggle,
       child: Material(
         color: AppColors.surfaceWhite,
         shape: const CircleBorder(),
         elevation: 3,
         shadowColor: AppColors.shadow,
-        child: PopupMenuButton<_MapOrientation>(
-          tooltip: label,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          onSelected: _select,
-          itemBuilder: (_) => [
-            CheckedPopupMenuItem(
-              value: _MapOrientation.northUp,
-              checked: !_follow,
-              child: const Text(AppStrings.mapNorthUp),
-            ),
-            CheckedPopupMenuItem(
-              value: _MapOrientation.followHeading,
-              checked: _follow,
-              enabled: _supported,
-              child: Text(
-                _supported
-                    ? AppStrings.mapFollowHeading
-                    : AppStrings.mapCompassUnavailable,
-              ),
-            ),
-          ],
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: _toggle,
           child: ExcludeSemantics(
             child: SizedBox.square(
               dimension: 56,
