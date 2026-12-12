@@ -21,8 +21,8 @@ abstract final class AppStrings {
       'Pilih satu jenis bencana. Ketuk lagi untuk menampilkan semua jenis.';
   static const String layerPeriodTitle = 'Waktu Kejadian';
   static const String layerPeriodSubtitle =
-      'Normalnya semua waktu tampil. Ketuk lagi untuk kembali ke semua.';
-  static const String periodToday = 'Hari ini';
+      'Status gunung api selalu tampil. Ketuk lagi untuk semua waktu.';
+  static const String periodToday = '24 jam';
   static const String periodWeek = 'Minggu ini';
   static const String periodMonth = 'Bulan ini';
   static const String layerEarthquake = 'Gempa Bumi';
@@ -43,11 +43,9 @@ abstract final class AppStrings {
       'Dalam bahaya, telepon 115.';
   static const String sosHoldButton = 'Tahan 2 Detik untuk SOS';
   static const String sosHolding = 'Menahan...';
-  static const String sosCountdownTitle =
-      'SOS akan dicatat dalam';
+  static const String sosCountdownTitle = 'SOS akan dicatat dalam';
   static const String sosCancel = 'Batalkan';
-  static const String sosSentTitle =
-      'Bantuan Belum Dipanggil';
+  static const String sosSentTitle = 'Bantuan Belum Dipanggil';
   static const String sosSentDesc =
       'SOS hanya dicatat sebagai hitungan, tanpa nama atau lokasi Anda. '
       'Jika sedang offline, dikirim saat ada internet. '

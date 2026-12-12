@@ -4,6 +4,8 @@ import '../../../core/models/models.dart';
 
 enum HazardKind { volcano, earthquake, landslide, tsunami }
 
+const currentHazardWindow = Duration(hours: 24);
+
 class HazardSummary {
   const HazardSummary({
     required this.name,
@@ -39,6 +41,10 @@ class HazardSummary {
   final String distanceValue;
   final HazardKind kind;
   final int occurredMinutesAgo;
+
+  bool get isCurrent =>
+      kind == HazardKind.volcano ||
+      occurredMinutesAgo < currentHazardWindow.inMinutes;
   final bool requiresEvacuation;
   final double safeRadiusKm;
   final LatLng? shelterPoint;

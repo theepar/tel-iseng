@@ -478,7 +478,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   HazardSummary? get latestHazard {
-    final list = hazards;
+    final list = hazards.where((h) => h.isCurrent).toList();
     if (list.isEmpty) return null;
     return ([
           ...list,

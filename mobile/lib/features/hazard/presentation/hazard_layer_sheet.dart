@@ -16,10 +16,12 @@ const _unknownAgo = 1 << 20;
 bool minutesInPeriod(int minutesAgo, HazardPeriod period, DateTime now) {
   if (period == HazardPeriod.all) return true;
   if (minutesAgo >= _unknownAgo) return false;
+  if (period == HazardPeriod.today) {
+    return minutesAgo < currentHazardWindow.inMinutes;
+  }
   final midnight = DateTime(now.year, now.month, now.day);
   final start = switch (period) {
-    HazardPeriod.all => midnight,
-    HazardPeriod.today => midnight,
+    HazardPeriod.all || HazardPeriod.today => midnight,
     HazardPeriod.week => midnight.subtract(Duration(days: now.weekday - 1)),
     HazardPeriod.month => DateTime(now.year, now.month),
   };
@@ -40,7 +42,9 @@ List<HazardSummary> filterHazardsByLayer(
       HazardLayerFilter.landslide => hazard.kind == HazardKind.landslide,
       HazardLayerFilter.tsunami => hazard.kind == HazardKind.tsunami,
     };
-    return kindMatch && minutesInPeriod(hazard.occurredMinutesAgo, period, at);
+    return kindMatch &&
+        (hazard.kind == HazardKind.volcano ||
+            minutesInPeriod(hazard.occurredMinutesAgo, period, at));
   }).toList();
 }
 

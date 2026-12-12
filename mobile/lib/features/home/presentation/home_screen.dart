@@ -45,7 +45,7 @@ class _HomeScreenState extends State<HomeScreen>
   );
 
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
-  HazardPeriod _selectedPeriod = HazardPeriod.all;
+  HazardPeriod _selectedPeriod = HazardPeriod.today;
   HazardSummary? _selectedHazard = AppData.instance.latestHazard;
   bool _userDismissed = false;
   bool _pointSelected = false;

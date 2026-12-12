@@ -110,7 +110,9 @@ bool magmaKindVisible(
 };
 
 bool magmaPointInPeriod(MagmaPoint p, HazardPeriod period, {DateTime? now}) {
-  if (period == HazardPeriod.all) return true;
+  if (period == HazardPeriod.all || p.kind == MagmaPointKind.volcano) {
+    return true;
+  }
   final at = parseMagmaTime(p.datetime);
   if (at == null) return false;
   final clock = now ?? DateTime.now();

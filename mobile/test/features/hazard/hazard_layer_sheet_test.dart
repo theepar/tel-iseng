@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:tel_iseng/features/hazard/data/magma_map.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
 import 'package:tel_iseng/features/hazard/presentation/hazard_layer_sheet.dart';
 
@@ -99,7 +101,7 @@ void main() {
     ]);
   });
 
-  test('periods follow the calendar day, week and month', () {
+  test('periods follow the last 24 hours, the week and the month', () {
     final now = DateTime(2026, 12, 16, 10, 30);
     const unknown = 1 << 20;
 
@@ -107,8 +109,8 @@ void main() {
     expect(minutesInPeriod(unknown, HazardPeriod.today, now), isFalse);
 
     expect(minutesInPeriod(30, HazardPeriod.today, now), isTrue);
-    expect(minutesInPeriod(630, HazardPeriod.today, now), isTrue);
-    expect(minutesInPeriod(631, HazardPeriod.today, now), isFalse);
+    expect(minutesInPeriod(1439, HazardPeriod.today, now), isTrue);
+    expect(minutesInPeriod(1440, HazardPeriod.today, now), isFalse);
 
     final sinceMonday = now.difference(DateTime(2026, 12, 14)).inMinutes;
     expect(minutesInPeriod(sinceMonday, HazardPeriod.week, now), isTrue);
@@ -117,5 +119,32 @@ void main() {
     final sinceFirst = now.difference(DateTime(2026, 12)).inMinutes;
     expect(minutesInPeriod(sinceFirst, HazardPeriod.month, now), isTrue);
     expect(minutesInPeriod(sinceFirst + 1, HazardPeriod.month, now), isFalse);
+  });
+
+  test('volcano status is never hidden by a time period', () {
+    final now = DateTime.utc(2026, 12, 13, 12);
+    MagmaPoint point(MagmaPointKind kind) => MagmaPoint(
+      kind,
+      const LatLng(-7.5, 110.4),
+      'p',
+      datetime: '2020-11-05',
+    );
+
+    expect(
+      magmaPointInPeriod(
+        point(MagmaPointKind.volcano),
+        HazardPeriod.today,
+        now: now,
+      ),
+      isTrue,
+    );
+    expect(
+      magmaPointInPeriod(
+        point(MagmaPointKind.earthquake),
+        HazardPeriod.today,
+        now: now,
+      ),
+      isFalse,
+    );
   });
 }
