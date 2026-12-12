@@ -11,8 +11,6 @@ class TelIsengBottomNav extends StatelessWidget {
   static const _logoTop = -18.0;
   static const _logoPadding = 5.0;
   static const logoSize = 60.0;
-  static const logoCenterFromBottom =
-      _barHeight - _logoTop - _logoPadding - logoSize / 2;
 
   const TelIsengBottomNav({
     super.key,
