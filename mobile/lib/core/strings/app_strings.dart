@@ -91,6 +91,7 @@ abstract final class AppStrings {
   static const String poskoOpenLabel = 'Buka';
   static const String poskoClosedLabel = 'Ditutup';
   static const String poskoNeedsLabel = 'Kebutuhan';
+  static const String poskoOpenForum = 'Buka forum';
   static const String poskoMessagesSuffix = 'pesan';
   static const String poskoEditNeeds = 'Ubah kebutuhan';
   static const String poskoClose = 'Tutup posko';
@@ -158,6 +159,24 @@ abstract final class AppStrings {
   static const String forumLoadFailed =
       'Gagal memuat pesan. Tarik untuk mencoba lagi.';
   static const String forumRetry = 'Coba lagi';
+  static const String forumReply = 'Balas';
+  static const String forumReplyCancel = 'Batal membalas';
+  static const String forumChangeName = 'Ganti nama saya';
+  static const String forumMembers = 'Orang di forum ini';
+  static const String forumNoMembers = 'Belum ada yang menulis di forum ini.';
+  static const String forumShareLocation = 'Bagikan lokasi saya';
+  static const String forumShareWarning =
+      'Forum ini publik: siapa pun yang ikut bisa melihat lokasimu. Hilang 6 jam setelah diperbarui.';
+  static const String forumLocationsHidden =
+      'Kirim pesan atau bagikan lokasimu untuk melihat lokasi anggota lain.';
+  static const String forumNoPosition =
+      'Lokasi belum didapat. Aktifkan GPS dan izin lokasi.';
+  static const String forumYou = 'Anda';
+  static const String forumLastSeen = 'Aktif';
+  static const String forumLocatedAt = 'Lokasi';
+  static const String forumFromYou = 'dari Anda';
+  static const String forumOpenMaps = 'Buka di Google Maps';
+  static const String forumMapsFailed = 'Google Maps tidak bisa dibuka.';
 
   static const String cancel = 'Batal';
   static const String save = 'Simpan';

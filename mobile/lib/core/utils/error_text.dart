@@ -17,7 +17,7 @@ String apiErrorText(Object error) {
 
 List<String> splitNeeds(String needs) => needs
     .split(RegExp(r'[,;\n]'))
-    .map((e) => e.trim())
+    .map((e) => e.trim().replaceFirst(RegExp(r'^[-•*]+\s*'), ''))
     .where((e) => e.isNotEmpty)
     .toList();
 

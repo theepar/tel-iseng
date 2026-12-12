@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
+import '../../../core/models/models.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/data/magma_map.dart';
 import '../../hazard/models/hazard_summary.dart';
@@ -9,6 +11,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../hazard/presentation/hazard_pin.dart';
+import '../../posko/presentation/posko_forum_screen.dart';
+import '../../posko/presentation/posko_map_layer.dart';
 import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
@@ -35,6 +39,8 @@ class _HomeScreenState extends State<HomeScreen>
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
   HazardSummary? _selectedHazard = AppData.instance.latestHazard;
   bool _userDismissed = false;
+  bool _pointSelected = false;
+  PoskoForum? _selectedPosko;
   bool _mapReady = false;
   bool _centerOnFirstFix = true;
 
@@ -60,12 +66,14 @@ class _HomeScreenState extends State<HomeScreen>
     _showFirstFix();
     setState(() {
       final current = _selectedHazard;
-      if (current != null) {
+      if (current != null && !_pointSelected) {
         _selectedHazard = AppData.instance.hazards
             .where((h) => h.name == current.name)
             .firstOrNull;
       }
-      if (_selectedHazard == null && !_userDismissed) {
+      if (_selectedHazard == null &&
+          _selectedPosko == null &&
+          !_userDismissed) {
         _selectedHazard = AppData.instance.latestHazard;
       }
     });
@@ -73,8 +81,46 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _selectHazard(HazardSummary hazard) {
     _centerOnFirstFix = false;
-    setState(() => _selectedHazard = hazard);
+    setState(() {
+      _pointSelected = false;
+      _selectedPosko = null;
+      _selectedHazard = hazard;
+    });
     _camera.moveTo(hazard.center, 11.5);
+  }
+
+  void _selectPoint(MagmaPoint point) {
+    _centerOnFirstFix = false;
+    setState(() {
+      _pointSelected = true;
+      _selectedPosko = null;
+      _selectedHazard = AppData.instance.magmaSummary(point);
+    });
+    _camera.moveTo(point.point, _mapController.camera.zoom);
+  }
+
+  void _selectPosko(PoskoForum forum) {
+    _centerOnFirstFix = false;
+    setState(() {
+      _selectedHazard = null;
+      _userDismissed = true;
+      _selectedPosko = forum;
+    });
+    _camera.moveTo(forum.point, _mapController.camera.zoom);
+  }
+
+  void _openForum(PoskoForum forum) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PoskoForumScreen(
+          forumId: forum.id,
+          title: forum.name,
+          subtitle: forum.address,
+          needs: forum.needs,
+          closed: !forum.open,
+        ),
+      ),
+    );
   }
 
   void _showFirstFix() {
@@ -90,9 +136,10 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _dismissCard() {
-    if (_selectedHazard == null) return;
+    if (_selectedHazard == null && _selectedPosko == null) return;
     setState(() {
       _selectedHazard = null;
+      _selectedPosko = null;
       _userDismissed = true;
     });
   }
@@ -110,6 +157,8 @@ class _HomeScreenState extends State<HomeScreen>
     final topPadding = MediaQuery.paddingOf(context).top;
     final visibleHazards = filterHazardsByLayer(_selectedLayer);
     final selectedHazard = _selectedHazard;
+    final selectedPosko = _selectedPosko;
+    final gps = AppData.instance.gpsPosition;
 
     return Stack(
       children: [
@@ -138,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen>
               tileProvider: _tileProvider,
             ),
             MagmaCoverageLayer(filter: _selectedLayer),
-            MagmaMapLayer(filter: _selectedLayer),
+            MagmaMapLayer(filter: _selectedLayer, onSelect: _selectPoint),
             MarkerLayer(
               rotate: true,
               markers: [
@@ -162,6 +211,11 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
               ],
+            ),
+            PoskoMapLayer(
+              forums: AppData.instance.poskoForums,
+              selectedId: selectedPosko?.id,
+              onSelect: _selectPosko,
             ),
             const DeviceLocationLayer(),
           ],
@@ -197,7 +251,24 @@ class _HomeScreenState extends State<HomeScreen>
           right: 16,
           bottom: 18,
           child: MapCardTransition(
-            child: selectedHazard == null
+            child: selectedPosko != null
+                ? MapCardDrag(
+                    key: ValueKey(selectedPosko.id),
+                    onDismiss: _dismissCard,
+                    child: PoskoPeekCard(
+                      forum: selectedPosko,
+                      distanceKm: gps == null
+                          ? null
+                          : const Distance().as(
+                                  LengthUnit.Meter,
+                                  gps,
+                                  selectedPosko.point,
+                                ) /
+                                1000.0,
+                      onOpen: () => _openForum(selectedPosko),
+                    ),
+                  )
+                : selectedHazard == null
                 ? null
                 : HazardInfoCard(
                     key: ValueKey((selectedHazard.name, selectedHazard.center)),
