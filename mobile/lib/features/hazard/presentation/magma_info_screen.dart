@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/motion/motion.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/error_text.dart';
@@ -132,7 +133,12 @@ class _SectionListState extends State<_SectionList>
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
         itemCount: groups.length + 1,
         itemBuilder: (context, i) {
-          if (i > 0) return _card(context, groups[i - 1]);
+          if (i > 0) {
+            return Reveal(
+              delay: Duration(milliseconds: 45 * (i - 1).clamp(0, 6)),
+              child: _card(context, groups[i - 1]),
+            );
+          }
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Column(
@@ -173,13 +179,7 @@ Widget _card(BuildContext context, List<MagmaItem> items) {
     MagmaKind.report => MagmaReportCard(item: item),
     MagmaKind.press => MagmaPressCard(
       item: item,
-      onRead: item.route.isEmpty
-          ? null
-          : () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => PressReleaseScreen(item: item),
-              ),
-            ),
+      onRead: item.route.isEmpty ? null : () => openPressRelease(context, item),
     ),
     MagmaKind.cctv => MagmaCctvCard(item: item),
     MagmaKind.seismogram => MagmaSeismogramCard(item: item),
@@ -194,84 +194,4 @@ List<List<MagmaItem>> _groups(List<MagmaItem> items) {
     for (final item in items)
       if (item.kind != MagmaKind.levels) [item],
   ];
-}
-
-class PressReleaseScreen extends StatefulWidget {
-  const PressReleaseScreen({super.key, required this.item, this.load});
-
-  final MagmaItem item;
-  final Future<String> Function(String route)? load;
-
-  @override
-  State<PressReleaseScreen> createState() => _PressReleaseScreenState();
-}
-
-class _PressReleaseScreenState extends State<PressReleaseScreen> {
-  late Future<String> _text = _load();
-
-  Future<String> _load() => (widget.load ?? fetchPressText)(widget.item.route);
-
-  @override
-  Widget build(BuildContext context) {
-    final item = widget.item;
-    return Scaffold(
-      backgroundColor: AppColors.surfaceWhite,
-      appBar: AppBar(
-        backgroundColor: AppColors.surfaceWhite,
-        surfaceTintColor: Colors.transparent,
-        title: const Text(AppStrings.magmaPressTab),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
-        children: [
-          Text(
-            item.title,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            item.subtitle,
-            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 14),
-          FutureBuilder<String>(
-            future: _text,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                return Column(
-                  children: [
-                    Text(apiErrorText(snapshot.error!)),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _text = _load();
-                      }),
-                      child: const Text(AppStrings.forumRetry),
-                    ),
-                  ],
-                );
-              }
-              final text = snapshot.data ?? '';
-              return SelectableText(
-                text.isEmpty ? AppStrings.magmaEmpty : text,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: AppColors.textSecondary,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          const MagmaAttribution(),
-        ],
-      ),
-    );
-  }
 }

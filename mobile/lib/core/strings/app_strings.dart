@@ -132,6 +132,9 @@ abstract final class AppStrings {
   static const String magmaEmpty = 'Belum ada data.';
   static const String magmaOpenSource = 'Buka sumber';
   static const String magmaRead = 'Baca';
+  static const String magmaViewDetail = 'Lihat detail';
+  static const String magmaDetailMessage = 'Isi laporan';
+  static const String magmaImageHint = 'Ketuk dua kali untuk memperbesar';
   static const String magmaLinkCopied = 'Tautan disalin.';
   static const String poskoOpenForum = 'Buka forum';
   static const String poskoMessagesSuffix = 'pesan';

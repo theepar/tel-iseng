@@ -308,18 +308,31 @@ class VerticalDragFeedback extends StatelessWidget {
 }
 
 class Reveal extends StatelessWidget {
-  const Reveal({super.key, required this.child, this.offset = 14});
+  const Reveal({
+    super.key,
+    required this.child,
+    this.offset = 14,
+    this.delay = Duration.zero,
+  });
 
   final Widget child;
   final double offset;
+  final Duration delay;
+
+  static const Duration _base = Duration(milliseconds: 260);
 
   @override
   Widget build(BuildContext context) {
     if (!Motion.instance.enabled) return child;
+    final total = _base + delay;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
+      duration: total,
+      curve: Interval(
+        delay.inMilliseconds / total.inMilliseconds,
+        1,
+        curve: Curves.easeOutCubic,
+      ),
       child: child,
       builder: (context, t, child) => Opacity(
         opacity: t,

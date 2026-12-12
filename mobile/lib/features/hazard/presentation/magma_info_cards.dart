@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/motion/motion.dart';
 import '../../../core/platform/maps_launcher.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/error_text.dart';
+import '../../../shared/widgets/magma_attribution.dart';
 import '../data/magma_feed.dart';
 import '../data/magma_map.dart';
+
+part 'magma_detail_screens.dart';
 
 const _ink = AppColors.textPrimary;
 const _soft = AppColors.textSecondary;
@@ -42,32 +47,36 @@ class MagmaPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _line),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D0F172A),
-            blurRadius: 14,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: accent == null
-                  ? null
-                  : Border(left: BorderSide(color: accent!, width: 5)),
+    return Pressable(
+      enabled: onTap != null,
+      scale: 0.985,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceWhite,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _line),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0D0F172A),
+              blurRadius: 14,
+              offset: Offset(0, 4),
             ),
-            child: Padding(padding: padding, child: child),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: accent == null
+                    ? null
+                    : Border(left: BorderSide(color: accent!, width: 5)),
+              ),
+              child: Padding(padding: padding, child: child),
+            ),
           ),
         ),
       ),
@@ -164,6 +173,24 @@ class _SourceButton extends StatelessWidget {
   }
 }
 
+class _CountUp extends StatelessWidget {
+  const _CountUp({required this.value, required this.style});
+
+  final int value;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Motion.instance.enabled) return Text('$value', style: style);
+    return TweenAnimationBuilder<int>(
+      tween: IntTween(begin: 0, end: value),
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+      builder: (context, n, _) => Text('$n', style: style),
+    );
+  }
+}
+
 class MagmaLevelsCard extends StatefulWidget {
   const MagmaLevelsCard({super.key, required this.items});
 
@@ -197,20 +224,44 @@ class _MagmaLevelsCardState extends State<MagmaLevelsCard> {
             style: const TextStyle(fontSize: 12.5, color: _muted),
           ),
           const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              height: 14,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final r in rows)
-                    if (r.count > 0)
-                      Expanded(
-                        flex: r.count,
-                        child: ColoredBox(color: magmaLevelColor(r.level)),
-                      ),
-                ],
+          LayoutBuilder(
+            builder: (context, box) => TweenAnimationBuilder<double>(
+              tween: Tween(begin: Motion.instance.enabled ? 0 : 1, end: 1),
+              duration: Motion.d(const Duration(milliseconds: 700)),
+              curve: Curves.easeOutCubic,
+              builder: (context, t, child) => ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: t,
+                  child: child,
+                ),
+              ),
+              child: SizedBox(
+                width: box.maxWidth,
+                height: 14,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final r in rows)
+                      if (r.count > 0)
+                        Expanded(
+                          flex: r.count,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() => _open = r.level),
+                            child: AnimatedContainer(
+                              duration: Motion.selectionDuration,
+                              color: magmaLevelColor(r.level).withValues(
+                                alpha: _open == 0 || _open == r.level
+                                    ? 1
+                                    : 0.35,
+                              ),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -246,8 +297,8 @@ class _MagmaLevelsCardState extends State<MagmaLevelsCard> {
                     ),
                   ),
                 ),
-                Text(
-                  '${item.count}',
+                _CountUp(
+                  value: item.count,
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -255,29 +306,40 @@ class _MagmaLevelsCardState extends State<MagmaLevelsCard> {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Icon(
-                  open ? Icons.expand_less : Icons.expand_more,
-                  color: _muted,
+                AnimatedRotation(
+                  turns: open ? 0.5 : 0,
+                  duration: Motion.selectionDuration,
+                  curve: Curves.easeOutCubic,
+                  child: const Icon(Icons.expand_more, color: _muted),
                 ),
               ],
             ),
           ),
         ),
-        if (open)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final name in item.names)
-                    _Chip(label: name, color: magmaLevelColor(item.level)),
-                ],
-              ),
-            ),
-          ),
+        AnimatedSize(
+          duration: Motion.d(const Duration(milliseconds: 260)),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: open
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final name in item.names)
+                          _Chip(
+                            label: name,
+                            color: magmaLevelColor(item.level),
+                          ),
+                      ],
+                    ),
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
       ],
     );
   }
@@ -334,14 +396,17 @@ class MagmaStatsCard extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 20),
           FittedBox(
-            child: Text(
-              value,
-              style: const TextStyle(
+            child: () {
+              const style = TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w900,
                 color: _ink,
-              ),
-            ),
+              );
+              final n = int.tryParse(value);
+              return n == null
+                  ? Text(value, style: style)
+                  : _CountUp(value: n, style: style);
+            }(),
           ),
           FittedBox(
             child: Text(
@@ -360,7 +425,7 @@ class MagmaHighlightCard extends StatelessWidget {
 
   final MagmaItem item;
 
-  (IconData, Color) get _style => switch (item.badge) {
+  static (IconData, Color) styleOf(String badge) => switch (badge) {
     'lapsus' => (Icons.campaign, const Color(0xFFDC2626)),
     'gerakan-tanah' => (Icons.landslide, const Color(0xFFB45309)),
     _ => (Icons.travel_explore, const Color(0xFF7C3AED)),
@@ -368,20 +433,23 @@ class MagmaHighlightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = _style;
+    final (icon, color) = styleOf(item.badge);
     return MagmaPanel(
-      onTap: item.link.isEmpty ? null : () => openMagmaLink(context, item.link),
+      onTap: () => openMagmaDetail(context, item),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(13),
+          Hero(
+            tag: item,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: color),
             ),
-            child: Icon(icon, color: color),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -416,8 +484,7 @@ class MagmaHighlightCard extends StatelessWidget {
               ],
             ),
           ),
-          if (item.link.isNotEmpty)
-            const Icon(Icons.chevron_right, color: _muted),
+          const Icon(Icons.chevron_right, color: _muted),
         ],
       ),
     );
@@ -442,6 +509,7 @@ class MagmaVonaCard extends StatelessWidget {
     final color = codeColor(item.badge);
     return MagmaPanel(
       accent: color,
+      onTap: () => openMagmaDetail(context, item),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -470,10 +538,22 @@ class MagmaVonaCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               item.body,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13, height: 1.45, color: _soft),
             ),
           ],
-          if (item.link.isNotEmpty) _SourceButton(link: item.link),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              AppStrings.magmaViewDetail,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primaryBlue,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -492,12 +572,6 @@ class MagmaReportCard extends StatefulWidget {
 class _MagmaReportCardState extends State<MagmaReportCard> {
   bool _open = false;
 
-  static IconData _icon(String section) => switch (section) {
-    'Visual' => Icons.visibility_outlined,
-    'Kegempaan' => Icons.monitor_heart_outlined,
-    _ => Icons.shield_outlined,
-  };
-
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
@@ -508,72 +582,93 @@ class _MagmaReportCardState extends State<MagmaReportCard> {
       onTap: item.sections.isEmpty
           ? null
           : () => setState(() => _open = !_open),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _LevelBadge(level: item.level),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: _ink,
-                      ),
-                    ),
-                    Text(
-                      item.subtitle,
-                      style: const TextStyle(fontSize: 12, color: _muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          for (final (title, text) in shown) ...[
-            const SizedBox(height: 12),
+      child: AnimatedSize(
+        duration: Motion.d(const Duration(milliseconds: 260)),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
               children: [
-                Icon(_icon(title), size: 16, color: AppColors.primaryBlue),
-                const SizedBox(width: 6),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
+                _LevelBadge(level: item.level),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: _ink,
+                        ),
+                      ),
+                      Text(
+                        item.subtitle,
+                        style: const TextStyle(fontSize: 12, color: _muted),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              text,
-              maxLines: _open ? null : 3,
-              overflow: _open ? null : TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, height: 1.45, color: _soft),
-            ),
-          ],
-          if (item.sections.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                _open ? 'Tutup' : 'Baca selengkapnya',
+            for (final (title, text) in shown) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(
+                    _sectionIcon(title),
+                    size: 16,
+                    color: AppColors.primaryBlue,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                text,
+                maxLines: _open ? null : 3,
+                overflow: _open ? null : TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryBlue,
+                  height: 1.45,
+                  color: _soft,
                 ),
               ),
-            ),
-          if (_open && item.link.isNotEmpty) _SourceButton(link: item.link),
-        ],
+            ],
+            if (item.sections.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  _open ? 'Tutup' : 'Baca selengkapnya',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryBlue,
+                  ),
+                ),
+              ),
+            if (_open)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => openMagmaDetail(context, item),
+                  icon: const Icon(Icons.article_outlined, size: 16),
+                  label: const Text(AppStrings.magmaViewDetail),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -606,46 +701,6 @@ class _NetworkPicture extends StatelessWidget {
   }
 }
 
-void _zoom(BuildContext context, String url, String title) {
-  showDialog<void>(
-    context: context,
-    builder: (context) => Dialog.fullscreen(
-      backgroundColor: Colors.black,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: AppStrings.close,
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, color: Colors.white),
-                ),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-              ],
-            ),
-            Expanded(
-              child: InteractiveViewer(
-                maxScale: 6,
-                child: Center(
-                  child: _NetworkPicture(url: url, fit: BoxFit.contain),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 class MagmaCctvCard extends StatelessWidget {
   const MagmaCctvCard({super.key, required this.item});
 
@@ -655,15 +710,16 @@ class MagmaCctvCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return MagmaPanel(
       padding: EdgeInsets.zero,
-      onTap: item.imageUrl.isEmpty
-          ? null
-          : () => _zoom(context, item.imageUrl, item.name),
+      onTap: item.imageUrl.isEmpty ? null : () => openMagmaImage(context, item),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: _NetworkPicture(url: item.imageUrl),
+          Hero(
+            tag: item,
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: _NetworkPicture(url: item.imageUrl),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
@@ -708,9 +764,7 @@ class MagmaSeismogramCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MagmaPanel(
-      onTap: item.imageUrl.isEmpty
-          ? null
-          : () => _zoom(context, item.imageUrl, item.name),
+      onTap: item.imageUrl.isEmpty ? null : () => openMagmaImage(context, item),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -734,9 +788,12 @@ class MagmaSeismogramCard extends StatelessWidget {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 170,
-              child: _NetworkPicture(url: item.imageUrl, fit: BoxFit.contain),
+            child: Hero(
+              tag: item,
+              child: SizedBox(
+                height: 170,
+                child: _NetworkPicture(url: item.imageUrl, fit: BoxFit.contain),
+              ),
             ),
           ),
         ],
@@ -762,9 +819,12 @@ class MagmaPressCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (item.imageUrl.isNotEmpty)
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: _NetworkPicture(url: item.imageUrl),
+            Hero(
+              tag: item,
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: _NetworkPicture(url: item.imageUrl),
+              ),
             ),
           Padding(
             padding: const EdgeInsets.all(14),
