@@ -6,12 +6,14 @@ import '../../../core/network/api_client.dart';
 import '../../../core/app_data.dart';
 import '../../../core/utils/error_text.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/utils/needs.dart';
 import '../../../core/models/models.dart';
 import '../data/forum_service.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
 import 'forum_members_sheet.dart';
+import 'posko_info_sheet.dart';
 
 class PoskoForumScreen extends StatefulWidget {
   const PoskoForumScreen({
@@ -83,6 +85,12 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
   String _name = '';
   String _myTag = '';
   ForumQuote? _replyTo;
+  late String _needs =
+      _data.poskoForums
+          .where((f) => f.id == widget.forumId)
+          .firstOrNull
+          ?.needs ??
+      widget.needs;
 
   AppData get _data => AppData.instance;
 
@@ -348,6 +356,29 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
     }
   }
 
+  void _showInfo() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      backgroundColor: AppColors.surfaceWhite,
+      builder: (sheet) => PoskoInfoSheet(
+        forumId: widget.forumId,
+        title: widget.title,
+        address: widget.subtitle,
+        needs: _needs,
+        closed: _closed,
+        onNeedsChanged: (needs) {
+          if (mounted) setState(() => _needs = needs);
+        },
+        onMembers: () {
+          Navigator.of(sheet).pop();
+          _showMembers();
+        },
+      ),
+    );
+  }
+
   void _toast(String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
@@ -361,30 +392,30 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            if (widget.subtitle.isNotEmpty)
-              Text(
-                widget.subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textMuted,
+        title: InkWell(
+          onTap: _showInfo,
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-          ],
+                const Text(
+                  AppStrings.poskoInfoHint,
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
         ),
         actions: [
           IconButton(
@@ -397,7 +428,11 @@ class _PoskoForumScreenState extends State<PoskoForumScreen> {
       body: Column(
         children: [
           const _PublicNote(),
-          if (widget.needs.isNotEmpty) _NeedsStrip(needs: widget.needs),
+          if (_needs.isNotEmpty)
+            InkWell(
+              onTap: _showInfo,
+              child: _NeedsStrip(needs: _needs),
+            ),
           if (_closed) const _ClosedBanner(),
           Expanded(child: _body()),
           if (!_closed && _replyTo != null) _replyBar(_replyTo!),
@@ -605,19 +640,33 @@ class NeedChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final need = NeedItem.parse(label);
+    final color = need.done ? const Color(0xFF15803D) : const Color(0xFFB45309);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF4E6),
+        color: need.done ? const Color(0xFFDCFCE7) : const Color(0xFFFFF4E6),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFFB45309),
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (need.done) ...[
+            Icon(Icons.check, size: 13, color: color),
+            const SizedBox(width: 3),
+          ],
+          Flexible(
+            child: Text(
+              need.label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+                decoration: need.done ? TextDecoration.lineThrough : null,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

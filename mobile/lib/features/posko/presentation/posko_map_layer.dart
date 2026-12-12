@@ -4,8 +4,8 @@ import 'package:flutter_map/flutter_map.dart';
 import '../../../core/models/models.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/error_text.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/utils/needs.dart';
 
 const poskoMarkerColor = Color(0xFF15803D);
 
@@ -88,7 +88,10 @@ class PoskoPeekCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final distance = distanceKm;
-    final needs = splitNeeds(forum.needs).join(', ');
+    final needs = parseNeeds(forum.needs)
+        .where((n) => !n.done)
+        .map((n) => n.label)
+        .join(', ');
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(

@@ -113,6 +113,16 @@ abstract final class AppStrings {
   static const String shelterUnverified =
       'Titik usulan OpenStreetMap, belum diverifikasi petugas.';
   static const String shelterOpenFailed = 'Tidak bisa membuka peta.';
+  static const String poskoInfoHint = 'Ketuk untuk info posko';
+  static const String poskoDescription = 'Deskripsi';
+  static const String poskoNoDescription = 'Belum ada deskripsi.';
+  static const String poskoEditShort = 'Ubah';
+  static const String poskoNeedsDone = 'terpenuhi';
+  static const String poskoNeedAdd = 'Tambah kebutuhan';
+  static const String poskoNeedAddShort = 'Tambah';
+  static const String poskoNoNeeds = 'Belum ada kebutuhan.';
+  static const String poskoNeedsHint = 'Centang yang sudah terpenuhi.';
+  static const String poskoNeedsTooLong = 'Daftar kebutuhan terlalu panjang.';
   static const String magmaInfo = 'Info MAGMA';
   static const String magmaSummaryTab = 'Ringkasan';
   static const String magmaVonaTab = 'VONA';
