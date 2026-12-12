@@ -238,6 +238,7 @@ class ForumService {
     void connect() {
       if (stopped) return;
       final ch = WebSocketChannel.connect(socketUri(forumId, lastId));
+      ch.ready.ignore();
       channel = ch;
       void reconnect() {
         if (stopped) return;
@@ -290,7 +291,6 @@ class ForumService {
         },
         onError: (Object e) => debugPrint('forum socket: $e'),
         onDone: reconnect,
-        cancelOnError: true,
       );
     }
 

@@ -100,6 +100,30 @@ void main() {
     expect(forums.outbox.single['display_name'], 'Raisa-123');
   });
 
+  test('the live feed reconnects after a failed connection', () async {
+    var requests = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      requests++;
+      if (requests == 1) {
+        request.response.statusCode = HttpStatus.serviceUnavailable;
+        await request.response.close();
+        return;
+      }
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.listen((_) {});
+      socket.add(jsonEncode({'type': 'ready', 'more': false}));
+    });
+    final forums = service(baseUrl: 'http://127.0.0.1:${server.port}');
+    final event = await forums
+        .watch('x:1')
+        .first
+        .timeout(const Duration(seconds: 10));
+    expect(event.type, ForumEventType.ready);
+    expect(requests, 2);
+  });
+
   test('the live feed reports a new name', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
