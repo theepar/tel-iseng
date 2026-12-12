@@ -34,6 +34,10 @@ type forumPost struct {
 	ReplyTo     int64  `json:"reply_to"`
 }
 
+type forumName struct {
+	DisplayName string `json:"display_name"`
+}
+
 type forumPresence struct {
 	DisplayName string   `json:"display_name"`
 	Lat         *float64 `json:"lat"`
@@ -136,6 +140,23 @@ func (c Forums) Presence(w http.ResponseWriter, r *http.Request) {
 		err = c.Store.SetPresence(r.Context(), device, r.PathValue("id"), body.DisplayName, *body.Lat, *body.Lng)
 	}
 	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c Forums) Rename(w http.ResponseWriter, r *http.Request) {
+	device := auth.DeviceFrom(r.Context())
+	if !allowLimits(w, r, c.TrustProxy, c.PresenceLimit, c.PostIPLimit, device) {
+		return
+	}
+	var body forumName
+	if err := httpx.Decode(r, &body); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "bad_body", err.Error())
+		return
+	}
+	if err := c.Store.Rename(r.Context(), device, body.DisplayName); err != nil {
 		c.fail(w, err)
 		return
 	}

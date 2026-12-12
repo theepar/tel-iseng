@@ -156,6 +156,7 @@ func New(d Deps) http.Handler {
 	signed("POST /api/forums/{id}/messages", forumAPI.Post)
 	signed("GET /api/forums/{id}/members", forumAPI.Members)
 	signed("PUT /api/forums/{id}/presence", forumAPI.Presence)
+	signed("PUT /api/forums/name", forumAPI.Rename)
 
 	mux.HandleFunc("GET /api/regions/{slug}/hazard-check", communityAPI.HazardCheck)
 	signed("POST /api/regions/{slug}/poskos", communityAPI.Create)

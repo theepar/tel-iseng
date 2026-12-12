@@ -14,8 +14,18 @@ const (
 
 var ErrTooManySubscribers = errors.New("too_many_subscribers")
 
+type Event struct {
+	Message *Message
+	Rename  *Rename
+}
+
+type Rename struct {
+	Name string
+	IDs  []int64
+}
+
 type subscription struct {
-	ch chan Message
+	ch chan Event
 }
 
 type hub struct {
@@ -36,7 +46,7 @@ func (h *hub) subscribe(forumID string) (*subscription, error) {
 	if h.subs[forumID] == nil {
 		h.subs[forumID] = map[*subscription]struct{}{}
 	}
-	sub := &subscription{ch: make(chan Message, subscriberBuffer)}
+	sub := &subscription{ch: make(chan Event, subscriberBuffer)}
 	h.subs[forumID][sub] = struct{}{}
 	h.total++
 	return sub, nil
@@ -56,12 +66,12 @@ func (h *hub) drop(forumID string, sub *subscription) {
 	close(sub.ch)
 }
 
-func (h *hub) publish(forumID string, m Message) {
+func (h *hub) publish(forumID string, ev Event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for sub := range h.subs[forumID] {
 		select {
-		case sub.ch <- m:
+		case sub.ch <- ev:
 		default:
 			delete(h.subs[forumID], sub)
 			h.total--
@@ -74,7 +84,7 @@ func (h *hub) publish(forumID string, m Message) {
 }
 
 type Subscription struct {
-	C      <-chan Message
+	C      <-chan Event
 	cancel func()
 }
 

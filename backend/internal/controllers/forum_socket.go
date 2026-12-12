@@ -55,6 +55,8 @@ type socketEvent struct {
 	Type    string         `json:"type"`
 	Message *forum.Message `json:"message,omitempty"`
 	More    bool           `json:"more,omitempty"`
+	Name    string         `json:"name,omitempty"`
+	IDs     []int64        `json:"ids,omitempty"`
 }
 
 func (c Forums) Socket(w http.ResponseWriter, r *http.Request) {
@@ -158,12 +160,19 @@ func (c Forums) Socket(w http.ResponseWriter, r *http.Request) {
 	defer ticker.Stop()
 	for {
 		select {
-		case m, ok := <-sub.C:
+		case ev, ok := <-sub.C:
 			if !ok {
 				conn.Close(wsock.CloseTryLater)
 				return
 			}
-			if err := deliver(m); err != nil {
+			var err error
+			switch {
+			case ev.Message != nil:
+				err = deliver(*ev.Message)
+			case ev.Rename != nil:
+				err = send(socketEvent{Type: "renamed", Name: ev.Rename.Name, IDs: ev.Rename.IDs})
+			}
+			if err != nil {
 				return
 			}
 		case <-ticker.C:

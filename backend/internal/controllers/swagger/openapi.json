@@ -4118,6 +4118,124 @@
         "operationId": "get_api_forums_id_members"
       }
     },
+    "/api/forums/name": {
+      "put": {
+        "tags": [
+          "Forum Posko"
+        ],
+        "summary": "Ganti nama di semua pesan perangkat ini",
+        "description": "Nama baru berlaku untuk semua pesan forum dan titik lokasi milik perangkat ini, di semua forum. Pembaca yang sedang tersambung lewat WebSocket menerima `{\"type\":\"renamed\",\"name\":\"...\",\"ids\":[...]}`. Mengirim pesan dengan `display_name` baru juga mengganti nama di pesan lama.\n\nWajib bertanda tangan.\n\n**Batas:** 20 per menit per perangkat.",
+        "security": [
+          {
+            "DeviceID": [],
+            "Timestamp": [],
+            "Signature": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "display_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 24
+                  }
+                },
+                "required": [
+                  "display_name"
+                ]
+              },
+              "example": {
+                "display_name": "Budi"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Nama tersimpan."
+          },
+          "400": {
+            "description": "Nama kosong, terlalu panjang, atau memuat karakter terlarang. Kode error: bad_message, bad_body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "bad_message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "unsigned"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tanda tangan terulang. Kode error: replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "replayed"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Batas permintaan tercapai. Kode error: rate_limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Waktu tunggu dalam detik.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server gagal memproses permintaan. Kode error: internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "put_api_forums_name"
+      }
+    },
     "/api/forums/{id}/presence": {
       "put": {
         "tags": [

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -131,7 +132,8 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 	if err != nil {
 		return nil, err
 	}
-	if name == "" {
+	chosen := name != ""
+	if !chosen {
 		name = defaultDisplayName(deviceID)
 	}
 	if err := s.syncRegion(ctx, regionOf(forumID)); err != nil {
@@ -207,13 +209,80 @@ func (s *Store) Post(ctx context.Context, deviceID, forumID string, in NewMessag
 		trimmed, forumID); err != nil {
 		return nil, err
 	}
+	var renamed map[string][]int64
+	if chosen {
+		if renamed, err = rename(ctx, tx, deviceID, name); err != nil {
+			return nil, err
+		}
+		if quote != nil && quote.Tag == Tag(deviceID) {
+			if quote, err = quoteOf(ctx, tx, forumID, quote.ID, cutoff); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	s.recent.remember(deviceID, text, nowT)
 	msg := Message{ID: id, Name: name, Tag: Tag(deviceID), Text: text, CreatedAt: now, ReplyTo: quote}
-	s.hub.publish(forumID, msg)
+	published := msg
+	s.hub.publish(forumID, Event{Message: &published})
+	s.announceRename(name, renamed)
 	return &msg, nil
+}
+
+func (s *Store) Rename(ctx context.Context, deviceID, displayName string) error {
+	name, err := cleanName(displayName)
+	if err != nil || name == "" {
+		return ErrBadMessage
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	renamed, err := rename(ctx, tx, deviceID, name)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.announceRename(name, renamed)
+	return nil
+}
+
+func rename(ctx context.Context, tx *sql.Tx, deviceID, name string) (map[string][]int64, error) {
+	rows, err := tx.QueryContext(ctx, `UPDATE forum_messages SET name = ? WHERE device_id = ? AND name <> ?
+		RETURNING forum_id, id`, name, deviceID, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	renamed := map[string][]int64{}
+	for rows.Next() {
+		var forumID string
+		var id int64
+		if err := rows.Scan(&forumID, &id); err != nil {
+			return nil, err
+		}
+		renamed[forumID] = append(renamed[forumID], id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE forum_presence SET name = ? WHERE device_id = ?`, name, deviceID)
+	return renamed, err
+}
+
+func (s *Store) announceRename(name string, renamed map[string][]int64) {
+	for forumID, ids := range renamed {
+		slices.Sort(ids)
+		s.hub.publish(forumID, Event{Rename: &Rename{Name: name, IDs: ids}})
+	}
 }
 
 func trimForum(ctx context.Context, tx *sql.Tx, forumID string, max int) (int64, error) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -161,6 +162,77 @@ func TestMessagesArePlainText(t *testing.T) {
 	}
 	if page, _ := e.s.Messages(ctx, id, m.ID, 10); len(page.Items) != 0 {
 		t.Fatalf("after the last id: %+v", page)
+	}
+}
+
+func TestNameFollowsTheDevice(t *testing.T) {
+	e := newEnv(t, posko("p1", "Posko Satu"), posko("p2", "Posko Dua"))
+	e.refresh()
+	items := e.list(t, 0).Items
+	a, b := items[0].ID, items[1].ID
+	ctx := context.Background()
+	post := func(device, forumID, clientID, name, text string, replyTo int64) *Message {
+		t.Helper()
+		m, err := e.s.Post(ctx, device, forumID, NewMessage{ClientID: clientID, DisplayName: name, Text: text, ReplyTo: replyTo})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	names := func(forumID string) []string {
+		t.Helper()
+		page, err := e.s.Messages(ctx, forumID, 0, MaxPage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range page.Items {
+			name := m.Name
+			if m.ReplyTo != nil {
+				name += " > " + m.ReplyTo.Name
+			}
+			out = append(out, name)
+		}
+		return out
+	}
+
+	first := post("devicealpha", a, "client-001", "Raisa", "satu", 0)
+	post("devicebravo", a, "client-002", "Dep", "dua", first.ID)
+	sub, err := e.s.Subscribe(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Cancel()
+
+	post("devicealpha", b, "client-003", "Raisa-123", "tiga", 0)
+	if got := names(a); !slices.Equal(got, []string{"Raisa-123", "Dep > Raisa-123"}) {
+		t.Fatalf("a message renames the older ones: %v", got)
+	}
+	if ev := <-sub.C; ev.Rename == nil || ev.Rename.Name != "Raisa-123" || !slices.Equal(ev.Rename.IDs, []int64{first.ID}) {
+		t.Fatalf("readers are told: %+v", ev)
+	}
+
+	if err := e.s.Rename(ctx, "devicealpha", "  Rai  "); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(a); !slices.Equal(got, []string{"Rai", "Dep > Rai"}) {
+		t.Fatalf("renaming without a message: %v", got)
+	}
+	if got := names(b); !slices.Equal(got, []string{"Rai"}) {
+		t.Fatalf("every forum follows: %v", got)
+	}
+	if ev := <-sub.C; ev.Rename == nil || ev.Rename.Name != "Rai" {
+		t.Fatalf("readers are told: %+v", ev)
+	}
+
+	post("devicealpha", a, "client-004", "", "empat", 0)
+	if got := names(a); got[0] != "Rai" {
+		t.Fatalf("a message without a name keeps the older names: %v", got)
+	}
+	for _, bad := range []string{"", "   ", strings.Repeat("n", MaxDisplayName+1)} {
+		if err := e.s.Rename(ctx, "devicealpha", bad); !errors.Is(err, ErrBadMessage) {
+			t.Fatalf("%q: %v", bad, err)
+		}
 	}
 }
 

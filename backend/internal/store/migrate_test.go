@@ -72,3 +72,55 @@ func TestOpenPoskosMigrationKeepsPublishedShelters(t *testing.T) {
 		t.Fatalf("group tables must be gone: %d", tables)
 	}
 }
+
+func TestForumNamesMigrationKeepsTheNewestName(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "m.db")+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	db.SetMaxOpenConns(1)
+
+	names, err := migrationsFS.ReadDir("migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(q string) {
+		t.Helper()
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply := func(n string) {
+		t.Helper()
+		body, err := migrationsFS.ReadFile("migrations/" + n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(string(body))
+	}
+	var newer []string
+	for _, n := range names {
+		if n.Name() < "0012" {
+			apply(n.Name())
+		} else {
+			newer = append(newer, n.Name())
+		}
+	}
+	run(`INSERT INTO forums (id, region_slug, posko_id, name, lat, lng, status, created_at, updated_at)
+		VALUES ('f1', 'x', 'p1', 'Posko', -7.6, 110.4, 'open', 1, 1)`)
+	run(`INSERT INTO forum_messages (forum_id, device_id, client_id, name, text, created_at)
+		VALUES ('f1', 'aaaa', 'c1', 'Raisa', 'satu', 1), ('f1', 'bbbb', 'c2', 'Dep', 'dua', 2),
+		       ('f1', 'aaaa', 'c3', 'Raisa-123', 'tiga', 3)`)
+	for _, n := range newer {
+		apply(n)
+	}
+
+	var got string
+	if err := db.QueryRow(`SELECT group_concat(name) FROM (SELECT name FROM forum_messages ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "Raisa-123,Dep,Raisa-123" {
+		t.Fatalf("names after migration: %s", got)
+	}
+}

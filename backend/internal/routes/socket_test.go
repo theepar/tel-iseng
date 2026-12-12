@@ -29,6 +29,8 @@ type wsEvent struct {
 	Type    string            `json:"type"`
 	Message *forumMessageJSON `json:"message"`
 	More    bool              `json:"more"`
+	Name    string            `json:"name"`
+	IDs     []int64           `json:"ids"`
 }
 
 func dialSocket(t *testing.T, ts *testServer, path string) (*wsClient, int) {
@@ -155,6 +157,29 @@ func TestForumSocketPushesBacklogAndLiveMessages(t *testing.T) {
 	ws.send(0x8, []byte{0x03, 0xE8})
 	if op, _, err := ws.frame(2 * time.Second); err != nil || op != 0x8 {
 		t.Fatalf("close reply: %d %v", op, err)
+	}
+}
+
+func TestForumSocketAnnouncesANewName(t *testing.T) {
+	ts, _ := forumServer(t)
+	a, _ := ts.newDevice()
+	_, first := ts.postForumMessage(a, officialPosko, "client-0001", "satu")
+
+	ws, code := dialSocket(t, ts, "/api/forums/"+officialPosko+"/ws?after="+itoa(first.ID))
+	if ws == nil {
+		t.Fatalf("handshake: HTTP %d", code)
+	}
+	if ev := ws.event(2 * time.Second); ev.Type != "ready" {
+		t.Fatalf("ready: %+v", ev)
+	}
+	if code := ts.call("PUT", "/api/forums/name", map[string]any{"display_name": "Raisa"}, a, nil); code != http.StatusNoContent {
+		t.Fatalf("rename: %d", code)
+	}
+	if ev := ws.event(2 * time.Second); ev.Type != "renamed" || ev.Name != "Raisa" || len(ev.IDs) != 1 || ev.IDs[0] != first.ID {
+		t.Fatalf("renamed: %+v", ev)
+	}
+	if code, e := ts.errorCode("PUT", "/api/forums/name", map[string]any{"display_name": " "}, a); code != http.StatusBadRequest || e != "bad_message" {
+		t.Fatalf("empty name: %d %s", code, e)
 	}
 }
 
