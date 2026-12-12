@@ -209,7 +209,7 @@ void main() {
       store,
       location: _FixedLocation(),
     ).evacuationTarget;
-    expect(target.shelterAddress, 'Titik Kumpul B — Lapangan B');
+    expect(target.shelterAddress, 'Titik Kumpul B - Lapangan B');
     expect(target.evacTime, '5 mnt');
     expect(target.evacDistance, '4.2 km');
     expect(target.evacCapacity, '300 slot');
@@ -226,7 +226,7 @@ void main() {
     final target = data.evacuationTarget;
     expect(target.requiresEvacuation, isFalse);
     expect(target.name, 'Magelang + Sleman');
-    expect(target.distanceValue, '—');
+    expect(target.distanceValue, '-');
     expect(target.evacTime, isNull);
   });
 

@@ -29,7 +29,7 @@ The backend already handles its side of these rules. Each section notes what the
 
 - Never show "Aman" or green when data is old. Compute freshness on the phone from `fetched_at`: fresh under 30 min, stale under 6 h, old after that. The server's `stale` and `partial` flags only describe the moment of fetching.
 - `volcano_advisory` from `my-location` is not a KRB level. Always show its `remark` disclaimer.
-- Never claim a route is safe. Label routes "Rute resmi — perhatikan kondisi jalan". Let users report a cut road over the mesh.
+- Never claim a route is safe. Label routes "Rute resmi - perhatikan kondisi jalan". Let users report a cut road over the mesh.
 - Delete MAGMA data after `expires_at`, including copies carried in `ALERT` packets. Settings has "Hapus data MAGMA".
 
 ## Panic UX

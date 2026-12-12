@@ -100,7 +100,7 @@ List<HazardEvent> parseMagmaHistory(
           center: center,
           timeValue: formatRelativeShort(at, now),
           scaleValue: scale,
-          distanceValue: km == null ? '—' : formatKm(km),
+          distanceValue: km == null ? '-' : formatKm(km),
           kind: kind,
           occurredMinutesAgo: now.difference(at).inMinutes.clamp(0, 1 << 30),
           safeRadiusKm: row['danger_radius_km'] is num

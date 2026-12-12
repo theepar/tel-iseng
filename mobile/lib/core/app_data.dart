@@ -372,7 +372,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   String _distanceFromGps(LatLng point) {
     final gps = gpsPosition;
-    return gps == null ? '—' : formatKm(_km(gps, point));
+    return gps == null ? '-' : formatKm(_km(gps, point));
   }
 
   LatLng get mapCenter {
@@ -1154,7 +1154,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         center: center,
         timeValue: formatRelativeShort(when, now),
         scaleValue: '${j['scale'] ?? '-'}',
-        distanceValue: km == null ? '—' : formatKm(km),
+        distanceValue: km == null ? '-' : formatKm(km),
         kind: kind,
         occurredMinutesAgo: now.difference(when).inMinutes.clamp(0, 1 << 20),
         safeRadiusKm: j['radius'] is num ? (j['radius'] as num).toDouble() : 0,
@@ -1277,16 +1277,16 @@ class _EvacPlan {
   final String note;
   final RouteOption? option;
 
-  String get timeLabel => minutes == null ? '—' : '$minutes mnt';
+  String get timeLabel => minutes == null ? '-' : '$minutes mnt';
 
   String get distanceLabel {
     final distance = distanceKm;
-    return distance == null ? '—' : formatKm(distance);
+    return distance == null ? '-' : formatKm(distance);
   }
 
   String get capacityLabel => capacity > 0 ? '$capacity slot' : '-';
 
-  String get addressLabel => address.isEmpty ? name : '$name — $address';
+  String get addressLabel => address.isEmpty ? name : '$name - $address';
 
   String get noteLabel => note;
 }

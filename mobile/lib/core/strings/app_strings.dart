@@ -62,7 +62,7 @@ abstract final class AppStrings {
   static const String evacuationCardTitle = 'Rute Menuju Posko';
   static const String evacuationShelterCardTitle = 'Posko Evakuasi Terdekat';
   static const String evacuationOfficialDisclaimer =
-      'Rute resmi — perhatikan kondisi jalan';
+      'Rute resmi - perhatikan kondisi jalan';
   static const String evacuationStartButton = 'Mulai Navigasi Evakuasi';
   static const String safeDistanceTitle = 'Status Jarak Aman (GPS)';
   static const String safeDistanceOutsideStatus =
@@ -250,7 +250,7 @@ abstract final class AppStrings {
   static const String errNotFound = 'Data tidak ditemukan.';
   static const String errGeneric = 'Terjadi kendala. Coba lagi sebentar.';
   static const String errOutsideRegion =
-      'Titik di luar cakupan Magelang–Sleman. Pilih titik di dalam wilayah.';
+      'Titik di luar cakupan Magelang-Sleman. Pilih titik di dalam wilayah.';
 
   static const String routeProfileTitle = 'Kebutuhan rombongan';
   static const String routeProfilePeople = 'Jumlah orang';

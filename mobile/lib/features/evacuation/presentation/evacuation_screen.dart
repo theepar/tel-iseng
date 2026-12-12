@@ -371,9 +371,9 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _EvacuationMetricsCard(
-                                timeValue: selected.evacTime ?? '—',
-                                distanceValue: selected.evacDistance ?? '—',
-                                capacityValue: selected.evacCapacity ?? '—',
+                                timeValue: selected.evacTime ?? '-',
+                                distanceValue: selected.evacDistance ?? '-',
+                                capacityValue: selected.evacCapacity ?? '-',
                               ),
                               const SizedBox(height: 10),
                               _EvacuationRouteCard(
@@ -786,7 +786,7 @@ class _SafeDistanceGpsCard extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                distance == null ? '—' : '${distance.toStringAsFixed(1)} km',
+                distance == null ? '-' : '${distance.toStringAsFixed(1)} km',
                 style: const TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,

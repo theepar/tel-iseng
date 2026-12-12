@@ -1,4 +1,4 @@
-# tools/tiles — offline raster map tiles
+# tools/tiles - offline raster map tiles
 
 Builds per-region raster `.mbtiles` (PNG, z10-16) and the bundled low-zoom Indonesia basemap (z0-8) for the
 mobile client (any map library that reads MBTiles). Low RAM target: raster tiles, not vector.
