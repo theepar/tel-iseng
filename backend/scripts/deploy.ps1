@@ -65,6 +65,7 @@ rm -rf "releases/$id.tmp"
 mkdir -p "releases/$id.tmp"
 tar -xzf "inbox/$archive" -C "releases/$id.tmp"
 chmod 700 "releases/$id.tmp/server"
+if [ -d tiles ]; then ln -sfn "$PWD/tiles" "releases/$id.tmp/data/tiles"; fi
 DATA_DIR="releases/$id.tmp/data" "releases/$id.tmp/server" check-data
 rm -rf "releases/$id"
 mv "releases/$id.tmp" "releases/$id"

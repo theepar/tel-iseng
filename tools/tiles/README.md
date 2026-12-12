@@ -136,3 +136,19 @@ attribution.
 
 No real extract/render was run: Geofabrik, osmium, Planetiler, tileserver-gl and the real size per tile are untested.
 Tests cover tile math, MBTiles building/verification and the localhost-only guard (against a synthetic local server).
+
+## 4. Shrink the PNGs (optional, needs Pillow)
+
+Rendered tiles are 32-bit PNG. Reducing them to an 8-bit palette cuts the file by about 45% with no visible change on this style
+(`magelang-sleman` z10-16: 129 MB -> 71 MB of PNG, 75 MB packaged):
+
+```
+python -I tools/tiles/quantize_tiles.py work/magelang-sleman/tiles work/magelang-sleman/tiles-q
+python -I tools/tiles/build_mbtiles.py work/magelang-sleman/tiles-q -o out/magelang-sleman.mbtiles --name "SIAGA Magelang + Sleman" --bbox 110.20 -7.82 110.52 -7.42 --min-zoom 10 --max-zoom 16 --center 110.36 -7.62 12 --tileset-version <yyyymmdd> --force --verify
+```
+
+## Production
+
+The file lives outside the release on the server, in `~/.local/share/tel-iseng/tiles/magelang-sleman.mbtiles`. `scripts/deploy.ps1`
+links that folder into each new release as `data/tiles`, so a deploy keeps serving the same file. To replace the map, copy the new
+file over it and restart the service. Clients notice the change through `tiles_size_bytes` in the sync response.
