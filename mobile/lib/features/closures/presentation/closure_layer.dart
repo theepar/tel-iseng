@@ -108,16 +108,20 @@ class ClosurePeekCard extends StatelessWidget {
     return PlaceCard(
       title: closureKindLabel(closure.kind),
       lines: [
-        '${closure.confirmations} ${AppStrings.closureConfirmations} · ${formatAgo(updated)}',
+        '${closure.confirmations} ${AppStrings.closureAgree.toLowerCase()} · '
+            '${closure.clears} ${AppStrings.closureDisagree.toLowerCase()} · '
+            '${formatAgo(updated)}',
+        if (closure.state == 'pending') AppStrings.closureUnconfirmed,
+        AppStrings.closureAsk,
       ],
       actions: [
         OutlinedButton(
           onPressed: busy ? null : () => onVote(false),
-          child: const Text(AppStrings.closureCleared),
+          child: const Text(AppStrings.closureDisagree),
         ),
         FilledButton(
           onPressed: busy ? null : () => onVote(true),
-          child: const Text(AppStrings.closureStillBlocked),
+          child: const Text(AppStrings.closureAgree),
         ),
       ],
     );

@@ -16,6 +16,7 @@ void main() {
       'lng': 110.4,
       'state': 'active',
       'confirmations': 3,
+      'clears': 1,
       'updated_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
     });
     await tester.pumpWidget(
@@ -27,12 +28,10 @@ void main() {
     );
 
     expect(find.text(AppStrings.closureLahar), findsOneWidget);
-    expect(
-      find.textContaining('3 ${AppStrings.closureConfirmations}'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text(AppStrings.closureStillBlocked));
-    await tester.tap(find.text(AppStrings.closureCleared));
+    expect(find.textContaining('3 setuju · 1 tidak setuju'), findsOneWidget);
+    expect(find.text(AppStrings.closureUnconfirmed), findsNothing);
+    await tester.tap(find.text(AppStrings.closureAgree));
+    await tester.tap(find.text(AppStrings.closureDisagree));
     expect(votes, [true, false]);
   });
 }

@@ -111,15 +111,16 @@ abstract final class AppStrings {
   static const String closureReport = 'Lapor jalan';
   static const String closureReportTitle = 'Apa yang menutup jalan?';
   static const String closureReportHint =
-      'Tampil di peta setelah dikonfirmasi warga lain di titik yang sama.';
+      'Langsung tampil di peta. Warga lain bisa setuju atau tidak.';
   static const String closurePick = 'Ketuk titik jalannya';
   static const String closureShown = 'Penutupan jalan tampil di peta.';
-  static const String closurePending =
-      'Laporan terkirim. Menunggu konfirmasi warga lain.';
   static const String closureVoted = 'Terima kasih, suara Anda tercatat.';
-  static const String closureConfirmations = 'konfirmasi';
-  static const String closureStillBlocked = 'Masih tertutup';
-  static const String closureCleared = 'Sudah bisa lewat';
+  static const String closureAgree = 'Setuju';
+  static const String closureDisagree = 'Tidak setuju';
+  static const String closureAsk =
+      'Apakah jalan ini tertutup? Suara Anda anonim.';
+  static const String closureUnconfirmed =
+      'Belum dikonfirmasi, rute belum menghindarinya.';
   static const String shelterCapacity = 'orang';
   static const String shelterDirections = 'Petunjuk arah';
   static const String shelterUnverified =

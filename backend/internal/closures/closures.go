@@ -42,6 +42,7 @@ type Closure struct {
 	Lng           float64 `json:"lng"`
 	State         string  `json:"state"`
 	Confirmations int     `json:"confirmations"`
+	Clears        int     `json:"clears"`
 	UpdatedAt     int64   `json:"updated_at"`
 	ExpiresAt     int64   `json:"expires_at"`
 }
@@ -164,7 +165,7 @@ func (s *Store) Changes(ctx context.Context, slug string, cursor int64) (*Delta,
 
 func fullList(ctx context.Context, tx *sql.Tx, slug string, top int64) (*Delta, error) {
 	items, err := readClosures(tx.QueryContext(ctx, `SELECT `+fields+` FROM road_closures c
-		WHERE region_slug = ? AND state = 'active' ORDER BY seq LIMIT ?`, slug, MaxActive))
+		WHERE region_slug = ? AND state IN ('pending', 'active') ORDER BY state, seq LIMIT ?`, slug, MaxActive))
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +183,7 @@ func since(ctx context.Context, tx *sql.Tx, slug string, cursor int64) (*Delta, 
 	}
 	d := &Delta{Items: []Closure{}, Removed: []string{}, More: len(rows) == PageSize}
 	for _, c := range rows {
-		if c.State == "active" {
+		if c.State == "pending" || c.State == "active" {
 			d.Items = append(d.Items, c)
 		} else {
 			d.Removed = append(d.Removed, c.ID)
@@ -193,7 +194,8 @@ func since(ctx context.Context, tx *sql.Tx, slug string, cursor int64) (*Delta, 
 }
 
 const fields = `id, kind, lat, lng, state, updated_at, expires_at,
-	(SELECT COUNT(*) FROM road_closure_votes v WHERE v.closure_id = c.id AND v.blocked = 1)`
+	(SELECT COUNT(*) FROM road_closure_votes v WHERE v.closure_id = c.id AND v.blocked = 1),
+	(SELECT COUNT(*) FROM road_closure_votes v WHERE v.closure_id = c.id AND v.blocked = 0)`
 
 func readClosures(rows *sql.Rows, err error) ([]Closure, error) {
 	if err != nil {
@@ -203,7 +205,7 @@ func readClosures(rows *sql.Rows, err error) ([]Closure, error) {
 	out := []Closure{}
 	for rows.Next() {
 		var c Closure
-		if err := rows.Scan(&c.ID, &c.Kind, &c.Lat, &c.Lng, &c.State, &c.UpdatedAt, &c.ExpiresAt, &c.Confirmations); err != nil {
+		if err := rows.Scan(&c.ID, &c.Kind, &c.Lat, &c.Lng, &c.State, &c.UpdatedAt, &c.ExpiresAt, &c.Confirmations, &c.Clears); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -273,15 +275,9 @@ func vote(ctx context.Context, tx *sql.Tx, id, deviceID string, blocked bool, no
 		newExpires = base + int64(PendingTTL/time.Second)
 	}
 
-	visible := state == "active" || newState == "active"
-	if visible && (newState != state || newExpires != expires) {
-		_, err = tx.ExecContext(ctx, `UPDATE road_closures SET state = ?, expires_at = ?, updated_at = ?,
-			seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM road_closures) WHERE id = ?`,
-			newState, newExpires, now, id)
-	} else {
-		_, err = tx.ExecContext(ctx, `UPDATE road_closures SET state = ?, expires_at = ?, updated_at = ? WHERE id = ?`,
-			newState, newExpires, now, id)
-	}
+	_, err = tx.ExecContext(ctx, `UPDATE road_closures SET state = ?, expires_at = ?, updated_at = ?,
+		seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM road_closures) WHERE id = ?`,
+		newState, newExpires, now, id)
 	if err != nil {
 		return nil, err
 	}
@@ -295,12 +291,7 @@ func vote(ctx context.Context, tx *sql.Tx, id, deviceID string, blocked bool, no
 func sweep(ctx context.Context, tx *sql.Tx, slug string, now int64) error {
 	_, err := tx.ExecContext(ctx, `UPDATE road_closures SET state = 'expired', updated_at = ?,
 		seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM road_closures)
-		WHERE region_slug = ? AND state = 'active' AND expires_at <= ?`, now, slug, now)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `UPDATE road_closures SET state = 'expired', updated_at = ?
-		WHERE region_slug = ? AND state = 'pending' AND expires_at <= ?`, now, slug, now)
+		WHERE region_slug = ? AND state IN ('pending', 'active') AND expires_at <= ?`, now, slug, now)
 	if err != nil {
 		return err
 	}

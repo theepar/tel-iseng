@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tel_iseng/core/app_data.dart';
 import 'package:tel_iseng/core/location/location_service.dart';
+import 'package:tel_iseng/core/models/models.dart';
 import 'package:tel_iseng/core/storage/local_store.dart';
 import 'package:tel_iseng/features/hazard/data/magma_map.dart';
 import 'package:tel_iseng/features/hazard/models/hazard_summary.dart';
@@ -79,6 +80,25 @@ Map<String, dynamic> _pack() => {
 };
 
 void main() {
+  test('a road report shows at once and leaves when reopened', () async {
+    final data = await seededAppData();
+    RoadClosure report(String state) => RoadClosure.fromJson({
+      'id': 'r1',
+      'kind': 'blocked',
+      'lat': -7.6,
+      'lng': 110.4,
+      'state': state,
+      'confirmations': 1,
+      'clears': 2,
+    });
+
+    await data.sync.putClosure(report('pending'));
+    expect(data.roadClosures.single.clears, 2);
+
+    await data.sync.putClosure(report('open'));
+    expect(data.roadClosures, isEmpty);
+  });
+
   test('an old hazard shows its age, not only a clock time', () async {
     final data = await seededAppData();
     final merapi = data.hazards.firstWhere((h) => h.name == 'Gunung Merapi');

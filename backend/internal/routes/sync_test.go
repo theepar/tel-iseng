@@ -213,8 +213,8 @@ func TestClosuresOverHTTP(t *testing.T) {
 		State string `json:"state"`
 	}
 	ts.call("POST", "/api/regions/magelang-sleman/closures", report, a, &first)
-	if code := ts.call("GET", "/api/regions/magelang-sleman/closures", nil, nil, nil); code != http.StatusNoContent {
-		t.Fatalf("pending closure must stay hidden: HTTP %d", code)
+	if code := ts.call("GET", "/api/regions/magelang-sleman/closures", nil, nil, nil); code != http.StatusOK {
+		t.Fatalf("one report must show at once: HTTP %d", code)
 	}
 	ts.call("POST", "/api/regions/magelang-sleman/closures", report, b, &second)
 	if second.ID != first.ID || second.State != "active" {

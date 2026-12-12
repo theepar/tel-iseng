@@ -102,6 +102,12 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) return;
     _showFirstFix();
     setState(() {
+      final place = _place;
+      if (place is RoadClosure) {
+        _place = AppData.instance.roadClosures
+            .where((c) => c.id == place.id)
+            .firstOrNull;
+      }
       final current = _selectedHazard;
       if (current != null && !_pointSelected) {
         _selectedHazard = AppData.instance.hazards
@@ -169,13 +175,8 @@ class _HomeScreenState extends State<HomeScreen>
     final kind = await showClosureKindSheet(context);
     if (kind == null) return;
     try {
-      final state = await AppData.instance.reportClosure(
-        point: point,
-        kind: kind,
-      );
-      _toast(
-        state == 'active' ? AppStrings.closureShown : AppStrings.closurePending,
-      );
+      await AppData.instance.reportClosure(point: point, kind: kind);
+      _toast(AppStrings.closureShown);
     } catch (e) {
       _toast(apiErrorText(e));
     }
@@ -186,7 +187,6 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       await AppData.instance.voteClosure(closure.id, blocked: blocked);
       _toast(AppStrings.closureVoted);
-      _dismissCard();
     } catch (e) {
       _toast(apiErrorText(e));
     } finally {

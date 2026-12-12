@@ -433,6 +433,7 @@ class RoadClosure {
     required this.point,
     required this.state,
     required this.confirmations,
+    this.clears = 0,
     required this.updatedAt,
     required this.expiresAt,
   });
@@ -442,6 +443,7 @@ class RoadClosure {
   final LatLng point;
   final String state;
   final int confirmations;
+  final int clears;
   final int updatedAt;
   final int expiresAt;
 
@@ -451,6 +453,7 @@ class RoadClosure {
     point: LatLng(_d(j['lat']), _d(j['lng'])),
     state: _s(j['state']),
     confirmations: _i(j['confirmations']),
+    clears: _i(j['clears']),
     updatedAt: _i(j['updated_at']),
     expiresAt: _i(j['expires_at']),
   );

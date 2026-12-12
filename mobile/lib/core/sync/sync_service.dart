@@ -277,6 +277,17 @@ class SyncService {
       },
   ]);
 
+  Future<void> putClosure(RoadClosure closure) async {
+    if (closure.state == 'open') {
+      _closures.remove(closure.id);
+    } else {
+      _closures[closure.id] = closure;
+    }
+    await _store.setJson('$_k.closures', [
+      for (final c in _closures.values) _closureJson(c),
+    ]);
+  }
+
   Map<String, dynamic> _closureJson(RoadClosure c) => {
     'id': c.id,
     'kind': c.kind,
@@ -284,6 +295,7 @@ class SyncService {
     'lng': c.point.longitude,
     'state': c.state,
     'confirmations': c.confirmations,
+    'clears': c.clears,
     'updated_at': c.updatedAt,
     'expires_at': c.expiresAt,
   };

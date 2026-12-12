@@ -53,8 +53,9 @@ func TestClosureLifecycle(t *testing.T) {
 	if err != nil || first.State != "pending" || first.Confirmations != 1 {
 		t.Fatalf("first report: %+v %v", first, err)
 	}
-	if d := mustDelta(t, s, 0); d != nil {
-		t.Fatalf("pending closures must stay hidden: %+v", d)
+	shown := mustDelta(t, s, 0)
+	if shown == nil || len(shown.Items) != 1 || shown.Items[0].State != "pending" {
+		t.Fatalf("one report must show at once: %+v", shown)
 	}
 
 	second, err := s.Report(ctx, slug, "dev-b", -7.60018, 110.4, "landslide")
@@ -78,13 +79,18 @@ func TestClosureLifecycle(t *testing.T) {
 		t.Fatal("a different kind must not merge")
 	}
 
-	if c, _ := s.Vote(ctx, slug, first.ID, "dev-a", false); c.State != "active" {
+	before := mustDelta(t, s, full.Cursor)
+	if c, _ := s.Vote(ctx, slug, first.ID, "dev-a", false); c.State != "active" || c.Confirmations != 1 || c.Clears != 1 {
 		t.Fatalf("one open vote removed it: %+v", c)
+	}
+	after := mustDelta(t, s, before.Cursor)
+	if after == nil || len(after.Items) != 1 || after.Items[0].Clears != 1 {
+		t.Fatalf("new vote counts must reach other devices: %+v", after)
 	}
 	if c, _ := s.Vote(ctx, slug, first.ID, "dev-c", false); c.State != "open" {
 		t.Fatalf("two open votes must remove it: %+v", c)
 	}
-	d := mustDelta(t, s, full.Cursor)
+	d := mustDelta(t, s, after.Cursor)
 	if d == nil || d.Reset || len(d.Removed) != 1 || d.Removed[0] != first.ID || len(d.Items) != 0 {
 		t.Fatalf("removal delta: %+v", d)
 	}

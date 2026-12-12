@@ -95,11 +95,12 @@ Nomor telepon di paket Magelang-Sleman mengikuti layanan resmi. [BPBD Magelang](
 **Penutupan jalan** dilaporkan warga lewat `POST /api/regions/{slug}/closures` dengan `{"lat","lng","kind"}`. Jenisnya `blocked`, `flood`, `landslide`, `lahar`, atau `debris`.
 
 - Laporan dalam radius 50 m dari laporan aktif dengan jenis sama dihitung sebagai konfirmasi, bukan laporan baru.
-- Penutupan baru tampil setelah 2 perangkat berbeda mengonfirmasi. Laporan yang belum terkonfirmasi hilang setelah 2 jam.
+- Laporan langsung tampil di peta sebagai `pending`. Saran rute baru menghindarinya setelah 2 perangkat berbeda mengonfirmasi (`active`). Laporan yang belum terkonfirmasi hilang setelah 2 jam.
+- Setiap penutupan memuat `confirmations` (setuju) dan `clears` (tidak setuju). Hanya jumlahnya yang dikirim, tanpa identitas pemberi suara.
 - `POST /api/regions/{slug}/closures/{closure}/votes` dengan `{"blocked":true}` memperpanjang penutupan 12 jam. Dengan `{"blocked":false}`, penutupan dihapus setelah 2 perangkat menyatakan jalan sudah dibuka.
 - Penutupan yang tidak dikonfirmasi ulang kedaluwarsa setelah 12 jam. Server membersihkannya saat ada permintaan, tanpa job latar belakang.
 - Batas laporan dan suara: 20 per jam per perangkat dan 1000 per jam per IP.
-- `GET /api/regions/{slug}/closures?since=<cursor>` dan bagian `closures` di sync mengirim `items` (aktif, baru atau berubah) dan `removed` (ID yang dihapus). Dengan `reset: true`, ganti seluruh daftar lokal. Ini terjadi pada cursor kosong atau cursor yang lebih lama dari 3 hari.
+- `GET /api/regions/{slug}/closures?since=<cursor>` dan bagian `closures` di sync mengirim `items` (pending dan aktif, baru atau berubah) dan `removed` (ID yang dihapus). Dengan `reset: true`, ganti seluruh daftar lokal. Ini terjadi pada cursor kosong atau cursor yang lebih lama dari 3 hari.
 
 Batasan: perangkat didaftarkan sendiri, jadi satu orang bisa membuat beberapa perangkat untuk memalsukan konfirmasi. Batas per IP mengurangi risiko ini, tetapi tidak menghapusnya. Tampilkan penutupan sebagai laporan warga, bukan informasi resmi.
 

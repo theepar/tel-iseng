@@ -838,6 +838,7 @@
                             "lng": 110.4,
                             "state": "active",
                             "confirmations": 2,
+                            "clears": 0,
                             "updated_at": 1797000000,
                             "expires_at": 1797043200
                           }
@@ -894,6 +895,7 @@
                             "lng": 110.4,
                             "state": "active",
                             "confirmations": 2,
+                            "clears": 0,
                             "updated_at": 1797000000,
                             "expires_at": 1797043200
                           }
@@ -1025,6 +1027,7 @@
                       "lng": 110.4,
                       "state": "active",
                       "confirmations": 2,
+                      "clears": 0,
                       "updated_at": 1797000000,
                       "expires_at": 1797043200
                     }
@@ -1181,6 +1184,7 @@
                   "lng": 110.4,
                   "state": "pending",
                   "confirmations": 1,
+                  "clears": 0,
                   "updated_at": 1797000069,
                   "expires_at": 1797007269
                 }
@@ -1360,6 +1364,7 @@
                   "lng": 110.4,
                   "state": "active",
                   "confirmations": 1,
+                  "clears": 0,
                   "updated_at": 1797000069,
                   "expires_at": 1797043269
                 }
@@ -4402,11 +4407,15 @@
               "active",
               "open"
             ],
-            "description": "`pending` menunggu konfirmasi kedua, `active` tampil di peta, `open` sudah dibuka kembali."
+            "description": "`pending` baru satu perangkat (sudah tampil di peta, belum dihindari rute), `active` sudah dikonfirmasi, `open` sudah dibuka kembali."
           },
           "confirmations": {
             "type": "integer",
             "description": "Jumlah perangkat berbeda yang menyatakan jalan masih tertutup."
+          },
+          "clears": {
+            "type": "integer",
+            "description": "Jumlah perangkat berbeda yang tidak setuju (jalan bisa dilewati)."
           },
           "updated_at": {
             "type": "integer",
@@ -4419,7 +4428,7 @@
             "description": "Waktu kedaluwarsa, detik UNIX. Pending hidup 2 jam. Active hidup 12 jam sejak konfirmasi terakhir."
           }
         },
-        "description": "Laporan jalan tertutup dari warga. Tampil ke semua orang setelah dikonfirmasi 2 perangkat berbeda."
+        "description": "Laporan jalan tertutup dari warga. Langsung tampil ke semua orang. Saran rute baru menghindarinya setelah 2 perangkat berbeda mengonfirmasi."
       },
       "ClosureDelta": {
         "type": "object",
