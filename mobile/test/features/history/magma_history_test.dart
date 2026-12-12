@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tel_iseng/features/hazard/models/hazard_summary.dart';
 import 'package:tel_iseng/features/history/data/magma_history.dart';
+import 'package:tel_iseng/features/history/data/safety_guide.dart';
 import 'package:tel_iseng/features/history/presentation/hazard_zone_info.dart';
 
 void main() {
@@ -46,6 +47,43 @@ void main() {
     expect(events.last.summary.center, noLocation);
     expect(events.last.distanceKm, isNull);
     expect(mergeHistory(events, [events.first]).length, 2);
+  });
+
+  test('missing recommendation is said so, landslides get the BNPB guide', () {
+    final events = parseMagmaHistory({
+      'events': [
+        {
+          'id': 'm',
+          'kind': 'movement',
+          'datetime': '2026-11-22T10:00:00+07:00',
+        },
+        {
+          'id': 'v',
+          'kind': 'eruption',
+          'datetime': '2026-12-09T15:43:00Z',
+          'title': 'Ibu',
+          'detail':
+              'Terekam dengan amplitudo maksimum 28.0 mm dan durasi 49 detik.\n'
+              'Erupsi ini terekam dengan amplitudo maksimum 28.0 mm.',
+        },
+      ],
+    }, now: DateTime.utc(2026, 12, 12));
+
+    expect(
+      events.first.summary.advisoryText,
+      '$noRecommendation\n\n$landslideGuide',
+    );
+    expect(
+      events.last.summary.advisoryText,
+      'Terekam dengan amplitudo maksimum 28.0 mm dan durasi 49 detik.'
+      '\n\n$noRecommendation',
+    );
+    expect(
+      withoutRepeatedAmplitude(
+        'amplitudo maksimum 2 mm\namplitudo maksimum 3 mm',
+      ),
+      'amplitudo maksimum 2 mm\namplitudo maksimum 3 mm',
+    );
   });
 
   test('hazard zone lines use only what MAGMA returned', () {

@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/app_data.dart';
 import '../../../core/utils/format.dart';
 import '../../hazard/models/hazard_summary.dart';
+import 'safety_guide.dart';
 
 const noLocation = LatLng(0, 0);
 
@@ -36,7 +37,9 @@ List<HazardEvent> parseMagmaHistory(
     final String region;
     final String status;
     final String scale;
-    var advisory = detail;
+    var advisory = row['kind'] == 'eruption'
+        ? withoutRepeatedAmplitude(detail)
+        : detail;
     var red = false;
     switch (row['kind']) {
       case 'eruption':
@@ -78,7 +81,7 @@ List<HazardEvent> parseMagmaHistory(
         : const Distance().as(LengthUnit.Meter, user, center) / 1000;
     advisory = [
       advisory,
-      if (recommendation.isNotEmpty) 'Rekomendasi:\n$recommendation',
+      recommendationSection(kind, recommendation),
     ].where((s) => s.isNotEmpty).join('\n\n');
     final clock = center == noLocation
         ? formatDayClock(at, now)
@@ -91,9 +94,7 @@ List<HazardEvent> parseMagmaHistory(
           name: name,
           regionLabel: region,
           coordsAndUpdated: clock,
-          advisoryText: advisory.isEmpty
-              ? 'Tidak ada keterangan tambahan.'
-              : advisory,
+          advisoryText: advisory,
           center: center,
           timeValue: formatRelativeShort(at, now),
           scaleValue: scale,
