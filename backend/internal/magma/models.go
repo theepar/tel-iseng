@@ -12,6 +12,7 @@ type VolcanoLevel struct {
 	Lng            *float64 `json:"lng"`
 	DangerRadiusKm *float64 `json:"danger_radius_km"`
 	Rekomendasi    string   `json:"rekomendasi,omitempty"`
+	Region         string   `json:"region,omitempty"`
 }
 
 type Eruption struct {

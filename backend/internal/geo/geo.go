@@ -40,13 +40,16 @@ func InBBox(bbox [4]float64, lat, lng float64) bool {
 	return lng >= bbox[0] && lat >= bbox[1] && lng <= bbox[2] && lat <= bbox[3]
 }
 
-var radiusRe = regexp.MustCompile(`(?i)(?:radius|sejauh|jarak)(?:\s+(?:maksimal|maksimum|terjauh))?\s+(\d+(?:[.,]\d+)?)\s*(?:km|kilometer)\b`)
+var radiusRe = regexp.MustCompile(`(?i)(?:radius|sejauh|jarak)(?:\s+(?:maksimal|maksimum|terjauh))?\s+(\d+(?:[.,]\d+)?)\s*(km|kilometer|meter|m)\b`)
 
 func MaxRadiusKm(text string) (km float64, ok bool) {
 	for _, m := range radiusRe.FindAllStringSubmatch(text, -1) {
 		v, err := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", "."), 64)
 		if err != nil {
 			continue
+		}
+		if unit := strings.ToLower(m[2]); unit == "m" || unit == "meter" {
+			v /= 1000
 		}
 		if !ok || v > km {
 			km, ok = v, true

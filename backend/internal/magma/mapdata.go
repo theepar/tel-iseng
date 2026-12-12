@@ -3,6 +3,7 @@ package magma
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"slices"
 	"strconv"
@@ -11,16 +12,16 @@ import (
 
 const (
 	keyVolcanoAll = "map:volcanoes"
-	keyMapAttempt = "map_attempt"
+	keyMapAttempt = "map_attempt:v3"
 	keyMapEvents  = "map:events:"
 
 	MapRetain    = 365 * 24 * time.Hour
 	MapEvery     = 10 * time.Minute
 	mapStale     = time.Hour
-	pagesPerRun  = 20
+	pagesPerRun  = 30
 	maxMapEvents = 5000
 	mapMarkers   = 75
-	logVersion   = 2
+	logVersion   = 3
 
 	pathMovementList = "/api/v2/ground-movement"
 	pathQuakeList    = "/api/v2/earthquake-tsunami"
@@ -130,12 +131,51 @@ func (a *Aggregator) RefreshMap(ctx context.Context) error {
 	if err != nil || !allowed {
 		return err
 	}
+	a.refreshAdvisories(ctx)
 	for _, kind := range eventKinds {
 		if err := a.refreshEvents(ctx, kind); err != nil {
 			a.Log.Warn("magma map fetch failed", "source", kind.name, "err", err)
 		}
 	}
 	return nil
+}
+
+func (a *Aggregator) volcanoes(ctx context.Context) []VolcanoLevel {
+	var all []VolcanoLevel
+	e, err := a.Cache.Get(ctx, keyVolcanoAll)
+	if err != nil || e == nil || json.Unmarshal(e.Value, &all) != nil {
+		return nil
+	}
+	return all
+}
+
+func (a *Aggregator) refreshAdvisories(ctx context.Context) {
+	for _, v := range a.volcanoes(ctx) {
+		if v.Level < 2 {
+			continue
+		}
+		if _, err := a.Var(ctx, v.Code); err != nil && !errors.Is(err, ErrNoData) {
+			a.Log.Warn("magma var fetch failed", "code", v.Code, "err", err)
+		}
+	}
+}
+
+func (a *Aggregator) fillRadii(ctx context.Context, levels []VolcanoLevel) {
+	for i := range levels {
+		v := &levels[i]
+		if v.Level < 2 {
+			continue
+		}
+		e, err := a.Cache.Get(ctx, keyVarPref+v.Code)
+		var rep VarReport
+		if err != nil || e == nil || json.Unmarshal(e.Value, &rep) != nil {
+			continue
+		}
+		rep.setRadius()
+		if rep.DangerRadiusKm != nil {
+			v.DangerRadiusKm = rep.DangerRadiusKm
+		}
+	}
 }
 
 func (a *Aggregator) refreshEvents(ctx context.Context, kind eventKind) error {
@@ -243,6 +283,7 @@ func (a *Aggregator) Map(ctx context.Context) (*MapData, error) {
 	if newest == nil {
 		return nil, ErrNoData
 	}
+	a.fillRadii(ctx, data.Volcanoes)
 	data.FetchedAt = newest.UpdatedAt.UTC()
 	data.Stale = !newest.Fresh(a.Now())
 	return data, nil

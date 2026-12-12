@@ -199,6 +199,7 @@ func (a *Aggregator) volcanoLevels(ctx context.Context) ([]VolcanoLevel, error) 
 		volcano := VolcanoLevel{
 			Code:   code,
 			Name:   str(m, keysName),
+			Region: joinText(", ", str(m, []string{"ga_kab_gapi"}), str(m, []string{"ga_prov_gapi"})),
 			Level:  level,
 			Status: LevelNames[level],
 			Since:  since,
@@ -281,7 +282,7 @@ func (a *Aggregator) Var(ctx context.Context, code string) (*VarReport, error) {
 	}
 	b, _ := json.Marshal(rep)
 	now := a.Now()
-	if err := a.Cache.Put(ctx, key, b, now.Add(VarFresh), now.Add(Retain)); err != nil {
+	if err := a.Cache.Put(ctx, key, b, now.Add(VarFresh), now.Add(MapRetain)); err != nil {
 		return nil, err
 	}
 	return rep, nil

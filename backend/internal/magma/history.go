@@ -2,6 +2,7 @@ package magma
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -9,14 +10,19 @@ import (
 
 const (
 	eruptionHistory = 90 * 24 * time.Hour
-	detailRunes     = 900
+	detailRunes     = 1500
 )
+
+var placeRe = regexp.MustCompile(`(?i)\b(?:dusun|desa|kelurahan|kecamatan|kec\.|kabupaten|kab\.|kota|provinsi|prov\.)\s.*`)
+
+var regencyRe = regexp.MustCompile(`(?i)\b(?:kabupaten|kab\.|kota)\s+[^,;]+`)
 
 type Record struct {
 	Event
 	Kind      string   `json:"kind,omitempty"`
 	Location  string   `json:"location,omitempty"`
 	Detail    string   `json:"detail,omitempty"`
+	Advice    string   `json:"advice,omitempty"`
 	Magnitude *float64 `json:"magnitude,omitempty"`
 	DepthKm   *float64 `json:"depth_km,omitempty"`
 	Level     int      `json:"level,omitempty"`
@@ -68,12 +74,17 @@ func joinText(sep string, parts ...string) string {
 	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), sep)
 }
 
+func advice(m map[string]any) string {
+	return shorten(plainText(recommendations(m)))
+}
+
 func eruptionDetail(m map[string]any, r *Record) {
 	d := obj(m, []string{"deskripsi"})
 	r.Detail = shorten(joinText("\n", plainText(str(d, []string{"visual"})), plainText(str(d, []string{"instrumental"}))))
 	if lv, ok := lookup(m, []string{"tingkat_aktivitas"}); ok {
 		r.Level = parseLevel(lv)
 	}
+	r.Advice = advice(m)
 }
 
 func quakeDetail(m map[string]any, r *Record) {
@@ -81,25 +92,40 @@ func quakeDetail(m map[string]any, r *Record) {
 	r.Magnitude = num(m, keysMagnitude)
 	r.DepthKm = num(m, keysDepth)
 	r.Detail = shorten(plainText(str(m, []string{"deskripsi"})))
+	r.Advice = advice(m)
 }
 
 func movementDetail(m map[string]any, r *Record) {
 	r.Location = joinText(", ",
 		str(m, []string{"kelurahan"}), str(m, []string{"kecamatan"}), str(m, keysRegency), str(m, []string{"provinsi"}))
-	heading := plainText(str(m, []string{"judul"}))
+	heading := strings.Join(strings.Fields(plainText(str(m, []string{"judul"}))), " ")
+	if r.Location == "" {
+		r.Location = placeRe.FindString(heading)
+	}
+	if r.Title == "" {
+		r.Title = regencyRe.FindString(r.Location)
+	}
 	if r.Title == "" {
 		r.Title = heading
 	}
 	r.Detail = shorten(joinText("\n", heading, plainText(str(m, []string{"deskripsi"}))))
+	r.Advice = advice(m)
 }
 
 func (a *Aggregator) History(ctx context.Context) (*History, error) {
 	out := &History{Source: Source, EruptionsDays: int(eruptionHistory / (24 * time.Hour)), Events: []Record{}}
 	var newest *Entry
+	regions := map[string]string{}
+	for _, v := range a.volcanoes(ctx) {
+		regions[v.Name] = v.Region
+	}
 	for _, kind := range eventKinds {
 		log, e := a.readEvents(ctx, kind.name)
 		for _, r := range log.Events {
 			r.Kind = kind.name
+			if r.Kind == "eruption" && r.Location == "" {
+				r.Location = regions[r.Title]
+			}
 			out.Events = append(out.Events, r)
 		}
 		if e != nil && (newest == nil || e.UpdatedAt.After(newest.UpdatedAt)) {

@@ -94,11 +94,22 @@ func TestHistoryKeepsDetailAndDropsBadPoints(t *testing.T) {
 	if quake.Datetime != "2026-11-22T14:00:00+09:00" || *quake.Magnitude != 5.4 || *quake.DepthKm != 10 || quake.Detail != "Analisis" {
 		t.Fatalf("earthquake = %+v", quake)
 	}
-	if move.Lat != nil || move.Title != "Laporan" || move.Location != "BATAHAN" {
+	if move.Lat != nil || move.Title != "Laporan" || move.Location != "BATAHAN" || move.Advice != "" {
 		t.Fatalf("movement = %+v", move)
 	}
 	data, err := a.Map(ctx)
 	if err != nil || len(data.GroundMovements) != 0 || len(data.Earthquakes) != 1 {
 		t.Fatalf("map = %+v %v", data, err)
+	}
+}
+
+func TestMovementLocationComesFromReportTitle(t *testing.T) {
+	r := Record{}
+	movementDetail(map[string]any{
+		"judul": "Laporan Gerakan Tanah Di Kecamatan Keo Tengah, Kabupaten Nagekeo, Provinsi NTT",
+		"rekomendasi": []any{"<p>Waspada saat hujan</p>"},
+	}, &r)
+	if r.Location != "Kecamatan Keo Tengah, Kabupaten Nagekeo, Provinsi NTT" || r.Title != "Kabupaten Nagekeo" || r.Advice != "Waspada saat hujan" {
+		t.Fatalf("record = %+v", r)
 	}
 }
