@@ -57,4 +57,22 @@ void main() {
       isTrue,
     );
   });
+
+  test('shows tsunami quakes under the tsunami filter', () {
+    final points = parseMagmaMap({
+      'earthquakes': [
+        {'title': 'M7', 'lat': -8.0, 'lng': 110.0, 'tsunami': true},
+      ],
+    });
+
+    expect(points.single.tsunami, isTrue);
+    expect(
+      magmaKindVisible(
+        points.single.kind,
+        HazardLayerFilter.tsunami,
+        tsunami: points.single.tsunami,
+      ),
+      isTrue,
+    );
+  });
 }

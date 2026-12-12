@@ -14,6 +14,7 @@ class MagmaPoint {
     this.label, {
     this.level = 0,
     this.radiusKm = 0,
+    this.tsunami = false,
   });
 
   final MagmaPointKind kind;
@@ -21,6 +22,7 @@ class MagmaPoint {
   final String label;
   final int level;
   final double radiusKm;
+  final bool tsunami;
 }
 
 List<MagmaPoint> parseMagmaMap(Map<String, dynamic> json) {
@@ -50,6 +52,7 @@ List<MagmaPoint> parseMagmaMap(Map<String, dynamic> json) {
           LatLng(lat.toDouble(), lng.toDouble()),
           label,
           level: level,
+          tsunami: row['tsunami'] == true,
           radiusKm: row['danger_radius_km'] is num
               ? (row['danger_radius_km'] as num).toDouble()
               : 0,
@@ -65,15 +68,18 @@ List<MagmaPoint> parseMagmaMap(Map<String, dynamic> json) {
   return out;
 }
 
-bool magmaKindVisible(MagmaPointKind kind, HazardLayerFilter filter) =>
-    switch (filter) {
-      HazardLayerFilter.all => true,
-      HazardLayerFilter.volcano =>
-        kind == MagmaPointKind.volcano || kind == MagmaPointKind.eruption,
-      HazardLayerFilter.earthquake => kind == MagmaPointKind.earthquake,
-      HazardLayerFilter.landslide => kind == MagmaPointKind.movement,
-      HazardLayerFilter.tsunami => false,
-    };
+bool magmaKindVisible(
+  MagmaPointKind kind,
+  HazardLayerFilter filter, {
+  bool tsunami = false,
+}) => switch (filter) {
+  HazardLayerFilter.all => true,
+  HazardLayerFilter.volcano =>
+    kind == MagmaPointKind.volcano || kind == MagmaPointKind.eruption,
+  HazardLayerFilter.earthquake => kind == MagmaPointKind.earthquake,
+  HazardLayerFilter.landslide => kind == MagmaPointKind.movement,
+  HazardLayerFilter.tsunami => tsunami,
+};
 
 class MagmaMapStore {
   MagmaMapStore._();
@@ -159,16 +165,30 @@ class _MagmaMapLayerState extends State<MagmaMapLayer> {
     MagmaMapStore.load();
   }
 
-  (IconData, Color, double) _style(MagmaPoint p) => switch (p.kind) {
-    MagmaPointKind.volcano => (
-      Icons.change_history,
-      _levelColors[p.level] ?? Colors.grey,
-      26,
-    ),
-    MagmaPointKind.eruption => (Icons.whatshot, const Color(0xFFC62828), 16),
-    MagmaPointKind.earthquake => (Icons.sensors, const Color(0xFF1565C0), 18),
-    MagmaPointKind.movement => (Icons.landslide, const Color(0xFF6D4C41), 18),
-  };
+  (IconData, Color, double) _style(MagmaPoint p) => p.tsunami
+      ? (Icons.tsunami, const Color(0xFF00838F), 22)
+      : switch (p.kind) {
+          MagmaPointKind.volcano => (
+            Icons.change_history,
+            _levelColors[p.level] ?? Colors.grey,
+            26,
+          ),
+          MagmaPointKind.eruption => (
+            Icons.whatshot,
+            const Color(0xFFC62828),
+            16,
+          ),
+          MagmaPointKind.earthquake => (
+            Icons.sensors,
+            const Color(0xFF1565C0),
+            18,
+          ),
+          MagmaPointKind.movement => (
+            Icons.landslide,
+            const Color(0xFF6D4C41),
+            18,
+          ),
+        };
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +198,7 @@ class _MagmaMapLayerState extends State<MagmaMapLayer> {
         rotate: true,
         markers: [
           for (final p in all)
-            if (magmaKindVisible(p.kind, widget.filter))
+            if (magmaKindVisible(p.kind, widget.filter, tsunami: p.tsunami))
               Marker(
                 point: p.point,
                 width: 30,
