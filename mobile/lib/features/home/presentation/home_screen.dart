@@ -18,10 +18,15 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   late final TileProvider _tileProvider = AppData.instance.tileProvider();
 
   final MapController _mapController = MapController();
+  late final MapCameraAnimator _camera = MapCameraAnimator(
+    _mapController,
+    this,
+  );
 
   HazardLayerFilter _selectedLayer = HazardLayerFilter.all;
   HazardSummary? _selectedHazard = AppData.instance.latestHazard;
@@ -39,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _camera.dispose();
     AppData.instance.removeListener(_onDataChanged);
     super.dispose();
   }
@@ -60,14 +66,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _selectHazard(HazardSummary hazard) {
     setState(() => _selectedHazard = hazard);
-    _mapController.move(hazard.center, 11.5);
+    _camera.moveTo(hazard.center, 11.5);
   }
 
-  void _zoomBy(double delta) {
-    final camera = _mapController.camera;
-    final nextZoom = (camera.zoom + delta).clamp(_minZoom, _maxZoom);
-    _mapController.move(camera.center, nextZoom);
-  }
+  void _zoomBy(double delta) =>
+      _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
 
   void _openLayersSheet() {
     showHazardLayerSheet(
@@ -121,9 +124,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: 'Pinpoint ${hazard.name}',
                       child: GestureDetector(
                         onTap: () => _selectHazard(hazard),
-                        child: _HazardPinMarker(
-                          hazard: hazard,
-                          selected: selectedHazard?.name == hazard.name,
+                        child: Pressable(
+                          child: _HazardPinMarker(
+                            hazard: hazard,
+                            selected: selectedHazard?.name == hazard.name,
+                          ),
                         ),
                       ),
                     ),
@@ -143,10 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: const Text(
               AppStrings.osmAttribution,
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -180,10 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _HazardPinMarker extends StatelessWidget {
-  const _HazardPinMarker({
-    required this.hazard,
-    required this.selected,
-  });
+  const _HazardPinMarker({required this.hazard, required this.selected});
 
   final HazardSummary hazard;
   final bool selected;
@@ -215,11 +214,7 @@ class _HazardPinMarker extends StatelessWidget {
             ),
           ],
         ),
-        child: Icon(
-          icon,
-          size: 20,
-          color: selected ? Colors.white : color,
-        ),
+        child: Icon(icon, size: 20, color: selected ? Colors.white : color),
       ),
     );
   }

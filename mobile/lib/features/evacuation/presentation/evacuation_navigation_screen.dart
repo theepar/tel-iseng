@@ -6,6 +6,7 @@ import '../../../core/app_data.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/models/hazard_summary.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/map_compass.dart';
 
@@ -40,10 +41,12 @@ class EvacuationNavigationScreen extends StatefulWidget {
 }
 
 class _EvacuationNavigationScreenState
-    extends State<EvacuationNavigationScreen> {
+    extends State<EvacuationNavigationScreen>
+    with SingleTickerProviderStateMixin {
   late final TileProvider _tileProvider = AppData.instance.tileProvider();
 
   final MapController _mapController = MapController();
+  late final _camera = MapCameraAnimator(_mapController, this);
   int _activeStepIndex = 0;
 
   static const double _minZoom = 4.0;
@@ -119,16 +122,19 @@ class _EvacuationNavigationScreenState
     return steps;
   }
 
-  void _zoomBy(double delta) {
-    final camera = _mapController.camera;
-    final nextZoom = (camera.zoom + delta).clamp(_minZoom, _maxZoom);
-    _mapController.move(camera.center, nextZoom);
+  void _zoomBy(double delta) =>
+      _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
   }
 
   void _simulateNextStep() {
     final nextIndex = (_activeStepIndex + 1) % _steps.length;
     setState(() => _activeStepIndex = nextIndex);
-    _mapController.move(_steps[nextIndex].point, 13.5);
+    _camera.moveTo(_steps[nextIndex].point, 13.5);
   }
 
   void _markSafeAtShelter() {
@@ -227,7 +233,7 @@ class _EvacuationNavigationScreenState
                 isActive: i == _activeStepIndex,
                 onTap: () {
                   setState(() => _activeStepIndex = i);
-                  _mapController.move(_steps[i].point, 13.5);
+                  _camera.moveTo(_steps[i].point, 13.5);
                 },
               ),
               if (i < _steps.length - 1) const SizedBox(height: 10),
@@ -474,7 +480,7 @@ class _MiniZoomButton extends StatelessWidget {
         color: AppColors.surfaceWhite,
         shape: const CircleBorder(),
         elevation: 2,
-        child: InkWell(
+        child: PressableInkWell(
           customBorder: const CircleBorder(),
           onTap: onPressed,
           child: SizedBox(
@@ -646,7 +652,7 @@ class _RouteStepTile extends StatelessWidget {
     return Material(
       color: isActive ? const Color(0xFFD6EEFF) : AppColors.surfaceWhite,
       borderRadius: BorderRadius.circular(16),
-      child: InkWell(
+      child: PressableInkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
@@ -714,15 +720,19 @@ class _FullScreenRouteMap extends StatefulWidget {
   State<_FullScreenRouteMap> createState() => _FullScreenRouteMapState();
 }
 
-class _FullScreenRouteMapState extends State<_FullScreenRouteMap> {
+class _FullScreenRouteMapState extends State<_FullScreenRouteMap>
+    with SingleTickerProviderStateMixin {
   late final TileProvider _tileProvider = AppData.instance.tileProvider();
 
   final MapController _mapController = MapController();
+  late final _camera = MapCameraAnimator(_mapController, this);
 
-  void _zoomBy(double delta) {
-    final camera = _mapController.camera;
-    final nextZoom = (camera.zoom + delta).clamp(4.0, 18.0);
-    _mapController.move(camera.center, nextZoom);
+  void _zoomBy(double delta) => _camera.zoomBy(delta, min: 4, max: 18);
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
   }
 
   @override

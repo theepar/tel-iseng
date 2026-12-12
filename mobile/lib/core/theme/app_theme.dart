@@ -20,8 +20,17 @@ abstract final class AppColors {
 
 abstract final class AppTheme {
   static ThemeData get light {
+    final buttonStyle = ButtonStyle(
+      animationDuration: Motion.d(const Duration(milliseconds: 160)),
+      foregroundBuilder: Motion.buttonContent,
+    );
     return ThemeData(
       useMaterial3: true,
+      splashFactory: Motion.instance.enabled ? null : NoSplash.splashFactory,
+      filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
+      textButtonTheme: TextButtonThemeData(style: buttonStyle),
+      iconButtonTheme: IconButtonThemeData(style: buttonStyle),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: MotionPageTransitionsBuilder(),

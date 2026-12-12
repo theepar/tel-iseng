@@ -580,10 +580,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            if (_selectedTab == 0)
-              _buildAlarmTab()
-            else
-              _buildChecklistTab(),
+            Reveal(
+              key: ValueKey(_selectedTab),
+              offset: 8,
+              child: _selectedTab == 0 ? _buildAlarmTab() : _buildChecklistTab(),
+            ),
           ],
         ),
       ),
@@ -932,8 +933,9 @@ class _SegmentedTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? AppColors.primaryBlue : Colors.transparent,
+      animationDuration: Motion.selectionDuration,
       borderRadius: BorderRadius.circular(22),
-      child: InkWell(
+      child: PressableInkWell(
         borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Padding(
@@ -1040,7 +1042,7 @@ class _QuickActionTile extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(18),
-        child: InkWell(
+        child: PressableInkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
@@ -1160,7 +1162,7 @@ class _CallCenterDarkBox extends StatelessWidget {
             Material(
               color: Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(12),
-              child: InkWell(
+              child: PressableInkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () => onContactTap(contacts[i]),
                 child: Padding(

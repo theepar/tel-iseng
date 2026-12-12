@@ -24,16 +24,22 @@ class EvacuationScreen extends StatefulWidget {
   State<EvacuationScreen> createState() => _EvacuationScreenState();
 }
 
-class _EvacuationScreenState extends State<EvacuationScreen> {
+class _EvacuationScreenState extends State<EvacuationScreen>
+    with SingleTickerProviderStateMixin {
   late final TileProvider _tileProvider = AppData.instance.tileProvider();
 
   final MapController _mapController = MapController();
+  late final MapCameraAnimator _camera = MapCameraAnimator(
+    _mapController,
+    this,
+  );
 
   EvacuationFilter _selectedFilter = EvacuationFilter.shelter;
   HazardLayerFilter _selectedHazardLayer = HazardLayerFilter.all;
   HazardSummary? _selectedHazard = AppData.instance.evacuationTarget;
   bool _userDismissed = false;
   double _dragOffsetY = 0;
+  bool _draggingCard = false;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
@@ -47,6 +53,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
 
   @override
   void dispose() {
+    _camera.dispose();
     AppData.instance.removeListener(_onDataChanged);
     super.dispose();
   }
@@ -79,14 +86,11 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
       _selectedHazard = hazard;
       _dragOffsetY = 0;
     });
-    _mapController.move(hazard.center, 11.8);
+    _camera.moveTo(hazard.center, 11.8);
   }
 
-  void _zoomBy(double delta) {
-    final camera = _mapController.camera;
-    final nextZoom = (camera.zoom + delta).clamp(_minZoom, _maxZoom);
-    _mapController.move(camera.center, nextZoom);
-  }
+  void _zoomBy(double delta) =>
+      _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
 
   void _startNavigation() {
     Navigator.of(context).push(
@@ -173,9 +177,11 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
                       label: 'Pinpoint ${hazard.name}',
                       child: GestureDetector(
                         onTap: () => _selectHazard(hazard),
-                        child: _EvacHazardPin(
-                          hazard: hazard,
-                          selected: selected?.name == hazard.name,
+                        child: Pressable(
+                          child: _EvacHazardPin(
+                            hazard: hazard,
+                            selected: selected?.name == hazard.name,
+                          ),
                         ),
                       ),
                     ),
@@ -285,7 +291,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
             elevation: 3,
             shadowColor: AppColors.shadow,
             borderRadius: BorderRadius.circular(22),
-            child: InkWell(
+            child: PressableInkWell(
               borderRadius: BorderRadius.circular(22),
               onTap: () => showRouteAdviceSheet(context),
               child: Padding(
@@ -351,6 +357,7 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
             bottom: 16,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              onVerticalDragStart: (_) => setState(() => _draggingCard = true),
               onVerticalDragUpdate: (details) {
                 setState(() {
                   _dragOffsetY = (_dragOffsetY + details.delta.dy).clamp(
@@ -361,19 +368,22 @@ class _EvacuationScreenState extends State<EvacuationScreen> {
               },
               onVerticalDragEnd: (details) {
                 final velocity = details.primaryVelocity ?? 0;
-                if (_dragOffsetY > 48 || velocity > 150) {
-                  setState(() {
+                setState(() {
+                  _draggingCard = false;
+                  if (_dragOffsetY > 48 || velocity > 150) {
                     _selectedHazard = null;
                     _userDismissed = true;
-                    _dragOffsetY = 0;
-                  });
-                } else {
-                  setState(() => _dragOffsetY = 0);
-                }
+                  }
+                  _dragOffsetY = 0;
+                });
               },
-              onVerticalDragCancel: () => setState(() => _dragOffsetY = 0),
-              child: Transform.translate(
-                offset: Offset(0, _dragOffsetY),
+              onVerticalDragCancel: () => setState(() {
+                _draggingCard = false;
+                _dragOffsetY = 0;
+              }),
+              child: VerticalDragFeedback(
+                offset: _dragOffsetY,
+                dragging: _draggingCard,
                 child: !hasActiveEvac
                     ? _NoEvacuationRequiredCard(hazard: selected)
                     : _selectedFilter == EvacuationFilter.safeDistance
@@ -438,10 +448,11 @@ class _TopFilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? AppColors.primaryBlue : AppColors.surfaceWhite,
+      animationDuration: Motion.selectionDuration,
       borderRadius: BorderRadius.circular(22),
       elevation: 3,
       shadowColor: AppColors.shadow,
-      child: InkWell(
+      child: PressableInkWell(
         borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Padding(

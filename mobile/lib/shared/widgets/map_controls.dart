@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../../core/strings/app_strings.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import 'map_compass.dart';
 
@@ -69,7 +70,7 @@ class _MapControlButton extends StatelessWidget {
         shape: const CircleBorder(),
         elevation: 3,
         shadowColor: AppColors.shadow,
-        child: InkWell(
+        child: PressableInkWell(
           customBorder: const CircleBorder(),
           onTap: onPressed,
           child: SizedBox(

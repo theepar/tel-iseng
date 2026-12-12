@@ -282,6 +282,7 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
           children: [
             for (final (value, label, icon) in _modes)
               ChoiceChip(
+                chipAnimationStyle: Motion.chipStyle,
                 avatar: Icon(icon, size: 17),
                 label: Text(label),
                 selected: _mode == value,
@@ -464,6 +465,7 @@ class _ProfileEditor extends StatelessWidget {
             children: [
               for (final need in EvacProfile.allowedNeeds)
                 FilterChip(
+                  chipAnimationStyle: Motion.chipStyle,
                   label: Text(needLabel(need)),
                   selected: profile.needs.contains(need),
                   visualDensity: VisualDensity.compact,

@@ -26,6 +26,7 @@ class HazardInfoCard extends StatefulWidget {
 class _HazardInfoCardState extends State<HazardInfoCard> {
   double _dragOffsetY = 0;
   bool _isExpanded = false;
+  bool _draggingCard = false;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +34,7 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (_) => setState(() => _draggingCard = true),
       onVerticalDragUpdate: (details) {
         setState(() {
           _dragOffsetY = (_dragOffsetY + details.delta.dy).clamp(-120.0, 220.0);
@@ -40,28 +42,28 @@ class _HazardInfoCardState extends State<HazardInfoCard> {
       },
       onVerticalDragEnd: (details) {
         final velocity = details.primaryVelocity ?? 0;
-        if (_dragOffsetY < -36 || velocity < -150) {
-          setState(() {
+        final shouldExpand = _dragOffsetY < -36 || velocity < -150;
+        final shouldCollapse =
+            !shouldExpand && (_dragOffsetY > 48 || velocity > 150);
+        final shouldDismiss = shouldCollapse && !_isExpanded;
+        setState(() {
+          _draggingCard = false;
+          if (shouldExpand) {
             _isExpanded = true;
-            _dragOffsetY = 0;
-          });
-        } else if (_dragOffsetY > 48 || velocity > 150) {
-          if (_isExpanded) {
-            setState(() {
-              _isExpanded = false;
-              _dragOffsetY = 0;
-            });
-          } else {
-            setState(() => _dragOffsetY = 0);
-            widget.onSwipeDown?.call();
+          } else if (shouldCollapse) {
+            _isExpanded = false;
           }
-        } else {
-          setState(() => _dragOffsetY = 0);
-        }
+          _dragOffsetY = 0;
+        });
+        if (shouldDismiss) widget.onSwipeDown?.call();
       },
-      onVerticalDragCancel: () => setState(() => _dragOffsetY = 0),
-      child: Transform.translate(
-        offset: Offset(0, _dragOffsetY.clamp(0.0, 220.0)),
+      onVerticalDragCancel: () => setState(() {
+        _draggingCard = false;
+        _dragOffsetY = 0;
+      }),
+      child: VerticalDragFeedback(
+        offset: _dragOffsetY.clamp(0.0, 220.0),
+        dragging: _draggingCard,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

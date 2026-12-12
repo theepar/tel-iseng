@@ -24,7 +24,8 @@ class PoskoEditorScreen extends StatefulWidget {
 
 enum _Zone { unknown, checking, safe, danger }
 
-class _PoskoEditorScreenState extends State<PoskoEditorScreen> {
+class _PoskoEditorScreenState extends State<PoskoEditorScreen>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _address = TextEditingController();
@@ -32,6 +33,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen> {
   final _description = TextEditingController();
   final _capacity = TextEditingController();
   final _mapController = MapController();
+  late final _camera = MapCameraAnimator(_mapController, this);
   late final TileProvider _tileProvider = AppData.instance.tileProvider();
   late LatLng _point;
   _Zone _zone = _Zone.unknown;
@@ -62,6 +64,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen> {
     _needs.dispose();
     _description.dispose();
     _capacity.dispose();
+    _camera.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -107,7 +110,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen> {
 
   void _useMyLocation() {
     final p = _data.userPosition;
-    _mapController.move(p, _mapController.camera.zoom);
+    _camera.moveTo(p, _mapController.camera.zoom);
     _moveTo(p);
   }
 
@@ -403,13 +406,15 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen> {
             Positioned(
               right: 10,
               bottom: 10,
-              child: FloatingActionButton.small(
-                heroTag: null,
-                backgroundColor: AppColors.surfaceWhite,
-                foregroundColor: AppColors.primaryBlue,
-                onPressed: _useMyLocation,
-                tooltip: AppStrings.editorUseMyLocation,
-                child: const Icon(Icons.my_location),
+              child: Pressable(
+                child: FloatingActionButton.small(
+                  heroTag: null,
+                  backgroundColor: AppColors.surfaceWhite,
+                  foregroundColor: AppColors.primaryBlue,
+                  onPressed: _useMyLocation,
+                  tooltip: AppStrings.editorUseMyLocation,
+                  child: const Icon(Icons.my_location),
+                ),
               ),
             ),
           ],

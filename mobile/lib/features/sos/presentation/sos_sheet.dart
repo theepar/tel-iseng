@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/app_data.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -145,38 +146,41 @@ class _SosSheetState extends State<SosSheet> {
                 onTapDown: (_) => _startHold(),
                 onTapUp: (_) => _cancelHold(),
                 onTapCancel: _cancelHold,
-                child: Container(
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.iconRed,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: _holdProgress,
-                          heightFactor: 1,
-                          child: Container(
-                            color: Colors.black.withValues(alpha: 0.2),
+                child: Pressable(
+                  scale: 0.98,
+                  child: Container(
+                    width: double.infinity,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: AppColors.iconRed,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: _holdProgress,
+                            heightFactor: 1,
+                            child: Container(
+                              color: Colors.black.withValues(alpha: 0.2),
+                            ),
                           ),
                         ),
-                      ),
-                      Text(
-                        _phase == _SosPhase.holding
-                            ? AppStrings.sosHolding
-                            : AppStrings.sosHoldButton,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                        Text(
+                          _phase == _SosPhase.holding
+                              ? AppStrings.sosHolding
+                              : AppStrings.sosHoldButton,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

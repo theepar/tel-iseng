@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/models/hazard_summary.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_info_card.dart';
 import '../../../shared/widgets/map_controls.dart';
@@ -337,8 +338,9 @@ class _HistoryFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? AppColors.primaryBlue : AppColors.surfaceWhite,
+      animationDuration: Motion.selectionDuration,
       borderRadius: BorderRadius.circular(20),
-      child: InkWell(
+      child: PressableInkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
@@ -411,7 +413,7 @@ class _DisasterEventCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
-        child: InkWell(
+        child: PressableInkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: onTap,
           child: Padding(
@@ -537,15 +539,19 @@ class _DisasterEventMapScreen extends StatefulWidget {
       _DisasterEventMapScreenState();
 }
 
-class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen> {
+class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
+    with SingleTickerProviderStateMixin {
   late final TileProvider _tileProvider = AppData.instance.tileProvider();
 
   final MapController _mapController = MapController();
+  late final _camera = MapCameraAnimator(_mapController, this);
 
-  void _zoomBy(double delta) {
-    final camera = _mapController.camera;
-    final nextZoom = (camera.zoom + delta).clamp(4.0, 18.0);
-    _mapController.move(camera.center, nextZoom);
+  void _zoomBy(double delta) => _camera.zoomBy(delta, min: 4, max: 18);
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
   }
 
   @override
@@ -598,7 +604,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen> {
                   shape: const CircleBorder(),
                   elevation: 3,
                   shadowColor: AppColors.shadow,
-                  child: InkWell(
+                  child: PressableInkWell(
                     customBorder: const CircleBorder(),
                     onTap: () => Navigator.of(context).pop(),
                     child: const SizedBox(
@@ -641,7 +647,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen> {
               onZoomIn: () => _zoomBy(1),
               onZoomOut: () => _zoomBy(-1),
               onLayersPressed: () =>
-                  _mapController.move(widget.summary.center, 12.0),
+                  _camera.moveTo(widget.summary.center, 12.0),
             ),
           ),
           Positioned(

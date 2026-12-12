@@ -139,8 +139,9 @@ class _LayerFilterChip extends StatelessWidget {
 
     return Material(
       color: backgroundColor,
+      animationDuration: Motion.selectionDuration,
       borderRadius: BorderRadius.circular(20),
-      child: InkWell(
+      child: PressableInkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(

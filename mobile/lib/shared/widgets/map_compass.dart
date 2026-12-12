@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../../core/strings/app_strings.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 
 enum _MapOrientation { northUp, followHeading }
@@ -114,7 +115,7 @@ class _MapCompassState extends State<MapCompass> {
         shape: const CircleBorder(),
         elevation: 3,
         shadowColor: AppColors.shadow,
-        child: InkWell(
+        child: PressableInkWell(
           customBorder: const CircleBorder(),
           onTap: _toggle,
           child: ExcludeSemantics(

@@ -1,9 +1,16 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../storage/local_store.dart';
 
-class Motion extends ChangeNotifier {
-  Motion._();
+class Motion extends ChangeNotifier with WidgetsBindingObserver {
+  Motion._() {
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   static final Motion instance = Motion._();
 
@@ -26,6 +33,31 @@ class Motion extends ChangeNotifier {
       enabled ? null : AnimationStyle.noAnimation;
 
   static Duration d(Duration base) => instance.enabled ? base : Duration.zero;
+  static Duration get selectionDuration => d(const Duration(milliseconds: 180));
+
+  static ChipAnimationStyle? get chipStyle => instance.enabled
+      ? null
+      : ChipAnimationStyle(
+          enableAnimation: AnimationStyle.noAnimation,
+          selectAnimation: AnimationStyle.noAnimation,
+          avatarDrawerAnimation: AnimationStyle.noAnimation,
+          deleteDrawerAnimation: AnimationStyle.noAnimation,
+        );
+
+  static Widget buttonContent(
+    BuildContext context,
+    Set<WidgetState> states,
+    Widget? child,
+  ) => _PressScale(
+    pressed:
+        states.contains(WidgetState.pressed) &&
+        !states.contains(WidgetState.disabled),
+    scale: 0.96,
+    child: child ?? const SizedBox.shrink(),
+  );
+
+  @override
+  void didChangeAccessibilityFeatures() => notifyListeners();
 
   void load(LocalStore store) {
     _store = store;
@@ -141,36 +173,237 @@ class _FadeIndexedStackState extends State<FadeIndexedStack>
 }
 
 class Pressable extends StatefulWidget {
-  const Pressable({super.key, required this.child, this.scale = 0.95});
+  const Pressable({
+    super.key,
+    required this.child,
+    this.scale = 0.95,
+    this.enabled = true,
+  });
 
   final Widget child;
   final double scale;
+  final bool enabled;
 
   @override
   State<Pressable> createState() => _PressableState();
 }
 
 class _PressableState extends State<Pressable> {
-  bool _down = false;
+  int? _pointer;
+  Offset _origin = Offset.zero;
 
-  void _set(bool value) {
-    if (_down == value) return;
-    setState(() => _down = value);
+  void _press(PointerDownEvent event) {
+    if (!widget.enabled || !Motion.instance.enabled || _pointer != null) return;
+    if ((event.buttons & kPrimaryButton) == 0) return;
+    _origin = event.position;
+    setState(() => _pointer = event.pointer);
+  }
+
+  void _release(PointerEvent event) {
+    if (_pointer != event.pointer) return;
+    setState(() => _pointer = null);
+  }
+
+  @override
+  void didUpdateWidget(Pressable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled || !Motion.instance.enabled) _pointer = null;
   }
 
   @override
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _set(true),
-      onPointerUp: (_) => _set(false),
-      onPointerCancel: (_) => _set(false),
-      child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: Motion.d(const Duration(milliseconds: 90)),
-        curve: Curves.easeOut,
+      onPointerDown: _press,
+      onPointerMove: (event) {
+        if ((event.position - _origin).distanceSquared >
+            kTouchSlop * kTouchSlop) {
+          _release(event);
+        }
+      },
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: _PressScale(
+        pressed: _pointer != null,
+        scale: widget.scale,
         child: widget.child,
       ),
     );
+  }
+}
+
+class _PressScale extends StatelessWidget {
+  const _PressScale({
+    required this.pressed,
+    required this.scale,
+    required this.child,
+  });
+
+  final bool pressed;
+  final double scale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final activePress = pressed && Motion.instance.enabled;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: activePress ? scale : 1),
+      duration: Motion.d(Duration(milliseconds: activePress ? 90 : 160)),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, value, child) =>
+          Transform.scale(scale: value, transformHitTests: false, child: child),
+    );
+  }
+}
+
+class PressableInkWell extends StatelessWidget {
+  const PressableInkWell({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.borderRadius,
+    this.customBorder,
+  });
+
+  final VoidCallback? onTap;
+  final Widget child;
+  final BorderRadius? borderRadius;
+  final ShapeBorder? customBorder;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    enabled: onTap != null,
+    scale: 0.98,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: borderRadius,
+      customBorder: customBorder,
+      child: child,
+    ),
+  );
+}
+
+class VerticalDragFeedback extends StatelessWidget {
+  const VerticalDragFeedback({
+    super.key,
+    required this.offset,
+    required this.dragging,
+    required this.child,
+  });
+
+  final double offset;
+  final bool dragging;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: offset),
+    duration: dragging ? Duration.zero : Motion.selectionDuration,
+    curve: Curves.easeOutCubic,
+    child: child,
+    builder: (context, value, child) =>
+        Transform.translate(offset: Offset(0, value), child: child),
+  );
+}
+
+class Reveal extends StatelessWidget {
+  const Reveal({super.key, required this.child, this.offset = 14});
+
+  final Widget child;
+  final double offset;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Motion.instance.enabled) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * offset),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class MapCameraAnimator {
+  MapCameraAnimator(this.controller, this.vsync) {
+    _mapEvents = controller.mapEventStream.listen((event) {
+      switch (event.source) {
+        case MapEventSource.dragStart:
+        case MapEventSource.onDrag:
+        case MapEventSource.multiFingerGestureStart:
+        case MapEventSource.onMultiFinger:
+        case MapEventSource.scrollWheel:
+        case MapEventSource.doubleTap:
+        case MapEventSource.doubleTapHold:
+        case MapEventSource.keyboard:
+          _animation?.stop();
+        default:
+          break;
+      }
+    });
+  }
+
+  final MapController controller;
+  final TickerProvider vsync;
+  late final StreamSubscription<MapEvent> _mapEvents;
+  AnimationController? _animation;
+  late MapCamera _origin;
+  late LatLng _target;
+  late double _targetZoom;
+
+  void zoomBy(double delta, {required double min, required double max}) {
+    final camera = controller.camera;
+    final moving = _animation?.isAnimating ?? false;
+    final center = moving ? _target : camera.center;
+    final zoom = moving ? _targetZoom : camera.zoom;
+    moveTo(center, (zoom + delta).clamp(min, max));
+  }
+
+  void moveTo(LatLng center, double zoom) {
+    _animation?.stop();
+    if (!Motion.instance.enabled) {
+      controller.move(center, zoom);
+      return;
+    }
+    _origin = controller.camera;
+    if (_origin.center == center && _origin.zoom == zoom) return;
+    _target = center;
+    _targetZoom = zoom;
+    final animation = _animation ??= (AnimationController(
+      vsync: vsync,
+      duration: const Duration(milliseconds: 320),
+    )..addListener(_moveCamera));
+    animation.forward(from: 0);
+  }
+
+  void _moveCamera() {
+    final animation = _animation!;
+    if (!Motion.instance.enabled) {
+      animation.stop();
+      controller.move(_target, _targetZoom);
+      return;
+    }
+    final t = Curves.easeInOutCubic.transform(animation.value);
+    final start = _origin.center;
+    controller.move(
+      LatLng(
+        start.latitude + (_target.latitude - start.latitude) * t,
+        start.longitude + (_target.longitude - start.longitude) * t,
+      ),
+      _origin.zoom + (_targetZoom - _origin.zoom) * t,
+    );
+  }
+
+  void dispose() {
+    unawaited(_mapEvents.cancel());
+    _animation?.dispose();
   }
 }

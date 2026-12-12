@@ -72,12 +72,17 @@ class TelIsengApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: appNavigatorKey,
-      title: AppStrings.appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: const AppShell(),
+    return ListenableBuilder(
+      listenable: Motion.instance,
+      child: const AppShell(),
+      builder: (context, shell) => MaterialApp(
+        navigatorKey: appNavigatorKey,
+        title: AppStrings.appName,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        themeAnimationDuration: Motion.d(const Duration(milliseconds: 160)),
+        home: shell,
+      ),
     );
   }
 }

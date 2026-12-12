@@ -8,11 +8,11 @@ import '../../../core/utils/error_text.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/models/models.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../evacuation/presentation/evac_trip_card.dart';
 import 'posko_editor_screen.dart';
 import 'posko_forum_screen.dart';
-import '../../../core/motion/motion.dart';
 
 class PoskoScreen extends StatefulWidget {
   const PoskoScreen({super.key});
@@ -60,9 +60,8 @@ class _PoskoScreenState extends State<PoskoScreen> {
       MaterialPageRoute(builder: (_) => const PoskoEditorScreen()),
     );
     if (posko == null || !mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text(AppStrings.editorCreated)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text(AppStrings.editorCreated)));
     await _loadMine();
     if (!mounted) return;
     _openForum(
@@ -262,16 +261,19 @@ class _PoskoScreenState extends State<PoskoScreen> {
                 const _Heading(AppStrings.poskoMineTitle),
                 const SizedBox(height: 10),
                 for (final p in _mine) ...[
-                  _MineCard(
-                    posko: p,
-                    onOpen: () => _openForum(
-                      forumId: p.forumId,
-                      title: p.name,
-                      subtitle: p.address,
-                      needs: p.needs,
+                  Reveal(
+                    key: ValueKey('mine-${p.id}'),
+                    child: _MineCard(
+                      posko: p,
+                      onOpen: () => _openForum(
+                        forumId: p.forumId,
+                        title: p.name,
+                        subtitle: p.address,
+                        needs: p.needs,
+                      ),
+                      onEdit: () => _edit(p),
+                      onClose: () => _close(p),
                     ),
-                    onEdit: () => _edit(p),
-                    onClose: () => _close(p),
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -283,15 +285,18 @@ class _PoskoScreenState extends State<PoskoScreen> {
                 const _Empty()
               else
                 for (final f in others) ...[
-                  _PoskoCard(
-                    forum: f,
-                    km: _km(f.point),
-                    onTap: () => _openForum(
-                      forumId: f.id,
-                      title: f.name,
-                      subtitle: f.address,
-                      needs: f.needs,
-                      closed: !f.open,
+                  Reveal(
+                    key: ValueKey('forum-${f.id}'),
+                    child: _PoskoCard(
+                      forum: f,
+                      km: _km(f.point),
+                      onTap: () => _openForum(
+                        forumId: f.id,
+                        title: f.name,
+                        subtitle: f.address,
+                        needs: f.needs,
+                        closed: !f.open,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -408,7 +413,7 @@ class _PoskoCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
-        child: InkWell(
+        child: PressableInkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: onTap,
           child: Padding(
