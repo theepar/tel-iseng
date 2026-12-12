@@ -51,51 +51,38 @@ class HazardDetails extends StatelessWidget {
           ),
           const SizedBox(height: 10),
         ],
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.location_on,
-                size: 20,
-                color: AppColors.iconAmber,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (area.isNotEmpty) ...[
-                      Text(
-                        area,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          height: 1.3,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                    ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.location_on, size: 20, color: AppColors.iconAmber),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (area.isNotEmpty) ...[
                     Text(
-                      summary.coordsAndUpdated,
+                      area,
                       style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
+                        fontSize: 14.5,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
                     ),
+                    const SizedBox(height: 3),
                   ],
-                ),
+                  Text(
+                    summary.coordsAndUpdated,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         if (blocks.isNotEmpty) ...[
           const SizedBox(height: 14),
