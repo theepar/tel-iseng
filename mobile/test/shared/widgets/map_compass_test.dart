@@ -47,6 +47,11 @@ void main() {
     );
 
     expect(controller.camera.rotation, 0);
+    final north = find.text('U');
+    final east = find.text('T');
+    final arrow = find.byIcon(Icons.navigation_rounded);
+    final northUp = tester.getCenter(north);
+    final arrowCenter = tester.getCenter(arrow);
     expect(methods, isEmpty);
     expect(find.byType(PopupMenuButton), findsNothing);
     await tester.tap(find.byType(MapCompass));
@@ -61,6 +66,18 @@ void main() {
     await tester.pump();
     expect(controller.camera.rotation % 360, 270);
     expect(controller.camera.center, const LatLng(-7.6, 110.4));
+    expect(tester.getCenter(north).dx, lessThan(arrowCenter.dx));
+    expect(tester.getCenter(east), northUp);
+    expect(tester.getCenter(arrow), arrowCenter);
+    expect(
+      find.ancestor(
+        of: arrow,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Transform && widget.transform.entry(0, 1) != 0,
+        ),
+      ),
+      findsNothing,
+    );
 
     expect(
       find.bySemanticsLabel('${AppStrings.mapFollowHeading} · 90°'),
@@ -69,6 +86,7 @@ void main() {
     await tester.tap(find.byType(MapCompass));
     await tester.pumpAndSettle();
     expect(controller.camera.rotation, 0);
+    expect(tester.getCenter(north), northUp);
     expect(methods, ['listen', 'cancel']);
   });
 }

@@ -141,15 +141,12 @@ class _MapCompassState extends State<MapCompass> {
                         ),
                       ),
                     ),
-                  Transform.rotate(
-                    angle: angle,
-                    child: Icon(
-                      Icons.navigation_rounded,
-                      size: 17,
-                      color: _follow && heading != null
-                          ? AppColors.primaryBlue
-                          : AppColors.textPrimary,
-                    ),
+                  Icon(
+                    Icons.navigation_rounded,
+                    size: 17,
+                    color: _follow && heading != null
+                        ? AppColors.primaryBlue
+                        : AppColors.textPrimary,
                   ),
                 ],
               ),
