@@ -235,10 +235,7 @@ class _PressReleaseScreenState extends State<PressReleaseScreen> {
                   borderRadius: BorderRadius.circular(16),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: _NetworkPicture(
-                      url: item.imageUrl,
-                      cacheWidth: _pressCacheWidth(context),
-                    ),
+                    child: _NetworkPicture(url: item.imageUrl),
                   ),
                 ),
               ),
@@ -406,6 +403,11 @@ class _MagmaImageViewerState extends State<MagmaImageViewer>
                     child: _NetworkPicture(
                       url: item.imageUrl,
                       fit: BoxFit.contain,
+                      full: true,
+                      placeholder: _NetworkPicture(
+                        url: item.imageUrl,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                 ),

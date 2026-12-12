@@ -95,6 +95,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('press list card loads no picture until it is opened', (
+    tester,
+  ) async {
+    final item = parseMagmaFeed('press-releases', [
+      {
+        'title': 'Status Merapi',
+        'thumbnail': 'https://example.test/big.png',
+        'route': 'status-merapi',
+      },
+    ]).single;
+    await tester.pumpWidget(_app(MagmaPressCard(item: item, onRead: () {})));
+
+    expect(find.text('Status Merapi'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('camera preview is decoded small and the viewer in full', (
+    tester,
+  ) async {
+    final item = parseMagmaFeed('cctv', [
+      {
+        'volcano_name': 'Merapi',
+        'urls': ['https://example.test/camera.jpg'],
+      },
+    ]).single;
+    await tester.pumpWidget(_app(MagmaCctvCard(item: item)));
+    final preview = tester.widget<Image>(find.byType(Image)).image;
+    expect(preview, isA<ResizeImage>());
+    expect((preview as ResizeImage).width, 1600);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.pumpWidget(MaterialApp(home: MagmaImageViewer(item: item)));
+    expect(
+      tester.widget<Image>(find.byType(Image).first).image,
+      isA<NetworkImage>(),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('image viewer zooms on double tap and resets on the next', (
     tester,
   ) async {

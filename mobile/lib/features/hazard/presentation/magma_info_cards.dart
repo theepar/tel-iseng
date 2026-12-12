@@ -747,39 +747,47 @@ class _MagmaReportCardState extends State<MagmaReportCard> {
   }
 }
 
-int _pressCacheWidth(BuildContext context) =>
-    (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+int _previewWidth(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width *
+            MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0))
         .round();
+
+class _PicturePlaceholder extends StatelessWidget {
+  const _PicturePlaceholder(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xFFF1F5F9),
+    child: Center(child: Icon(icon, color: _muted, size: 32)),
+  );
+}
 
 class _NetworkPicture extends StatelessWidget {
   const _NetworkPicture({
     required this.url,
     this.fit = BoxFit.cover,
-    this.cacheWidth,
+    this.full = false,
+    this.placeholder,
   });
 
   final String url;
   final BoxFit fit;
-  final int? cacheWidth;
+  final bool full;
+  final Widget? placeholder;
 
   @override
   Widget build(BuildContext context) {
     return Image.network(
       url,
       fit: fit,
-      cacheWidth: cacheWidth,
-      loadingBuilder: (context, child, progress) => progress == null
+      cacheWidth: full ? null : _previewWidth(context),
+      frameBuilder: (context, child, frame, sync) => sync || frame != null
           ? child
-          : const ColoredBox(
-              color: Color(0xFFF1F5F9),
-              child: Center(child: MotionSpinner(strokeWidth: 2)),
-            ),
-      errorBuilder: (_, _, _) => const ColoredBox(
-        color: Color(0xFFF1F5F9),
-        child: Center(
-          child: Icon(Icons.broken_image_outlined, color: _muted, size: 32),
-        ),
-      ),
+          : placeholder ?? const _PicturePlaceholder(Icons.image_outlined),
+      errorBuilder: (_, _, _) =>
+          const _PicturePlaceholder(Icons.broken_image_outlined),
     );
   }
 }
@@ -901,17 +909,6 @@ class MagmaPressCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (item.imageUrl.isNotEmpty)
-            Hero(
-              tag: item,
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: _NetworkPicture(
-                  url: item.imageUrl,
-                  cacheWidth: _pressCacheWidth(context),
-                ),
-              ),
-            ),
           Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
