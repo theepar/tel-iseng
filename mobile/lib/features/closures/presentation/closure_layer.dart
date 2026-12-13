@@ -48,42 +48,120 @@ class ClosureLayer extends StatelessWidget {
         for (final c in closures)
           Marker(
             point: c.point,
-            width: 36,
-            height: 36,
-            child: Semantics(
-              button: true,
-              label: closureKindLabel(c.kind),
-              child: GestureDetector(
-                onTap: () => onSelect(c),
-                child: Pressable(
-                  scale: 0.85,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: c.id == selectedId ? Colors.white : closureColor,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: c.id == selectedId ? closureColor : Colors.white,
-                        width: 2,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.shadow,
-                          blurRadius: 8,
-                          offset: Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      closureKindIcon(c.kind),
-                      size: 19,
-                      color: c.id == selectedId ? closureColor : Colors.white,
-                    ),
-                  ),
-                ),
-              ),
+            width: ClosureMarker.extent(c.level),
+            height: ClosureMarker.extent(c.level),
+            child: ClosureMarker(
+              closure: c,
+              selected: c.id == selectedId,
+              onTap: () => onSelect(c),
             ),
           ),
       ],
+    );
+  }
+}
+
+String closureLevelLabel(int level) => switch (level) {
+  3 => AppStrings.closureStrong,
+  2 => AppStrings.closureConfirmed,
+  _ => AppStrings.closureUnconfirmed,
+};
+
+class ClosureMarker extends StatelessWidget {
+  const ClosureMarker({
+    super.key,
+    required this.closure,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final RoadClosure closure;
+  final VoidCallback onTap;
+  final bool selected;
+
+  static double size(int level) => switch (level) {
+    3 => 40,
+    2 => 36,
+    _ => 32,
+  };
+
+  static double extent(int level) => size(level) + 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = closure.level;
+    final side = size(level);
+    final fill = level == 1
+        ? closureColor.withValues(alpha: 0.75)
+        : closureColor;
+    final count = closure.confirmations > 99
+        ? '99+'
+        : '${closure.confirmations}';
+    return Semantics(
+      button: true,
+      label: '${closureKindLabel(closure.kind)}. ${closureLevelLabel(level)}',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Pressable(
+          scale: 0.85,
+          child: Stack(
+            children: [
+              Center(
+                child: Container(
+                  width: side,
+                  height: side,
+                  decoration: BoxDecoration(
+                    color: selected ? Colors.white : fill,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: selected ? closureColor : Colors.white,
+                      width: 2,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: AppColors.shadow,
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    closureKindIcon(closure.kind),
+                    size: side * 0.53,
+                    color: selected ? closureColor : Colors.white,
+                  ),
+                ),
+              ),
+              if (level >= 2)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 16),
+                    height: 16,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: closureColor),
+                    ),
+                    child: Text(
+                      count,
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        height: 1,
+                        fontWeight: FontWeight.w800,
+                        color: closureColor,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -111,7 +189,9 @@ class ClosurePeekCard extends StatelessWidget {
         '${closure.confirmations} ${AppStrings.closureAgree.toLowerCase()} · '
             '${closure.clears} ${AppStrings.closureDisagree.toLowerCase()} · '
             '${formatAgo(updated)}',
-        if (closure.state == 'pending') AppStrings.closureUnconfirmed,
+        closureLevelLabel(closure.level),
+        if (closure.expiresAt > 0)
+          '${AppStrings.closureUntil} ${formatClock(DateTime.fromMillisecondsSinceEpoch(closure.expiresAt * 1000))}',
         AppStrings.closureAsk,
       ],
       actions: [

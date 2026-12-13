@@ -362,6 +362,18 @@ func TestClosuresBecomeExclusions(t *testing.T) {
 	}
 }
 
+func TestClosuresOutsideTheRegionAreNotExclusions(t *testing.T) {
+	adv, _, addClosure := newAdvisor(t)
+	addClosure(-6.2, 106.8)
+	a, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "auto", Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Avoided.Closures != 0 {
+		t.Fatalf("a closure in another part of the country is not excluded: %+v", a.Avoided)
+	}
+}
+
 func TestOriginInsideHazardStillGetsWarnedOptions(t *testing.T) {
 	adv, _, _ := newAdvisor(t)
 	a, err := adv.Advise(context.Background(), slug, Input{Origin: insideHazard, Mode: "auto", Limit: 2})

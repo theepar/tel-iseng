@@ -55,7 +55,13 @@ class SyncService {
 
   List<Alert> get alerts =>
       _alerts.values.toList()..sort((a, b) => b.ts.compareTo(a.ts));
-  List<RoadClosure> get closures => _closures.values.toList();
+  List<RoadClosure> get closures {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return _closures.values
+        .where((c) => c.expiresAt == 0 || c.expiresAt > now)
+        .toList();
+  }
+
   List<PoskoForum> get forums =>
       _forums.values.toList()..sort((a, b) => a.name.compareTo(b.name));
 
@@ -296,6 +302,8 @@ class SyncService {
     'state': c.state,
     'confirmations': c.confirmations,
     'clears': c.clears,
+    'level': c.level,
+    'created_at': c.createdAt,
     'updated_at': c.updatedAt,
     'expires_at': c.expiresAt,
   };

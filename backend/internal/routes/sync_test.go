@@ -211,13 +211,14 @@ func TestClosuresOverHTTP(t *testing.T) {
 	var first, second struct {
 		ID    string `json:"id"`
 		State string `json:"state"`
+		Level int    `json:"level"`
 	}
 	ts.call("POST", "/api/regions/magelang-sleman/closures", report, a, &first)
 	if code := ts.call("GET", "/api/regions/magelang-sleman/closures", nil, nil, nil); code != http.StatusOK {
 		t.Fatalf("one report must show at once: HTTP %d", code)
 	}
 	ts.call("POST", "/api/regions/magelang-sleman/closures", report, b, &second)
-	if second.ID != first.ID || second.State != "active" {
+	if second.ID != first.ID || second.State != "active" || first.Level != 1 || second.Level != 2 {
 		t.Fatalf("second report: %+v", second)
 	}
 

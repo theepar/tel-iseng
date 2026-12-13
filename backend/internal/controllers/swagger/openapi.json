@@ -1111,7 +1111,7 @@
           "Wilayah"
         ],
         "summary": "Laporkan jalan tertutup",
-        "description": "Laporan dalam radius 50 m dari laporan aktif dengan jenis sama dihitung sebagai konfirmasi. Penutupan baru tampil setelah 2 perangkat berbeda mengonfirmasi. Batas 20 laporan per jam per perangkat dan 60 per jam per IP.\n\nWajib bertanda tangan.\n\n**Batas:** 20 per jam per perangkat dan 60 per jam per IP, dihitung bersama dengan suara penutupan jalan.",
+        "description": "Laporan dalam radius 50 m dari laporan aktif dengan jenis sama dihitung sebagai konfirmasi. Laporan langsung tampil dan berlaku 24 jam. Titik boleh di mana saja di Indonesia; slug hanya perlu wilayah yang dikenal.\n\nWajib bertanda tangan.\n\n**Batas:** 20 per jam per perangkat dan 60 per jam per IP, dihitung bersama dengan suara penutupan jalan.",
         "parameters": [
           {
             "name": "slug",
@@ -1183,10 +1183,12 @@
                   "lat": -7.6,
                   "lng": 110.4,
                   "state": "pending",
+                  "level": 1,
                   "confirmations": 1,
                   "clears": 0,
+                  "created_at": 1797000069,
                   "updated_at": 1797000069,
-                  "expires_at": 1797007269
+                  "expires_at": 1797086469
                 }
               }
             }
@@ -1287,7 +1289,7 @@
           "Wilayah"
         ],
         "summary": "Konfirmasi jalan masih tertutup atau sudah dibuka",
-        "description": "blocked=true memperpanjang penutupan 12 jam. Penutupan dihapus saat 2 perangkat berbeda mengirim blocked=false dan jumlahnya tidak kalah dari konfirmasi tertutup.\n\nWajib bertanda tangan.\n\n**Batas:** 20 per jam per perangkat dan 60 per jam per IP, dihitung bersama dengan laporan penutupan jalan.",
+        "description": "blocked=true menambah konfirmasi tanpa memperpanjang masa berlaku 24 jam. Penutupan dihapus saat 2 perangkat berbeda mengirim blocked=false dan jumlahnya tidak kalah dari konfirmasi tertutup.\n\nWajib bertanda tangan.\n\n**Batas:** 20 per jam per perangkat dan 60 per jam per IP, dihitung bersama dengan laporan penutupan jalan.",
         "parameters": [
           {
             "name": "slug",
@@ -1363,10 +1365,12 @@
                   "lat": -7.6,
                   "lng": 110.4,
                   "state": "active",
-                  "confirmations": 1,
+                  "level": 2,
+                  "confirmations": 2,
                   "clears": 0,
-                  "updated_at": 1797000069,
-                  "expires_at": 1797043269
+                  "created_at": 1797000069,
+                  "updated_at": 1797000169,
+                  "expires_at": 1797086469
                 }
               }
             }
@@ -4525,7 +4529,11 @@
               "active",
               "open"
             ],
-            "description": "`pending` baru satu perangkat (sudah tampil di peta, belum dihindari rute), `active` sudah dikonfirmasi, `open` sudah dibuka kembali."
+            "description": "`pending` level 1 (sudah tampil di peta, belum dihindari rute), `active` level 2 atau 3, `open` sudah dibuka kembali."
+          },
+          "level": {
+            "type": "integer",
+            "description": "Tingkat keyakinan dari confirmations dikurangi clears: 1 baru, 2 dikonfirmasi (selisih 2 sampai 4), 3 dibenarkan banyak warga (selisih 5 atau lebih)."
           },
           "confirmations": {
             "type": "integer",
@@ -4535,6 +4543,11 @@
             "type": "integer",
             "description": "Jumlah perangkat berbeda yang tidak setuju (jalan bisa dilewati)."
           },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Waktu laporan pertama, detik UNIX."
+          },
           "updated_at": {
             "type": "integer",
             "format": "int64",
@@ -4543,7 +4556,7 @@
           "expires_at": {
             "type": "integer",
             "format": "int64",
-            "description": "Waktu kedaluwarsa, detik UNIX. Pending hidup 2 jam. Active hidup 12 jam sejak konfirmasi terakhir."
+            "description": "Waktu kedaluwarsa, detik UNIX: 24 jam setelah created_at. Konfirmasi tidak memperpanjangnya."
           }
         },
         "description": "Laporan jalan tertutup dari warga. Langsung tampil ke semua orang. Saran rute baru menghindarinya setelah 2 perangkat berbeda mengonfirmasi."

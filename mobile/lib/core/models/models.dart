@@ -432,6 +432,13 @@ bool inIndonesia(LatLng point) =>
     point.longitude <= 141.5 &&
     point.latitude <= 6.5;
 
+int closureLevelFor(int confirmations, int clears) {
+  final net = confirmations - clears;
+  if (net >= 5) return 3;
+  if (net >= 2) return 2;
+  return 1;
+}
+
 class RoadClosure {
   const RoadClosure({
     required this.id,
@@ -440,9 +447,11 @@ class RoadClosure {
     required this.state,
     required this.confirmations,
     this.clears = 0,
+    int? level,
+    this.createdAt = 0,
     required this.updatedAt,
     required this.expiresAt,
-  });
+  }) : _level = level;
 
   final String id;
   final String kind;
@@ -450,8 +459,17 @@ class RoadClosure {
   final String state;
   final int confirmations;
   final int clears;
+  final int? _level;
+  final int createdAt;
   final int updatedAt;
   final int expiresAt;
+
+  int get level {
+    final l = _level;
+    return l != null && l >= 1 && l <= 3
+        ? l
+        : closureLevelFor(confirmations, clears);
+  }
 
   factory RoadClosure.fromJson(Map<String, dynamic> j) => RoadClosure(
     id: _s(j['id']),
@@ -460,6 +478,8 @@ class RoadClosure {
     state: _s(j['state']),
     confirmations: _i(j['confirmations']),
     clears: _i(j['clears']),
+    level: _i(j['level']),
+    createdAt: _i(j['created_at']),
     updatedAt: _i(j['updated_at']),
     expiresAt: _i(j['expires_at']),
   );
@@ -775,6 +795,13 @@ class RouteOption {
 
   static List<String> _strings(Object? v) =>
       v is List ? v.whereType<String>().toList() : const [];
+
+  static final _restatesCard = RegExp(
+    r'^(\d+ menit .+, [\d.,]+ km\.|Kapasitas \d+ orang\.|Kebutuhan posko: .+)$',
+  );
+
+  List<String> get insights =>
+      reasons.where((r) => !_restatesCard.hasMatch(r)).toList();
 
   factory RouteOption.fromJson(Map<String, dynamic> j) {
     final coords =

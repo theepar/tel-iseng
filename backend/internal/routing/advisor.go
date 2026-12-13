@@ -209,16 +209,12 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 	hazards := hazard.Rings(pack.HazardZones, hazard.RouteKinds)
 	var blocked []Ring
 	if a.closures != nil {
-		d, err := a.closures.Changes(ctx, slug, 0)
+		live, err := a.closures.ActiveIn(ctx, pack.Region.BBox)
 		if err != nil {
 			return nil, err
 		}
-		if d != nil {
-			for _, c := range d.Items {
-				if c.State == "active" && geo.InBBox(pack.Region.BBox, c.Lat, c.Lng) {
-					blocked = append(blocked, hazard.ClosureRing(c.Lat, c.Lng))
-				}
-			}
+		for _, c := range live {
+			blocked = append(blocked, hazard.ClosureRing(c.Lat, c.Lng))
 		}
 	}
 	exclude := slices.Concat(hazards, blocked)

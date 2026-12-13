@@ -95,11 +95,13 @@ Nomor telepon di paket Magelang-Sleman mengikuti layanan resmi. [BPBD Magelang](
 **Penutupan jalan** dilaporkan warga lewat `POST /api/regions/{slug}/closures` dengan `{"lat","lng","kind"}`. Jenisnya `blocked`, `flood`, `landslide`, `lahar`, atau `debris`.
 
 - Laporan dalam radius 50 m dari laporan aktif dengan jenis sama dihitung sebagai konfirmasi, bukan laporan baru.
-- Laporan langsung tampil di peta sebagai `pending`. Saran rute baru menghindarinya setelah 2 perangkat berbeda mengonfirmasi (`active`). Laporan yang belum terkonfirmasi hilang setelah 2 jam.
-- Laporan jalan dan posko diterima di seluruh Indonesia. Peta zona bahaya hanya ada untuk wilayah paket. Di luar paket, cek zona menjawab `hazard_data_unavailable`, dan saran rute menolak dengan `out_of_region`.
+- Daftar penutupan berlaku untuk seluruh Indonesia. Slug di URL tetap harus wilayah yang dikenal.
+- Laporan langsung tampil di peta dan berlaku 24 jam sejak laporan pertama. Konfirmasi tidak memperpanjangnya.
+- `level` dihitung dari setuju dikurangi tidak setuju: 1 baru (`pending`), 2 dikonfirmasi dan 3 untuk selisih 5 atau lebih (`active`). Saran rute hanya menghindari `active` di dalam wilayah.
+- Posko juga diterima di seluruh Indonesia. Peta zona bahaya hanya ada untuk wilayah paket. Di luar paket, cek zona menjawab `hazard_data_unavailable`, dan saran rute menolak dengan `out_of_region`.
 - Setiap penutupan memuat `confirmations` (setuju) dan `clears` (tidak setuju). Hanya jumlahnya yang dikirim, tanpa identitas pemberi suara.
-- `POST /api/regions/{slug}/closures/{closure}/votes` dengan `{"blocked":true}` memperpanjang penutupan 12 jam. Dengan `{"blocked":false}`, penutupan dihapus setelah 2 perangkat menyatakan jalan sudah dibuka.
-- Penutupan yang tidak dikonfirmasi ulang kedaluwarsa setelah 12 jam. Server membersihkannya saat ada permintaan, tanpa job latar belakang.
+- `POST /api/regions/{slug}/closures/{closure}/votes` dengan `{"blocked":true}` menambah konfirmasi. Dengan `{"blocked":false}`, penutupan dihapus setelah 2 perangkat menyatakan jalan sudah dibuka dan jumlahnya tidak kalah dari konfirmasi.
+- Server membersihkan laporan kedaluwarsa saat ada permintaan, tanpa job latar belakang.
 - Batas laporan dan suara: 20 per jam per perangkat dan 1000 per jam per IP.
 - `GET /api/regions/{slug}/closures?since=<cursor>` dan bagian `closures` di sync mengirim `items` (pending dan aktif, baru atau berubah) dan `removed` (ID yang dihapus). Dengan `reset: true`, ganti seluruh daftar lokal. Ini terjadi pada cursor kosong atau cursor yang lebih lama dari 3 hari.
 

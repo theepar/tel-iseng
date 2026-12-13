@@ -34,7 +34,7 @@ abstract final class AppTheme {
       iconButtonTheme: IconButtonThemeData(style: buttonStyle),
       chipTheme: ChipThemeData(
         selectedColor: AppColors.primaryBlue,
-        checkmarkColor: AppColors.surfaceWhite,
+        showCheckmark: false,
         labelStyle: TextStyle(
           fontFamily: 'Inter',
           fontSize: 13,

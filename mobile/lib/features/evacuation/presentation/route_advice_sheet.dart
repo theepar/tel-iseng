@@ -647,7 +647,7 @@ class _OptionCard extends StatelessWidget {
               ],
             ),
           ],
-          for (final r in option.reasons)
+          for (final r in option.insights)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: _Line(
@@ -750,7 +750,7 @@ class _SuggestCard extends StatelessWidget {
               ),
             ],
           ),
-          for (final r in option.reasons)
+          for (final r in option.insights)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: _Line(
