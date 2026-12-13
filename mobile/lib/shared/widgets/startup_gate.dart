@@ -6,11 +6,9 @@ import 'package:flutter/services.dart';
 import '../../core/motion/motion.dart';
 import 'tel_iseng_bottom_nav.dart';
 
-/// Mount the navigator only after local data and launch actions are ready.
 class StartupGate extends StatefulWidget {
   const StartupGate({super.key, required this.initialize, required this.child});
 
-  /// Only background tasks may await the first screen inside initialization.
   final Future<void> Function(Future<void> firstScreenVisible) initialize;
   final Widget child;
 

@@ -299,7 +299,6 @@ class _AppLogoPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 400, size.height / 400);
 
-    // Layered terrain
     final terrainBack = Path()
       ..moveTo(0, 344)
       ..cubicTo(35, 329, 62, 323, 101, 332)
@@ -323,7 +322,6 @@ class _AppLogoPainter extends CustomPainter {
       ..close();
     canvas.drawPath(terrainFront, Paint()..color = const Color(0xFF064783));
 
-    // Safe-point pin
     final pinOuter = Path()
       ..moveTo(200, 40)
       ..cubicTo(127, 40, 68, 98, 68, 172)
@@ -345,7 +343,6 @@ class _AppLogoPainter extends CustomPainter {
       ..close();
     canvas.drawPath(pinInner, Paint()..color = const Color(0xFF0458C8));
 
-    // Mountain
     final mountain = Path()
       ..moveTo(115, 196)
       ..lineTo(192, 107)
@@ -368,7 +365,6 @@ class _AppLogoPainter extends CustomPainter {
       ..close();
     canvas.drawPath(mountain, Paint()..color = Colors.white);
 
-    // Wave
     final wave = Path()
       ..moveTo(127, 218)
       ..cubicTo(151, 200, 173, 201, 197, 211)

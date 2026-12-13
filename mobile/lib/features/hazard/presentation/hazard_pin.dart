@@ -13,18 +13,17 @@ Color _volcanoColor(HazardSummary hazard) {
   final scale = hazard.scaleValue.toLowerCase();
   final region = hazard.regionLabel.toLowerCase();
   if (scale == 'level i' || region.contains('normal')) {
-    return const Color(0xFF16A34A); // Level I - Normal
+    return const Color(0xFF16A34A);
   }
   if (scale == 'level ii' || region.contains('waspada')) {
-    return const Color(0xFFEAB308); // Level II - Waspada
+    return const Color(0xFFEAB308);
   }
   if (scale == 'level iii' || region.contains('siaga')) {
-    return const Color(0xFFF97316); // Level III - Siaga
+    return const Color(0xFFF97316);
   }
-  return AppColors.iconRed; // Level IV - Awas / Erupsi
+  return AppColors.iconRed;
 }
 
-/// Returns the display color for a hazard pinpoint based on its kind and status.
 Color hazardPinColor(HazardSummary hazard) => Accessibility.instance.colorSafe
     ? hazard.kind.color
     : switch (hazard.kind) {
@@ -34,9 +33,6 @@ Color hazardPinColor(HazardSummary hazard) => Accessibility.instance.colorSafe
         HazardKind.tsunami => const Color(0xFF0284C7),
       };
 
-/// Circular highlight rendered around the currently selected hazard pinpoint.
-/// Uses the hazard's real danger radius in meters when available, otherwise a
-/// fixed screen-pixel ring so the selection indicator stays visible at any zoom.
 class HazardSelectionCircle extends StatelessWidget {
   const HazardSelectionCircle({super.key, required this.hazard});
 
@@ -93,8 +89,6 @@ class HazardSelectionCircle extends StatelessWidget {
   }
 }
 
-/// Map marker for a hazard whose size follows the map scale when a real radius is known with a disaster-specific icon
-/// (erupting lava, seismic tremor, sliding debris, or surging tsunami wave).
 class HazardPin extends StatefulWidget {
   HazardPin({
     super.key,

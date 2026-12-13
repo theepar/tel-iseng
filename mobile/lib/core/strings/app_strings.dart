@@ -357,7 +357,6 @@ abstract final class AppStrings {
   static const String routeSuggestAction = 'Buat posko di sini';
   static const String routeRetry = 'Hitung ulang';
 
-  // Disaster history screen (Riwayat Bencana)
   static const String historyTitle = 'Riwayat Bencana';
   static const String historyFilterRecent = 'Terkini (24 Jam)';
   static String historyFilterNearestKm(int km) => 'Terdekat (≤ $km km)';

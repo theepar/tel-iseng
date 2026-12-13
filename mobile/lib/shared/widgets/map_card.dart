@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/motion/motion.dart';
 
-/// Keep the previous card on screen only long enough to animate it away.
 class MapCardTransition extends StatelessWidget {
   const MapCardTransition({super.key, required this.child});
 
@@ -14,7 +13,6 @@ class MapCardTransition extends StatelessWidget {
       listenable: Motion.instance,
       builder: (context, _) {
         if (!Motion.instance.enabled) return child ?? const SizedBox.shrink();
-        // AnimatedSwitcher skips the first child on mount.
         return Reveal(
           offset: 24,
           child: AnimatedSwitcher(
@@ -65,7 +63,6 @@ class MapCardTransition extends StatelessWidget {
   }
 }
 
-/// Own drag updates here so the map and card contents stay out of the drag loop.
 class MapCardDrag extends StatefulWidget {
   const MapCardDrag({
     super.key,
@@ -99,7 +96,6 @@ class _MapCardDragState extends State<MapCardDrag> {
       widget.onExpand?.call();
     } else if (_offset > 48 || velocity > 150) {
       if (widget.onCollapse == null && widget.onDismiss != null) {
-        // Keep the release position while the outgoing card fades away.
         widget.onDismiss!();
         return;
       }

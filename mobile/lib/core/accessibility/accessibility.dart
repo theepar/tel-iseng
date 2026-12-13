@@ -118,9 +118,9 @@ class Accessibility extends ChangeNotifier {
       const shift = 128 * (1 - gain);
       result = ColorFiltered(
         colorFilter: const ColorFilter.matrix([
-          gain, 0, 0, 0, shift, //
-          0, gain, 0, 0, shift, //
-          0, 0, gain, 0, shift, //
+          gain, 0, 0, 0, shift,
+          0, gain, 0, 0, shift,
+          0, 0, gain, 0, shift,
           0, 0, 0, 1, 0,
         ]),
         child: result,

@@ -4,13 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
 
-/// Badge umur data MAGMA: hijau < 30 menit, kuning < 6 jam, merah >= 6 jam.
 class FreshnessBadge extends StatefulWidget {
   const FreshnessBadge({super.key, required this.fetchedAt, this.stale = false});
 
   final DateTime? fetchedAt;
 
-  /// Ditandai basi oleh backend: tidak boleh berwarna hijau.
   final bool stale;
 
   @override
@@ -23,7 +21,6 @@ class _FreshnessBadgeState extends State<FreshnessBadge> {
   @override
   void initState() {
     super.initState();
-    // Gambar ulang tiap menit supaya warna tidak basi
     _timer = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
   }
 

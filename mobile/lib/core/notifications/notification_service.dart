@@ -119,8 +119,6 @@ class NotificationService {
     return false;
   }
 
-  // Alert sequence IDs are nonnegative. A single request ID replaces the
-  // previous recurrence without cancelling any real alerts.
   static const _simulationId = -7001;
   static const _simulationChannel = AndroidNotificationChannel(
     'siaga_simulation',

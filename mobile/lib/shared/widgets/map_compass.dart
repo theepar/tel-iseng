@@ -91,7 +91,6 @@ class _MapCompassState extends State<MapCompass>
   }
 
   void _turnTo(double target, {required bool switching}) {
-    // Continue from the visible angle, even across north or mid-turn.
     final current = _rotation.value;
     final delta = (target - current + 180) % 360 - 180;
     if (!Motion.instance.enabled || delta.abs() < 0.01) {

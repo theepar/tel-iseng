@@ -8,7 +8,6 @@ enum SimulationSchedule {
 
   const SimulationSchedule(this.label);
 
-  // These labels are also the values saved by earlier versions.
   final String label;
   static const storageKey = 'settings.simulation_schedule';
 

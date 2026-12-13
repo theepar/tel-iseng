@@ -19,7 +19,6 @@ def main(slug):
         return [{**f["properties"], "geometry": f["geometry"]} for f in read(name)["features"]]
 
     pack = {
-        # Not the server's hash on purpose: the first sync always replaces this pack.
         "data_version": "bundled",
         "region": read("region.json"),
         "shelters": read("shelters.json"),

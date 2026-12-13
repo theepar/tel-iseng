@@ -451,7 +451,6 @@ void main() {
     );
     expect(nearMerapi.evacuationTarget.name, 'Gunung Merapi');
 
-    // Out-of-region Siaga/Awas volcano closer to user (e.g. Semeru) wins over Merapi
     await store.setJson('sync.magelang-sleman.magma', {
       'fetched_at': '2026-12-11T10:00:00Z',
       'volcano_levels': [
@@ -482,7 +481,6 @@ void main() {
     );
     expect(nearSemeru.evacuationTarget.name, 'Gunung Semeru');
 
-    // Only Level II (Waspada) -> should not trigger evacuation
     await store.setJson('sync.magelang-sleman.magma', {
       'fetched_at': '2026-12-11T10:00:00Z',
       'volcano_levels': [

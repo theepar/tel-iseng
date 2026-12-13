@@ -24,7 +24,6 @@ void main() {
       findsOneWidget,
     );
 
-    // Initially shows the latest hazard card (Gunung Merapi)
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
     expect(find.text(AppStrings.metricScaleLabel), findsOneWidget);
     expect(find.text(AppStrings.metricDistanceLabel), findsOneWidget);
@@ -40,18 +39,15 @@ void main() {
     expect(marker.radius, 7000);
     expect(marker.useRadiusInMeter, isTrue);
 
-    // Swipe up on the small card to reveal details
     await tester.fling(find.text(_merapi), const Offset(0, -160), 800);
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.magmaAttribution), findsOneWidget);
     expect(find.text(AppStrings.feltButtonLabel), findsNothing);
 
-    // Swipe up again to reveal "Saya juga merasakannya"
     await tester.fling(find.text(_merapi), const Offset(0, -160), 800);
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.feltButtonLabel), findsOneWidget);
 
-    // Swipe down once to collapse felt button, swipe down again to minimize (not disappear)
     await tester.fling(find.text(_merapi), const Offset(0, 200), 800);
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.feltButtonLabel), findsNothing);
@@ -63,14 +59,12 @@ void main() {
     expect(find.text(_merapi), findsOneWidget);
     expect(find.text(AppStrings.magmaAttribution), findsNothing);
 
-    // Tap minimized card to expand back to normal
     await tester.tap(find.text(_merapi));
     await tester.pumpAndSettle();
     expect(find.text(_merapi), findsOneWidget);
     expect(find.text(AppStrings.metricTimeLabel), findsOneWidget);
     expect(find.text(AppStrings.magmaAttribution), findsOneWidget);
 
-    // Swipe down again so map controls are clear in the 800x600 test viewport
     await tester.fling(find.text(_merapi), const Offset(0, 200), 800);
     await tester.pumpAndSettle();
 
@@ -178,7 +172,6 @@ void main() {
     expect(find.text('Level III'), findsWidgets);
 
     await tester.tapAt(const Offset(90, 145));
-    // FlutterMap waits for a possible double tap before dispatching onTap.
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.metricTimeLabel), findsNothing);

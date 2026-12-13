@@ -219,12 +219,10 @@ void main() {
     );
     final start = tester.getTopLeft(find.text('halo')).dx;
 
-    // Too short: nothing happens and the bubble returns.
     await tester.drag(find.text('halo'), const Offset(20, 0));
     await tester.pumpAndSettle();
     expect(replies, 0);
 
-    // Hold a short drag and check how far the bubble follows the finger.
     final gesture = await tester.startGesture(
       tester.getCenter(find.text('halo')),
     );
@@ -237,7 +235,6 @@ void main() {
     expect(replies, 1);
     expect(tester.getTopLeft(find.text('halo')).dx, closeTo(start, 0.5));
 
-    // A short swipe of about 60 px is enough.
     await tester.drag(find.text('halo'), const Offset(60, 0));
     await tester.pumpAndSettle();
     expect(replies, 2);
