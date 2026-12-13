@@ -1,78 +1,54 @@
 # SIAGA
 
-**SIAGA** (Sistem Informasi Ancaman dan Navigasi Garda Aman) adalah proyek **MAGMA API Hack 2026** untuk evakuasi, permintaan bantuan, dan koordinasi posko saat terjadi bencana geologi di Indonesia.
+SIAGA (Sistem Informasi Ancaman dan Navigasi Garda Aman) membantu warga melihat bahaya geologi, mencari tujuan evakuasi, dan berkoordinasi lewat posko. Proyek ini dibuat untuk MAGMA API Hack 2026.
 
-## Fitur
+[Status server](https://tel-iseng.my.id/healthz) · [Swagger](https://tel-iseng.my.id/swagger) · [Dokumentasi pengumpulan](docs/HACKATHON.md)
 
-- **Rute evakuasi offline** ke titik kumpul atau posko terdekat. Peta, posko, rute, dan kontak darurat tersimpan di HP.
-- **SOS tanpa internet** lewat jaringan antar-HP (Nearby). SMS menjadi cadangan bila ada sinyal seluler.
-- **Forum per posko**, otomatis dibuat untuk setiap posko, terbuka untuk semua pengguna tanpa perlu gabung, dan realtime lewat WebSocket. Warga langsung tahu posko mana, di daerah mana, dan butuh apa, lalu bisa langsung mengobrol. Pesannya tidak dienkripsi. Tanpa internet, pesan diteruskan antar-HP dan diunggah saat ada sinyal.
-- **Buat posko sendiri**: siapa pun bisa membuat posko atau titik kumpul beserta daftar kebutuhan. Di luar zona bahaya posko langsung terbit. Di dalam zona bahaya, pengguna diberi peringatan dan diminta yakin dulu.
-- **Saran rute ke posko terdekat** yang menghindari zona bahaya dan jalan tertutup, memakai ketinggian untuk memilih tempat yang lebih aman. Bila belum ada posko, aplikasi menyarankan titik aman untuk membuat posko baru. Dihitung dengan aturan tetap, tanpa AI.
-- **Status bahaya dari PVMBG / MAGMA Indonesia**: gunung api, letusan, gempa dan potensi tsunami, serta gerakan tanah. Peringatan ditandatangani server agar tidak bisa dipalsukan saat diteruskan antar-HP.
+## Skenario penggunaan
 
-Backend untuk fitur ini sudah ada. Aplikasi Android belum dibuat, lihat [Status proyek](#status-proyek).
-
-## Peran dan akses
-
-Aplikasi hanya punya **satu peran: pengguna**. Tidak ada login, admin, atau akun relawan.
-
-| Hal | Aturan |
-| --- | --- |
-| Identitas | HP membuat kunci sendiri saat pertama dibuka. Pengguna cukup mengisi nama tampilan. |
-| Forum posko | Satu forum per posko, dibuat dan ditutup otomatis oleh server. Siapa pun boleh membaca. Perangkat terdaftar boleh menulis, tanpa PIN, tanpa relawan, dan tanpa harus bergabung. Pesan tidak dienkripsi. Tidak ada moderator. |
-
-Tidak ada kelompok keluarga di aplikasi maupun server. Pengelola server (VPS) hanya merawat data wilayah lewat CLI. Itu bukan peran di aplikasi.
-
-## Cara kerja
-
-HP meneruskan SOS lewat Nearby saat internet putus. Saat salah satu HP mendapat internet, perangkat itu mengirim ringkasan SOS ke VPS dan mengambil data posko terbaru. Koordinat persis warga tetap di perangkat dan paket SOS.
+- **Periksa bahaya.** Beranda, riwayat, dan Info MAGMA menampilkan informasi PVMBG dengan waktu pembaruan.
+- **Cari tujuan evakuasi.** Valhalla menghitung rute saat terhubung ke server. Peta yang sudah tersimpan dapat dibuka saat offline. Titik kumpul usulan perlu verifikasi lapangan.
+- **Koordinasi di posko.** Warga dapat membuat posko, mencatat kebutuhan, dan membaca forum publik. Perangkat menandatangani perubahan dan pengiriman pesan. Forum memakai WebSocket dan antrean lokal saat koneksi terputus.
+- **Hubungi bantuan.** Panel SOS menampilkan kontak dan menyiapkan draf SMS. Obrolan Bluetooth langsung tersedia pada build Android dengan fitur tersebut dan memerlukan dua HP yang dipasangkan. Obrolan ini terpisah dari forum posko.
 
 ```mermaid
 flowchart LR
-    HP1["HP pengguna · rencana"] <-->|"SOS via Nearby"| HP2["HP pengguna lain · rencana"]
-    HP1 -->|"Sinkron saat online"| API["VPS · Go API"]
-    HP2 -->|"Sinkron saat online"| API
+    App["Flutter Android"] -->|"HTTPS dan WebSocket"| API["Backend Go"]
+    App --> Local[("Paket wilayah dan peta lokal")]
     API --> DB[("SQLite")]
     API --> MAGMA["PVMBG / MAGMA Indonesia"]
+    API --> Routes["Valhalla"]
 ```
 
-## Status proyek
+## Status peta
 
-| Bagian | Status |
-| --- | --- |
-| **Backend** | Siap dijalankan dengan Docker Compose atau Go 1.27. Ada paket wilayah, identitas perangkat, forum posko realtime (WebSocket), pembuatan posko dengan peringatan zona bahaya, saran rute (Valhalla), ringkasan SOS, peringatan bertanda tangan, dan Swagger. |
-| **MAGMA** | Proxy dan cache sudah ada. Data MAGMA hanya untuk perangkat tim (NDA). Pemetaan field ke respons live masih perlu diverifikasi. |
-| **Android** | Belum dibuat. Rencananya Flutter, dengan peta dan rute offline, SOS via Nearby dan cadangan SMS, pesan status, serta antrean prioritas SOS. Aturan wajibnya ada di [mobile/README.md](mobile/README.md). |
+VPS menyajikan API dan routing. Peta vektor tersedia di cabang pengembangan dan sudah diuji secara lokal. Endpoint katalog dan tile vektor belum tersedia di VPS. Panduan [pembuatan dan publikasi peta](tools/tiles/README.md#indonesia-vector-packs) mencakup arsip streaming dan paket wilayah.
 
-Wilayah `magelang-sleman` memuat kontak resmi. Data simulasi peta hanya tersedia sebagai fixture pengujian.
+## Mulai
 
-## Jalankan backend
+Jalankan API dari direktori `backend/` melalui Go 1.27 atau Docker Compose. [Konfigurasi dan langkah menjalankan backend](backend/README.md#menjalankan-lokal)
 
-Cara termudah memakai Docker. Go tidak perlu terpasang.
+Untuk Android, gunakan Flutter 3.50.1 dan Android SDK. Dari root repo:
 
 ```sh
-cd backend
-cp .env.example .env
-docker compose run --rm api keygen
+cd mobile
+flutter pub get
+flutter run
 ```
 
-Salin `SIGNING_KEY` dari keluaran perintah ke `.env`, lalu jalankan server.
+Aplikasi memakai `https://tel-iseng.my.id` secara bawaan. Untuk menunjuk ke backend lokal, lihat [panduan klien](mobile/README.md#menjalankan-aplikasi).
 
-```sh
-docker compose up -d --build
-```
+## Isi repositori
 
-Buka [Swagger](http://localhost:8090/swagger) untuk melihat semua endpoint. Bila Docker terpasang di WSL, jalankan perintah di atas dari shell WSL. Cara tanpa Docker, deploy ke VPS, dan pengaturan MAGMA ada di [README backend](backend/README.md).
-
-Simpan kredensial MAGMA hanya di `backend/.env`. File itu tidak masuk Git.
-
-## Struktur repo
-
-| Direktori | Isi |
+| Komponen | Isi |
 | --- | --- |
-| [backend/](backend) | API Go, migrasi SQLite, data wilayah, dan konfigurasi Docker. |
-| [mobile/](mobile) | Tempat aplikasi Flutter, beserta aturan aplikasi offline yang wajib diikuti. |
-| [tools/tiles/](tools/tiles) | Skrip Python (tanpa dependensi) untuk membuat MBTiles peta offline per wilayah dari ekstrak OSM sendiri. |
+| [Backend](backend/README.md) | API, migrasi, kalkulasi rute, proxy MAGMA, deployment |
+| [Mobile](mobile/README.md) | Flutter Android, modul Kotlin, penyimpanan dan peta offline |
+| [Tiles](tools/tiles/README.md) | Pembuatan raster dan paket vektor MBTiles |
+| [Dataset](tools/dataset/README.md) | Kolektor riset dan aturan penggunaan sumber |
+| [Assembly](tools/assembly/README.md) | Penyaringan usulan titik kumpul |
+| [Ranking](tools/ranking/README.md) | Eksperimen model dengan label simulasi |
 
-Sumber data geologi **PVMBG / MAGMA Indonesia**. Data peta © OpenStreetMap contributors.
+[CI](.github/workflows/ci.yml) memeriksa Go, Flutter, dan perkakas Python. Penerbitan ke VPS dilakukan terpisah. Kredensial MAGMA berada di server.
+
+Sumber informasi geologi **MAGMA Indonesia, PVMBG**. SIAGA bukan kanal peringatan resmi PVMBG. Data peta © OpenStreetMap contributors.

@@ -1,6 +1,6 @@
 # Penilaian pakar berpasangan
 
-Status: **model ini belum punya satu pun label pakar.** `pairs.csv` adalah templat kosong. Sampai ada baris yang diisi, tidak ada pengawasan pakar sama sekali, dan semua label berasal dari simulator (`tools/ranking/ranking/simulator.py`) yang berisi asumsi.
+`pairs.csv` belum berisi label pakar. Model yang tersedia dilatih dengan label dari [simulator](../ranking/simulator.py). Gunakan templat ini untuk mencatat penilaian sebelum melatih ulang.
 
 ## Untuk apa
 

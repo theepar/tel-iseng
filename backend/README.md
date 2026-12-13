@@ -4,7 +4,7 @@ Backend Go untuk aplikasi mitigasi bencana **SIAGA** (Sistem Informasi Ancaman d
 
 Server produksi: `https://tel-iseng.my.id` di belakang Cloudflare. Cek [status](https://tel-iseng.my.id/healthz) atau buka [Swagger](https://tel-iseng.my.id/swagger).
 
-Mau langsung menjalankan? Lihat [Menjalankan lokal](#menjalankan-lokal). Cukup Docker, tanpa Go.
+Jalankan dari [Docker Compose atau Go](#menjalankan-lokal).
 
 Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ada login, admin, atau peran relawan. Menulis data dibatasi oleh tanda tangan perangkat. Status bahaya dan peringatan terbuka untuk semua perangkat. Hanya laporan VAR rinci yang dibatasi ke daftar perangkat tim. Pengelola server merawat data lewat CLI di VPS, bukan lewat API.
 
@@ -13,7 +13,6 @@ Aplikasi hanya punya satu peran, yaitu **pengguna** (perangkat anonim). Tidak ad
 ```mermaid
 flowchart LR
     App["Aplikasi Android"] -->|"HTTPS saat online"| Routes
-    Peer["HP lain dengan SIAGA"] <-->|"Nearby saat offline"| App
     
     subgraph VPS["VPS SIAGA"]
         Routes["Routes dan middleware"] --> Controllers["Controllers dan respons JSON"]
@@ -29,7 +28,7 @@ flowchart LR
     Magma -->|"Permintaan dari backend"| PVMBG["API PVMBG / MAGMA Indonesia"]
 ```
 
-API dan penyimpanan sudah ada di backend. Klien Flutter masih perlu mengerjakan Nearby, pembacaan sinyal/BTS, dan sinkronisasi.
+Flutter menyinkronkan paket wilayah melalui HTTPS. Kemampuan offline klien dijelaskan di [README mobile](../mobile/README.md).
 
 ### Spesifikasi
 
@@ -150,7 +149,7 @@ Setiap posko otomatis punya satu forum terbuka. Tidak ada forum keluarga atau fo
 
 **Realtime lewat WebSocket.** Buka `wss://<host>/api/forums/{id}/ws?after=<id pesan terakhir>`. Tanpa tanda tangan, karena forum bisa dibaca siapa saja. Server mengirim teks JSON: pesan lama setelah `after` (paling banyak 300), lalu `{"type":"ready","more":false}`, lalu `{"type":"message","message":{...}}` untuk tiap pesan baru. Saat seorang pengirim ganti nama, server mengirim `{"type":"renamed","name":"...","ids":[...]}` berisi ID pesan yang namanya berubah. Nama mengikuti perangkat: ganti nama atau mengirim dengan `display_name` baru juga mengubah pesan lama. `more: true` berarti masih ada pesan lama, ambil lewat `GET /messages?after=`. Saat posko ditutup server mengirim `{"type":"closed"}` lalu menutup koneksi. Server mengirim ping tiap 25 detik. Bila koneksi putus atau server menutup dengan kode 1013 (klien terlalu lambat), sambung lagi dengan `after` terbaru. Menulis tetap lewat `POST /messages`. Batas: 2000 koneksi per IP, 2000 sambungan baru per menit per IP, 3000 koneksi di seluruh server (`503 realtime_busy`). Permintaan biasa ke URL ini dijawab `426 upgrade_required`.
 
-**Tanpa sinyal.** Server tidak membawa Bluetooth atau WiFi. Aplikasi menyimpan pesan di HP, meneruskannya ke HP terdekat lewat Nearby, lalu mengunggahnya dengan `client_id` yang sama saat ada internet. Karena `client_id` idempoten, pesan yang diunggah dua kali hanya tercatat sekali.
+**Tanpa sinyal.** Aplikasi mengantrekan pesan forum di HP dan mengirimnya dengan `client_id` yang sama saat koneksi kembali. Server mencatat pengiriman ulang dengan ID yang sama sebagai satu pesan. Obrolan Bluetooth langsung tidak disinkronkan sebagai pesan forum.
 
 **Aturan pesan:**
 

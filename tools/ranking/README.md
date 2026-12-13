@@ -1,6 +1,6 @@
-# Pemeringkat posko: skenario, simulator, pelatihan, evaluasi, ekspor
+# Eksperimen pemeringkat posko
 
-Folder ini berisi alur lengkap untuk melatih pemeringkat posko, barak, dan titik kumpul yang kelak bisa menggantikan skor aturan `Evaluate` di `backend/internal/routing/rank.go`: generator skenario, fitur, simulator keterpaparan, templat penilaian pakar, pelatihan, evaluasi dengan selang kepercayaan, ekspor bobot untuk Go, dan replay erupsi Merapi 2010.
+Alat ini melatih model peringkat posko, barak, dan titik kumpul memakai label simulasi. Evaluasi membandingkan model dengan fungsi `Evaluate` pada [backend Go](../../backend/internal/routing/rank.go). Rute operasional tetap memakai aturan backend bawaan selama model opsional belum diaktifkan.
 
 ## Sumber data sekarang: terbuka saja
 
@@ -10,7 +10,7 @@ Hasil pada 2504 skenario uji terhadap simulator: NDCG@3 0,685 lawan aturan 0,645
 
 Angka, tabel, dan replay 2010 di bawah serta `model/backtest.json` berasal dari data lama dan tidak dihitung ulang.
 
-## Ringkasan jujur
+## Evaluasi snapshot lama
 
 - **Tidak ada data pengungsi nyata dan tidak ada penilaian pakar.** Semua label berasal dari simulator keterpaparan buatan sendiri. Jumlah pasangan pakar yang dipakai melatih: **0**. Berkas ekspor memuat `"label_source": "simulated exposure score; expert pairs: 0"`.
 - Model belajar meniru simulator itu. Angka di bawah mengukur kecocokan dengan simulator, bukan keselamatan pengungsi. Hampir semua koefisien simulator adalah asumsi saya, dan sebagian keunggulan model atas aturan lama berasal dari sudut pandang simulator yang tidak dimiliki `Evaluate`.
@@ -77,6 +77,8 @@ py -3 -m ranking backtest
 py -3 -m ranking all
 py -3 -m unittest discover -s tests -t .
 ```
+
+Pasang dependensi dengan `python -m pip install -r requirements.txt` sebelum melatih atau menguji.
 
 `train` membangun 10000 skenario (benih 77), membagi, menyetel, dan melatih. Opsi `--reuse-dataset` memakai tabel yang sudah ada. Pelatihan dan penyetelan memakan sekitar 12 menit di mesin pengembang (sebagian besar penyetelan LightGBM). Semua benih tetap: dua kali jalan memberi tabel latih dan metrik yang identik (hash tabel sama). Basis data asli `dataset.db` tidak pernah dibuka, hanya salinannya di `data/`. Pustaka: numpy, pandas, scikit-learn, lightgbm, scipy.
 

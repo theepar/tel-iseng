@@ -133,7 +133,7 @@ offline coverage when the tile cache has no street-level imagery.
 
 Tests cover tile math, MBTiles packaging and localhost-only rendering. Generated map files stay outside Git.
 
-## 4. Shrink the PNGs (optional, needs Pillow)
+## Shrink the PNGs (optional, needs Pillow)
 
 Rendered tiles are 32-bit PNG. Reducing them to an 8-bit palette cuts the file by about half with no visible change on this style
 (`magelang-sleman` z10-16, 10404 tiles: 209 MB -> 101 MB of PNG with 128 colours, 109 MB packaged):
@@ -147,7 +147,8 @@ python -I tools/tiles/build_mbtiles.py work/magelang-sleman/tiles-q -o out/magel
 
 The file lives outside the release on the server, in `~/.local/share/tel-iseng/tiles/magelang-sleman.mbtiles`. `scripts/deploy.ps1`
 links that folder into each new release as `data/tiles`, so a deploy keeps serving the same file. To replace the map, copy the new
-file over it and restart the service. Clients notice the change through `tiles_size_bytes` in the sync response.
+file over it and restart the service. Clients see the new file size through `tiles_size_bytes`. Avoid reusing a version for a different file with the same size.
+
 ## Indonesia vector packs
 
 Use the completed Indonesia Planetiler archive with the OpenMapTiles schema and zooms 0–14. Run `python tools/tiles/split_vector_packs.py indonesia-z14.vector.mbtiles backend/data/tiles` to produce the optional downloads. Install the original archive as `backend/data/tiles/vector-indonesia-z14.mbtiles` and restart the API. The original archive serves individual tiles and is never offered as a phone download.
@@ -155,3 +156,5 @@ Use the completed Indonesia Planetiler archive with the OpenMapTiles schema and 
 `GET /tiles/vector.json` lists the published packs and their exact sizes. `GET /tiles/vector/{z}/{x}/{y}.pbf` serves XYZ tiles from the archive. Each listed MBTiles download supports byte ranges.
 
 The Indonesia overview covers zooms 0–9. The island-area packs add zooms 10–14. These packs use rectangular tile coverage, so nearby coasts and islands can overlap. The app streams tiles and caches viewed areas. Users can queue and remove standalone packs in Settings. The app resumes saved downloads after reconnection or relaunch.
+
+Before switching the demo to vector tiles, verify the catalog returns HTTP 200, a known tile returns PBF, and the pack URL returns HTTP 206 for a byte range. On Android, disable the network and pan to an area covered by an installed pack to check that the map reads MBTiles.

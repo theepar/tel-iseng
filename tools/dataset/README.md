@@ -1,6 +1,6 @@
 # Pengumpul dataset posko Tel-Iseng / SIAGA
 
-Alat Python 3 (hanya library standar) untuk mengumpulkan data publik asli yang nanti dipakai melatih model peringkat posko, titik kumpul, dan barak pengungsian. Wilayah awal: `magelang-sleman`, bbox `[110.15, -7.85, 110.6, -7.35]` (lon_min, lat_min, lon_max, lat_max), gunung Merapi (kode MER).
+Kolektor Python 3 untuk riset pemeringkatan posko, titik kumpul, dan barak. Wilayah awal `magelang-sleman` mencakup Merapi (`MER`), dengan batas `[110.15, -7.85, 110.6, -7.35]` dalam urutan `lon_min, lat_min, lon_max, lat_max`.
 
 Alat ini berjalan di Windows dan di homelab (`python3`, tanpa `pip`). Semua hasil masuk ke satu file SQLite. Folder `data/` dan `*.db` masuk `.gitignore` dan tidak boleh di-commit.
 

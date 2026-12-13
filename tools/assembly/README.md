@@ -1,6 +1,6 @@
-# assembly: generator titik kumpul sendiri
+# Generator titik kumpul SIAGA
 
-Alat ini menghitung usulan titik kumpul (assembly point) untuk SIAGA dari data yang lisensinya jelas, supaya aplikasi tidak bergantung pada dataset pihak ketiga yang butuh izin. Wilayah: `magelang-sleman`, bbox `[110.15, -7.85, 110.6, -7.35]` (lon_min, lat_min, lon_max, lat_max).
+Generator menyaring calon titik kumpul di `magelang-sleman` memakai OpenStreetMap, elevasi SRTM, dan rujukan Merapi. Batas wilayahnya `[110.15, -7.85, 110.6, -7.35]` dalam urutan `lon_min, lat_min, lon_max, lat_max`.
 
 Semua titik keluaran berstatus `verified: false`. Ini usulan hasil hitungan, bukan penetapan resmi BPBD.
 
