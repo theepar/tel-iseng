@@ -45,7 +45,7 @@ func TestSwaggerDocumentsHTTPResponses(t *testing.T) {
 			}
 		}
 	}
-	if count != 34 {
-		t.Fatalf("documented %d API operations, expected 34", count)
+	if count != 35 {
+		t.Fatalf("documented %d API operations, expected 35", count)
 	}
 }
