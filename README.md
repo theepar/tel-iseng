@@ -6,10 +6,10 @@ SIAGA (Sistem Informasi Ancaman dan Navigasi Garda Aman) membantu warga melihat 
 
 ## Skenario penggunaan
 
-- **Periksa bahaya.** Beranda, riwayat, dan Info MAGMA menampilkan informasi PVMBG dengan waktu pembaruan.
-- **Cari tujuan evakuasi.** Valhalla menghitung rute saat terhubung ke server, lengkap dengan pelacakan perjalanan (*Live Track* di notifikasi semua perangkat Android termasuk Samsung) dan mode peta mini (*Picture-in-Picture*). Peta yang sudah tersimpan dapat dibuka saat offline. Titik kumpul usulan perlu verifikasi lapangan.
-- **Koordinasi di posko.** Warga dapat membuat posko, mencatat kebutuhan, dan membaca forum publik. Perangkat menandatangani perubahan dan pengiriman pesan. Forum memakai WebSocket dan antrean lokal saat koneksi terputus.
-- **Hubungi bantuan.** Panel SOS menampilkan kontak dan menyiapkan draf SMS. Obrolan Bluetooth langsung tersedia pada build Android dengan tampilan seragam tema SIAGA dan memerlukan dua HP yang dipasangkan. Obrolan ini terpisah dari forum posko.
+- **Periksa bahaya.** Beranda, riwayat, dan Info MAGMA menampilkan informasi resmi PVMBG lengkap dengan radius bahaya serta waktu pembaruan.
+- **Cari tujuan evakuasi.** Valhalla menghitung rute evakuasi lengkap dengan pelacakan perjalanan (*Live Track* adaptif pada semua perangkat Android termasuk Samsung yang mendeteksi otomatis jalan kaki, sepeda, motor, maupun mobil serta menampilkan belokan berikutnya) dan mode peta mini (*Picture-in-Picture*). Peta wilayah yang sudah tersimpan tetap mendukung penjelajahan dan navigasi saat offline. Titik kumpul usulan perlu verifikasi lapangan.
+- **Koordinasi di posko & chat sekitar.** Warga dapat membuat posko, mencatat kebutuhan, dan membaca forum publik secara real-time lewat WebSocket serta antrean lokal saat terputus. Fitur **Chat Sekitar Offline** mendukung komunikasi langsung antar perangkat melalui **Bluetooth Low Energy (BLE)**, **Wi-Fi Direct tanpa internet**, maupun Bluetooth klasik terpasang, terpisah dari forum posko.
+- **Hubungi bantuan.** Panel SOS menampilkan kontak darurat dan menyiapkan draf SMS berisi koordinat GPS serta kondisi rombongan untuk segera dikirim tanpa paket data.
 
 ```mermaid
 flowchart LR
@@ -20,9 +20,11 @@ flowchart LR
     API --> Routes["Valhalla"]
 ```
 
-## Status peta
+## Status peta & Rilis v1.0.0
 
-VPS menyajikan API dan routing. Peta vektor tersedia di cabang pengembangan dan sudah diuji secara lokal. Endpoint katalog dan tile vektor belum tersedia di VPS. Panduan [pembuatan dan publikasi peta](tools/tiles/README.md#indonesia-vector-packs) mencakup arsip streaming dan paket wilayah.
+VPS (`https://tel-iseng.my.id`) menyajikan API, routing Valhalla, serta katalog peta vektor (`/tiles/vector.json`) untuk paket dasar **Indonesia** dan 7 wilayah pulau (**Jawa dan Bali**, **Sumatra**, **Kalimantan**, **Sulawesi**, **Nusa Tenggara**, **Maluku**, **Papua**). Aplikasi Android mendeteksi pulau lokasi saat ini secara otomatis dan menyediakan checklist unduhan pulau lainnya beserta progres langsung serta waktu pembaruan (`Diperbarui`).
+
+APK rilis resmi **v1.0.0** (`1.0.0+1`) tersedia di [GitHub Releases](https://github.com/theepar/tel-iseng/releases/tag/v1.0.0). Panduan [pembuatan dan publikasi peta](tools/tiles/README.md#indonesia-vector-packs) mencakup arsip streaming dan paket wilayah.
 
 ## Mulai
 

@@ -21,18 +21,19 @@ Buat APK rilis dengan `flutter build apk --release`. Build ini memakai kunci deb
 
 ## Mode offline
 
-- Paket wilayah bawaan memuat data Magelang–Sleman. Peta jalan membutuhkan raster atau vektor yang sudah diunduh atau tersimpan di cache.
-- Perhitungan rute baru memakai backend. Rute bawaan dan rute aktif yang sudah tersimpan memberi petunjuk saat jaringan putus.
-- Forum posko menyimpan pesan yang masih antre dan mengirimnya saat internet kembali. Obrolan Bluetooth Android bekerja secara terpisah antara HP yang sudah dipasangkan dengan antarmuka seragam tema SIAGA. Pengiriman pesan ujung ke ujung lewat dua HP belum terverifikasi.
+- Aplikasi mendeteksi pulau lokasi saat ini secara otomatis, menawarkan checklist pengunduhan pulau lain secara paralel/antrean dengan bilah progres langsung, batas opsi jaringan (termasuk izin penyimpanan lokal bila dibutuhkan), dan label waktu pembaruan (`Diperbarui`). Peta jalan membutuhkan raster atau vektor yang sudah diunduh atau tersimpan di cache.
+- Perhitungan rute baru memakai backend, sementara rute yang sudah dimulai serta peta vektor pulau yang sudah diunduh tetap memberikan petunjuk arah, jarak belokan berikutnya, dan *Live Track* saat koneksi terputus.
+- Forum posko menyimpan pesan yang masih antre dan mengirimnya saat internet kembali. **Chat Sekitar Offline** mendukung **Bluetooth Low Energy (BLE)**, **Wi-Fi Direct tanpa internet**, dan Bluetooth klasik terpasang dengan pemilih perangkat kustom sesuai tema SIAGA. Pengiriman pesan lintas perangkat bergantung pada dukungan hardware/izin perangkat sekitar masing-masing HP.
 - Panel SOS menyiapkan draf SMS dan membuka nomor darurat. Pengguna mengirim SMS dari aplikasi pesan, dengan layanan seluler yang tersedia.
 
 Posisi GPS bisa terlambat atau kurang akurat saat sinyal satelit lemah. Periksa posisi pada peta sebelum mengikuti rute.
 
 ## Live Track dan Picture-in-Picture
 
-- Pelacakan perjalanan aktif berjalan sebagai foreground service Android (`EvacTrackingService`) dengan bilah progres **Live Track** di layar navigasi, kartu posko, dan panel rute.
+- Pelacakan perjalanan aktif berjalan sebagai foreground service Android (`EvacTrackingService`) dengan bilah progres **Live Track** di layar navigasi, kartu posko, dan panel rute, serta mempertahankan layar tetap menyala selama navigasi aktif.
+- Jarak ke tujuan, instruksi belokan berikutnya, dan deteksi otomatis moda gerak (**Jalan kaki**, **Sepeda**, **Motor**, atau **Mobil**) langsung diperbarui tanpa menunggu status `Mencari lokasi Anda` berkepanjangan.
 - Pada Android 16+ (SDK 36+, termasuk Samsung One UI terbaru), notifikasi memakai `ProgressStyle` dan meminta mode *Promoted Ongoing* bila diizinkan sistem; aplikasi juga mengarahkan pengguna ke pengaturan notifikasi aplikasi bila perangkat belum menyediakan intent khusus pembaruan langsung.
-- Pada Android 8–15 dan perangkat OEM lain (termasuk Samsung One UI versi sebelumnya, Xiaomi, OPPO, Vivo), notifikasi otomatis memakai mode kompatibel dengan hitung mundur ETA langsung, bilah progres, serta tombol **Buka** dan **Berhenti**.
+- Pada Android 8–15 dan perangkat OEM lain (termasuk Samsung One UI versi sebelumnya, Xiaomi, OPPO, Vivo), notifikasi otomatis memakai mode kompatibel dengan hitung mundur ETA langsung, jarak belokan, bilah progres, serta tombol **Buka** dan **Berhenti**.
 - Mode peta mini (*Picture-in-Picture*) aktif di layar navigasi selama perjalanan berlangsung pada perangkat Android yang mendukung fitur PiP sistem.
 
 ## Push notifications (FCM)
