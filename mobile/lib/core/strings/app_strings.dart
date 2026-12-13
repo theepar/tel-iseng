@@ -83,7 +83,7 @@ abstract final class AppStrings {
   static const String sosContactRemove = 'Hapus kontak';
   static const String sosContactRemoveConfirm = 'Hapus';
   static const String sosContactBadPhone = 'Nomor tidak valid. Contoh: 0812...';
-  static const String sosButton = 'SOS darurat';
+  static const String sosButton = 'SOS';
   static const String close = 'Tutup';
 
   static const String evacuationTitle = 'Rute Evakuasi';
