@@ -419,6 +419,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'id.teliseng.tel_iseng',
                   tileProvider: _tileProvider,
+                  reset: AppData.instance.tileRefreshes,
                 ),
                 const DeviceLocationLayer(),
                 if (point != null)

@@ -48,6 +48,9 @@ func Load(dataDir string) (*Store, error) {
 		if err != nil {
 			return nil, fmt.Errorf("region %s: %w", e.Name(), err)
 		}
+		if e.Name() == BasemapSlug {
+			return nil, fmt.Errorf("region %s: slug is reserved for the basemap", e.Name())
+		}
 		if pack.Region.Slug != e.Name() {
 			return nil, fmt.Errorf("region %s: slug %q must match folder name", e.Name(), pack.Region.Slug)
 		}
@@ -94,6 +97,9 @@ func (s *Store) Regions() []*Region {
 }
 
 func (s *Store) HasTiles(slug string) bool {
+	if slug == BasemapSlug {
+		return s.Basemap() != nil
+	}
 	p := s.regions[slug]
 	return p != nil && p.Region.TilesURL != ""
 }

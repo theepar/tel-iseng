@@ -38,6 +38,11 @@ type syncBody struct {
 		URL       string `json:"url"`
 		SizeBytes int64  `json:"size_bytes"`
 	} `json:"tiles"`
+	BaseTiles *struct {
+		Version   string `json:"version"`
+		URL       string `json:"url"`
+		SizeBytes int64  `json:"size_bytes"`
+	} `json:"base_tiles"`
 }
 
 func syncPath(v url.Values) string {

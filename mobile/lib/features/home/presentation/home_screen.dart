@@ -318,6 +318,7 @@ class _HomeScreenState extends State<HomeScreen>
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'id.teliseng.tel_iseng',
               tileProvider: _tileProvider,
+              reset: AppData.instance.tileRefreshes,
             ),
             if (selectedHazard != null)
               HazardSelectionCircle(hazard: selectedHazard),

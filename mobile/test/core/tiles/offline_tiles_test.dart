@@ -34,6 +34,7 @@ void main() {
   test('downloads, resumes after a cut and serves tiles offline', () async {
     final tmp = await Directory.systemTemp.createTemp('tiles_test');
     final bytes = _buildMbtiles(tmp);
+    var served = bytes;
     var requests = 0;
     final ranges = <String?>[];
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -52,8 +53,14 @@ void main() {
         socket.destroy();
         return;
       }
+      if (range == null) {
+        req.response.contentLength = served.length;
+        req.response.add(served);
+        await req.response.close();
+        return;
+      }
       final start = int.parse(
-        RegExp(r'bytes=(\d+)-').firstMatch(range!)!.group(1)!,
+        RegExp(r'bytes=(\d+)-').firstMatch(range)!.group(1)!,
       );
       req.response.statusCode = 206;
       req.response.headers.set(
@@ -102,6 +109,21 @@ void main() {
     final before = requests;
     await tiles.ensure(info);
     expect(requests, before);
+
+    final savedRevision = tiles.revision;
+    final source = '${tmp.path}/src.mbtiles';
+    final db = sqlite3.open(source);
+    db.execute('UPDATE tiles SET tile_data = ? WHERE tile_column = ?', [
+      Uint8List.fromList(List.filled(512, 99)),
+      13005,
+    ]);
+    db.close();
+    served = File(source).readAsBytesSync();
+    expect(served.length, bytes.length);
+    await tiles.ensure({...info, 'version': 'replacement'});
+    expect(tiles.state, OfflineTilesState.ready);
+    expect(tiles.revision, greaterThan(savedRevision));
+    expect(tiles.tile(14, 13005, 7000)!.first, 99);
 
     tiles.dispose();
     await server.close(force: true);

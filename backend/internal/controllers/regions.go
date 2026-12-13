@@ -66,7 +66,11 @@ func (c Regions) Index(w http.ResponseWriter, r *http.Request) {
 			return 0
 		})
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"regions": items})
+	out := map[string]any{"regions": items}
+	if bm := c.Store.Basemap(); bm != nil {
+		out["basemap"] = bm
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }
 
 func (c Regions) Pack(w http.ResponseWriter, r *http.Request) {

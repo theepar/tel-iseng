@@ -31,6 +31,14 @@ import 'storage/local_store.dart';
 import 'sync/bundled_pack.dart';
 import 'sync/sync_service.dart';
 import 'tiles/offline_tiles.dart';
+import 'tiles/stacked_tile_provider.dart';
+import 'tiles/tile_policy.dart';
+
+typedef _TilePacks = ({
+  OfflineTiles region,
+  OfflineTiles base,
+  TilePolicy policy,
+});
 
 class HazardEvent {
   const HazardEvent({
@@ -63,6 +71,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     required this.notifications,
     required this.push,
     required this.tiles,
+    required this.baseTiles,
+    required this.tilePolicy,
     required this.poskos,
     required this.routes,
   });
@@ -80,6 +90,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   late final NotificationService notifications;
   late final PushService push;
   late final OfflineTiles tiles;
+  late final OfflineTiles baseTiles;
+  late final TilePolicy tilePolicy;
+  final _tileRefreshes = StreamController<void>.broadcast();
   late final PoskoService poskos;
   late final RouteService routes;
 
@@ -104,6 +117,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       client: client,
       baseUrl: 'http://127.0.0.1:9',
     );
+    final packs = _createTiles(store);
     final data = AppData._(
       store: store,
       api: api,
@@ -115,11 +129,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       location: location ?? LocationService(),
       notifications: NotificationService(),
       push: PushService.disabled(),
-      tiles: createOfflineTiles(
-        regionSlug: AppConfig.defaultRegionSlug,
-        apiBaseUrl: AppConfig.apiBaseUrl,
-        store: store,
-      ),
+      tiles: packs.region,
+      baseTiles: packs.base,
+      tilePolicy: packs.policy,
     );
     data._rebuild();
     return data;
@@ -132,12 +144,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (_initialized) return;
     final store = await LocalStore.open();
     onStoreReady?.call(store);
-    final tiles = createOfflineTiles(
-      regionSlug: AppConfig.defaultRegionSlug,
-      apiBaseUrl: AppConfig.apiBaseUrl,
-      store: store,
-    );
-    final (core, _) = await (_loadCore(store), _initTiles(tiles)).wait;
+    final packs = _createTiles(store);
+    final (core, _) = await (_loadCore(store), _initTiles(packs)).wait;
     final (api, sync) = core;
     final data = AppData._(
       store: store,
@@ -150,7 +158,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       location: LocationService(),
       notifications: NotificationService(),
       push: PushService(store: store),
-      tiles: tiles,
+      tiles: packs.region,
+      baseTiles: packs.base,
+      tilePolicy: packs.policy,
     );
     instance = data;
     _initialized = true;
@@ -212,9 +222,39 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return (api, sync);
   }
 
-  static Future<void> _initTiles(OfflineTiles tiles) async {
+  static _TilePacks _createTiles(LocalStore store) {
+    final policy = TilePolicy(store, isMetered: _onMobileData);
+    OfflineTiles pack(String slug) => createOfflineTiles(
+      regionSlug: slug,
+      apiBaseUrl: AppConfig.apiBaseUrl,
+      store: store,
+      policy: policy,
+    );
+    return (
+      region: pack(AppConfig.defaultRegionSlug),
+      base: pack(AppConfig.basemapSlug),
+      policy: policy,
+    );
+  }
+
+  static Future<bool> _onMobileData() async {
     try {
-      await tiles.init();
+      final links = await Connectivity().checkConnectivity();
+      return links.contains(ConnectivityResult.mobile) &&
+          !links.contains(ConnectivityResult.wifi) &&
+          !links.contains(ConnectivityResult.ethernet);
+    } on Object {
+      return false;
+    }
+  }
+
+  static Future<void> _initTiles(_TilePacks packs) => Future.wait([
+    for (final pack in [packs.base, packs.region]) _initPack(pack),
+  ]);
+
+  static Future<void> _initPack(OfflineTiles pack) async {
+    try {
+      await pack.init();
     } catch (e) {
       debugPrint('offline tiles init failed: $e');
     }
@@ -222,17 +262,30 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   void _start(Future<void>? firstScreenVisible) {
     location.addListener(_onLocation);
-    var lastTiles = (tiles.state, tiles.installedBytes);
-    tiles.addListener(() {
-      final now = (tiles.state, tiles.installedBytes);
+    var lastTiles = _tilesSignature();
+    var tileRevisions = (tiles.revision, baseTiles.revision);
+    void onTilesChanged() {
+      final revisions = (tiles.revision, baseTiles.revision);
+      if (revisions != tileRevisions) {
+        tileRevisions = revisions;
+        _tileRefreshes.add(null);
+      }
+      final now = _tilesSignature();
       if (now == lastTiles) return;
       lastTiles = now;
       notifyListeners();
-    });
+    }
+
+    tiles.addListener(onTilesChanged);
+    baseTiles.addListener(onTilesChanged);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_bootstrap(firstScreenVisible));
     _timer = Timer.periodic(AppConfig.syncInterval, (_) => refresh());
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {
+      if (results.contains(ConnectivityResult.wifi) ||
+          results.contains(ConnectivityResult.ethernet)) {
+        unawaited(_ensureTiles());
+      }
       final nowOnline = results.any((r) => r != ConnectivityResult.none);
       if (nowOnline == online) return;
       final cameBack = nowOnline && !online;
@@ -251,7 +304,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     );
     final access = await location.refreshAccess();
     if (useGps && access == LocationAccess.granted) unawaited(location.start());
-    // Keep system permission prompts off the launch screen.
     if (firstScreenVisible != null) await firstScreenVisible;
     final synced = refresh();
     final asked = notifications.requestPermission();
@@ -358,7 +410,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       await forums.flushOutbox();
       unawaited(refreshRouteAdvice());
       unawaited(refreshNearbyPoints());
-      unawaited(tiles.ensure(sync.tiles));
+      unawaited(_ensureTiles());
     } finally {
       _syncing = false;
       if (notify) notifyListeners();
@@ -380,7 +432,52 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  TileProvider tileProvider() => tiles.provider();
+  TileProvider tileProvider() => StackedTileProvider([tiles, baseTiles]);
+
+  Stream<void> get tileRefreshes => _tileRefreshes.stream;
+
+  (
+    OfflineTilesState,
+    int,
+    TileHold,
+    double?,
+    OfflineTilesState,
+    int,
+    TileHold,
+    double?,
+  )
+  _tilesSignature() => (
+    tiles.state,
+    tiles.installedBytes,
+    tiles.hold,
+    tiles.progress,
+    baseTiles.state,
+    baseTiles.installedBytes,
+    baseTiles.hold,
+    baseTiles.progress,
+  );
+
+  Future<void> _ensureTiles({bool force = false}) async {
+    await baseTiles.ensure(sync.baseTiles, force: force);
+    await tiles.ensure(sync.tiles, force: force);
+  }
+
+  TileNetwork get tileNetwork => tilePolicy.network;
+
+  int get tilesSizeBytes => _sizeOf(sync.tiles);
+
+  int get baseTilesSizeBytes => _sizeOf(sync.baseTiles);
+
+  static int _sizeOf(Map<String, dynamic>? info) =>
+      (info?['size_bytes'] as num?)?.toInt() ?? 0;
+
+  Future<void> setTileNetwork(TileNetwork value) async {
+    await tilePolicy.setNetwork(value);
+    notifyListeners();
+    unawaited(_ensureTiles());
+  }
+
+  Future<void> downloadTilesNow() => _ensureTiles(force: true);
 
   static const int defaultNearestRadiusKm = 15;
 
@@ -1394,6 +1491,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _timer?.cancel();
     _connectivity?.cancel();
+    location.removeListener(_onLocation);
+    tiles.dispose();
+    baseTiles.dispose();
+    unawaited(_tileRefreshes.close());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

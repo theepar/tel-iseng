@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
@@ -11,15 +10,19 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../storage/local_store.dart';
 import 'offline_tiles.dart';
+import 'stacked_tile_provider.dart';
+import 'tile_policy.dart';
 
 OfflineTiles create({
   required String regionSlug,
   required String apiBaseUrl,
   required LocalStore store,
+  TilePolicy? policy,
 }) => IoOfflineTiles(
   regionSlug: regionSlug,
   apiBaseUrl: apiBaseUrl,
   store: store,
+  policy: policy,
 );
 
 class IoOfflineTiles extends OfflineTiles {
@@ -30,12 +33,15 @@ class IoOfflineTiles extends OfflineTiles {
     this.directory,
     http.Client? client,
     this.bundle,
-  }) : _client = client ?? http.Client();
+    TilePolicy? policy,
+  }) : _client = client ?? http.Client(),
+       _policy = policy ?? TilePolicy(store);
 
   final String regionSlug;
   final String apiBaseUrl;
   final LocalStore store;
   final http.Client _client;
+  final TilePolicy _policy;
   String? directory;
   final AssetBundle? bundle;
 
@@ -46,9 +52,12 @@ class IoOfflineTiles extends OfflineTiles {
   int _minZoom = 0;
   int _maxZoom = 0;
   int _installedBytes = 0;
+  int _revision = 0;
   OfflineTilesState _state = OfflineTilesState.none;
+  TileHold _hold = TileHold.none;
   double? _progress;
   bool _downloading = false;
+  bool _disposed = false;
 
   String get _k => 'tiles.$regionSlug';
   String get _file => '$directory/$regionSlug.mbtiles';
@@ -58,10 +67,16 @@ class IoOfflineTiles extends OfflineTiles {
   OfflineTilesState get state => _state;
 
   @override
+  TileHold get hold => _hold;
+
+  @override
   double? get progress => _progress;
 
   @override
   int get installedBytes => _installedBytes;
+
+  @override
+  int get revision => _revision;
 
   @override
   Future<void> init() async {
@@ -82,8 +97,6 @@ class IoOfflineTiles extends OfflineTiles {
     notifyListeners();
   }
 
-  /// Copies the map shipped in the APK, if any, because sqlite cannot open an
-  /// asset directly. A newer map from the server still replaces it.
   Future<void> _installBundled() async {
     if (File(_file).existsSync()) return;
     try {
@@ -113,22 +126,27 @@ class IoOfflineTiles extends OfflineTiles {
     }
     try {
       final db = sqlite3.open(_file, mode: OpenMode.readOnly);
+      _db = db;
       final range = db.select(
         'SELECT MIN(zoom_level) AS lo, MAX(zoom_level) AS hi FROM tiles',
       );
       _minZoom = (range.first['lo'] as int?) ?? 0;
       _maxZoom = (range.first['hi'] as int?) ?? -1;
-      _db = db;
       _installedBytes = file.lengthSync();
       _state = OfflineTilesState.ready;
+      _revision++;
     } on Object catch (e) {
       debugPrint('offline tiles unreadable, removing: $e');
+      _db?.close();
+      _db = null;
       file.deleteSync();
       store.remove('$_k.installed');
       _state = OfflineTilesState.none;
+      _installedBytes = 0;
     }
   }
 
+  @override
   Uint8List? tile(int z, int x, int y) {
     final db = _db;
     if (db == null || z < _minZoom || z > _maxZoom) return null;
@@ -147,27 +165,57 @@ class IoOfflineTiles extends OfflineTiles {
   }
 
   @override
-  TileProvider provider() => _RegionTileProvider(this);
+  TileProvider provider() => StackedTileProvider([this]);
 
   @override
-  Future<void> ensure(Map<String, dynamic>? tilesInfo) async {
-    if (tilesInfo == null || _downloading || directory == null) return;
+  Future<void> ensure(
+    Map<String, dynamic>? tilesInfo, {
+    bool force = false,
+  }) async {
+    if (_disposed || tilesInfo == null || _downloading || directory == null) {
+      return;
+    }
     final version = '${tilesInfo['version'] ?? ''}';
-    final url = '${tilesInfo['url'] ?? ''}';
+    final url = Uri.tryParse('${tilesInfo['url'] ?? ''}');
     final size = (tilesInfo['size_bytes'] as num?)?.toInt() ?? 0;
-    if (version.isEmpty || url.isEmpty || size <= 0) return;
-    if (_db != null && store.getString('$_k.installed') == version) return;
+    if (version.isEmpty ||
+        size <= 0 ||
+        url == null ||
+        url.hasScheme ||
+        url.hasAuthority ||
+        url.path != '/tiles/$regionSlug.mbtiles') {
+      return;
+    }
+    if (_db != null && store.getString('$_k.installed') == version) {
+      _hold = TileHold.none;
+      return;
+    }
     _downloading = true;
     try {
-      await _download(Uri.parse(apiBaseUrl).resolve(url), version, size);
+      _hold = force
+          ? TileHold.none
+          : await _policy.check(_missing(version, size));
+      if (_disposed || _hold != TileHold.none) return;
+      final uri = Uri.parse(apiBaseUrl)
+          .resolveUri(url)
+          .replace(queryParameters: {'v': version});
+      await _download(uri, version, size);
     } on Object catch (e) {
       debugPrint('offline tiles download paused: $e');
-      _state = _db != null ? OfflineTilesState.ready : OfflineTilesState.paused;
+      _state = OfflineTilesState.paused;
     } finally {
       _downloading = false;
       _progress = null;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
+  }
+
+  int _missing(String version, int size) {
+    final part = File(_part);
+    if (store.getString('$_k.part') != version || !part.existsSync()) {
+      return size;
+    }
+    return size - part.lengthSync().clamp(0, size);
   }
 
   Future<void> _download(Uri uri, String version, int size) async {
@@ -181,12 +229,14 @@ class IoOfflineTiles extends OfflineTiles {
       part.deleteSync();
       have = 0;
     }
-    if (_db == null) _state = OfflineTilesState.downloading;
+    if (_disposed) return;
+    _state = OfflineTilesState.downloading;
     _progress = have / size;
     notifyListeners();
 
     if (have < size) {
       final request = http.Request('GET', uri);
+      request.followRedirects = false;
       if (have > 0) request.headers['Range'] = 'bytes=$have-';
       final response = await _client.send(request).timeout(_idleTimeout);
       if (response.statusCode == 416) {
@@ -197,6 +247,13 @@ class IoOfflineTiles extends OfflineTiles {
       if (response.statusCode != 200 && response.statusCode != 206) {
         await response.stream.drain<void>();
         throw HttpException('tiles download failed: ${response.statusCode}');
+      }
+      if (response.statusCode == 206 &&
+          response.headers['content-range'] !=
+              'bytes $have-${size - 1}/$size') {
+        await response.stream.drain<void>();
+        if (part.existsSync()) part.deleteSync();
+        throw const HttpException('unexpected tile content range');
       }
       if (response.statusCode == 200) have = 0;
       final sink = part.openWrite(
@@ -211,7 +268,7 @@ class IoOfflineTiles extends OfflineTiles {
           if (now.difference(lastNotify).inMilliseconds > 400) {
             lastNotify = now;
             _progress = (have / size).clamp(0.0, 1.0);
-            notifyListeners();
+            if (!_disposed) notifyListeners();
           }
         }
       } finally {
@@ -225,38 +282,42 @@ class IoOfflineTiles extends OfflineTiles {
       if (length > size) part.deleteSync();
       throw HttpException('incomplete tiles file: $length of $size bytes');
     }
+    if (_disposed) return;
     _verify(part.path);
     _db?.close();
     _db = null;
-    final target = File(_file);
-    if (target.existsSync()) target.deleteSync();
-    part.renameSync(_file);
-    await store.setString('$_k.installed', version);
+    try {
+      part.renameSync(_file);
+    } finally {
+      _open();
+    }
+    if (_db != null) await store.setString('$_k.installed', version);
     await store.remove('$_k.part');
-    _open();
   }
 
   void _verify(String path) {
-    final db = sqlite3.open(path, mode: OpenMode.readOnly);
     try {
-      final format = db.select(
-        "SELECT value FROM metadata WHERE name = 'format'",
-      );
-      final count =
-          db.select('SELECT COUNT(*) AS n FROM tiles').first['n'] as int;
-      if (count == 0 || (format.isNotEmpty && format.first['value'] != 'png')) {
-        throw const FormatException('not a png MBTiles file');
+      final db = sqlite3.open(path, mode: OpenMode.readOnly);
+      try {
+        final format = db.select(
+          "SELECT value FROM metadata WHERE name = 'format'",
+        );
+        final tile = db.select('SELECT 1 FROM tiles LIMIT 1');
+        if (tile.isEmpty || format.isEmpty || format.first['value'] != 'png') {
+          throw const FormatException('not a png MBTiles file');
+        }
+      } finally {
+        db.close();
       }
     } on Object {
       File(path).deleteSync();
       rethrow;
-    } finally {
-      db.close();
     }
   }
 
   @override
   Future<void> remove() async {
+    if (_downloading || _disposed || directory == null) return;
     _db?.close();
     _db = null;
     for (final path in [_file, _part]) {
@@ -266,54 +327,18 @@ class IoOfflineTiles extends OfflineTiles {
     await store.remove('$_k.installed');
     await store.remove('$_k.part');
     _state = OfflineTilesState.none;
+    _hold = TileHold.none;
     _installedBytes = 0;
-    notifyListeners();
+    _revision++;
+    if (!_disposed) notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _db?.close();
+    _db = null;
     _client.close();
-    super.dispose();
-  }
-}
-
-class _RegionTileProvider extends TileProvider {
-  _RegionTileProvider(this._owner);
-
-  final IoOfflineTiles _owner;
-  late final NetworkTileProvider _network = NetworkTileProvider(
-    headers: headers,
-  );
-
-  @override
-  bool get supportsCancelLoading => true;
-
-  @override
-  ImageProvider getImageWithCancelLoadingSupport(
-    TileCoordinates coordinates,
-    TileLayer options,
-    Future<void> cancelLoading,
-  ) {
-    final bytes = _owner.tile(coordinates.z, coordinates.x, coordinates.y);
-    if (bytes != null) return MemoryImage(bytes);
-    return _network.getImageWithCancelLoadingSupport(
-      coordinates,
-      options,
-      cancelLoading,
-    );
-  }
-
-  @override
-  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
-    final bytes = _owner.tile(coordinates.z, coordinates.x, coordinates.y);
-    if (bytes != null) return MemoryImage(bytes);
-    return _network.getImage(coordinates, options);
-  }
-
-  @override
-  void dispose() {
-    _network.dispose();
     super.dispose();
   }
 }

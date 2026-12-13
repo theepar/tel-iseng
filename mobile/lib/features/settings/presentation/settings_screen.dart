@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +10,8 @@ import '../../../core/utils/format.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/motion/motion.dart';
+import '../../../core/tiles/offline_tiles.dart';
+import '../../../core/tiles/tile_policy.dart';
 import 'usage_guide_screen.dart';
 import 'accessibility_screen.dart';
 
@@ -43,7 +46,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _checklistController = TextEditingController();
-  int _selectedTab = 0; // 0 = Alarm & Modal, 1 = Checklist
+  int _selectedTab = 0;
   bool _preciseLocationEnabled = true;
 
   static _EmergencyContact _fromInfo(EmergencyContactInfo c) =>
@@ -510,6 +513,112 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _openOfflineMapsSheet() {
+    final data = AppData.instance;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: ListenableBuilder(
+          listenable: data,
+          builder: (context, _) {
+            final downloading =
+                data.baseTiles.state == OfflineTilesState.downloading ||
+                data.tiles.state == OfflineTilesState.downloading;
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              shrinkWrap: true,
+              children: [
+                Text(
+                  'Peta offline',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Peta dasar Indonesia'),
+                  subtitle: Text(
+                    _offlineMapStatus(data.baseTiles, data.baseTilesSizeBytes),
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Peta detail Magelang-Sleman'),
+                  subtitle: Text(
+                    _offlineMapStatus(data.tiles, data.tilesSizeBytes),
+                  ),
+                ),
+                DropdownButtonFormField<TileNetwork>(
+                  initialValue: data.tileNetwork,
+                  decoration: const InputDecoration(
+                    labelText: 'Unduhan di atas 25 MB',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: TileNetwork.ask,
+                      child: Text('Tanya saat pakai data seluler'),
+                    ),
+                    DropdownMenuItem(
+                      value: TileNetwork.wifiOnly,
+                      child: Text('Wi-Fi saja'),
+                    ),
+                    DropdownMenuItem(
+                      value: TileNetwork.anyNetwork,
+                      child: Text('Semua jaringan'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) data.setTileNetwork(value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed:
+                      !downloading &&
+                          data.online &&
+                          (_needsMapDownload(
+                                data.baseTiles,
+                                data.baseTilesSizeBytes,
+                              ) ||
+                              _needsMapDownload(
+                                data.tiles,
+                                data.tilesSizeBytes,
+                              ))
+                      ? data.downloadTilesNow
+                      : null,
+                  child: const Text('Unduh sekarang'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  bool _needsMapDownload(OfflineTiles tiles, int size) =>
+      size > 0 &&
+      (tiles.state != OfflineTilesState.ready || tiles.hold != TileHold.none);
+
+  String _offlineMapStatus(OfflineTiles tiles, int size) {
+    final mb = size > 0
+        ? ' · ${(size / (1024 * 1024)).toStringAsFixed(1)} MB'
+        : '';
+    if (tiles.hold == TileHold.needsChoice)
+      return 'Menunggu izin data seluler$mb';
+    if (tiles.hold == TileHold.waitingForWifi) return 'Menunggu Wi-Fi$mb';
+    return switch (tiles.state) {
+      OfflineTilesState.ready => 'Tersedia offline$mb',
+      OfflineTilesState.downloading =>
+        'Mengunduh ${((tiles.progress ?? 0) * 100).round()}%$mb',
+      OfflineTilesState.paused => 'Unduhan terjeda$mb',
+      OfflineTilesState.none =>
+        size > 0 ? 'Belum diunduh$mb' : 'Paket belum tersedia',
+    };
+  }
+
   Future<void> _openScheduleSheet() async {
     final data = AppData.instance;
     var selection = data.simulationSchedule;
@@ -881,6 +990,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 10),
+        if (!kIsWeb) ...[
+          _QuickActionTile(
+            icon: Icons.map_outlined,
+            title: 'Peta offline',
+            subtitle: 'Lihat status dan jaringan unduhan',
+            onTap: _openOfflineMapsSheet,
+          ),
+          const SizedBox(height: 10),
+        ],
         ListenableBuilder(
           listenable: AppData.instance,
           builder: (context, _) {

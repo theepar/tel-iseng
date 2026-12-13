@@ -1,6 +1,6 @@
 # tools/tiles - offline raster map tiles
 
-Builds per-region raster `.mbtiles` (PNG, z10-16) and the bundled low-zoom Indonesia basemap (z0-8) for the
+Builds per-region raster `.mbtiles` (PNG, z10-16) and the downloadable Indonesia basemap (z0-9) for the
 mobile client (any map library that reads MBTiles). Low RAM target: raster tiles, not vector.
 
 ## Rules
@@ -18,7 +18,7 @@ mobile client (any map library that reads MBTiles). Low RAM target: raster tiles
 
 | File | Purpose |
 |---|---|
-| `regions.json` | bbox / zoom range / size-estimate constants per region slug (`magelang-sleman`, `indonesia-basemap`) |
+| `regions.json` | bbox / zoom range / size-estimate constants per region slug (`magelang-sleman`, `indonesia`) |
 | `tile_math.py` | lat/lng <-> tile, tile count per zoom, size estimate (`avg_tile_kb`, default 15) |
 | `render_tiles.py` | fetch z/x/y.png from a local tile server (resumable, polite), then package + verify |
 | `build_mbtiles.py` | `z/x/y.png` dir -> MBTiles 1.3 (TMS rows, metadata, unique index), `--verify` |
@@ -113,29 +113,26 @@ The Flutter MBTiles provider must flip the row back (`y = 2^z - 1 - tile_row`) w
 4. No restart or upload step is needed. The backend reads the file on each request and reports `tiles_url`,
    `tiles_size_mb` and `tiles_size_bytes` in `GET /api/regions` and the pack. `GET /tiles/<slug>.mbtiles` supports
    `Range` for resumed downloads.
-5. Tiles are **not** part of `data_version` (that hash covers region data only). Phones detect a new tile file by
-   a changed `tiles_size_bytes` and re-download it.
+5. Tiles have a separate version from the region's `data_version`. Region-pack sync uses the file size.
+   Basemap sync uses the file size and modification time to detect same-size replacements.
 
-## Bundled low-zoom basemap (z0-8, Flutter assets)
+## Downloadable Indonesia basemap (z0-9)
 
-Same pipeline with the `indonesia-basemap` entry (estimate ~700 tiles, a few MB at ~4 KB/tile):
+Use the `indonesia` entry. The Liberty render produced 2,536 tiles and an 18.04 MB package.
 
 ```
-java -Xmx4g -jar planetiler.jar --osm-path=indonesia-latest.osm.pbf --output=work/indonesia.vector.mbtiles --maxzoom=8 --download
+java -Xmx4g -jar planetiler.jar --osm-path=indonesia-latest.osm.pbf --output=work/indonesia.vector.mbtiles --maxzoom=9 --download
 # restart tileserver-gl on that data, then:
-python -I tools/tiles/render_tiles.py indonesia-basemap --server http://127.0.0.1:8080 --style osm-bright
+python -I tools/tiles/render_tiles.py indonesia --server http://127.0.0.1:8080 --style liberty
 ```
 
-Copy `out/indonesia-basemap.mbtiles` into the Flutter app's assets (declare it in `pubspec.yaml`) and copy it to
-app storage on first launch (sqlite cannot open directly from the asset bundle). Keep it under ~6 MB
-(`max_size_mb` in `regions.json` triggers a warning); low zoom is mostly water so PNGs are tiny. It is an
-OSM-only asset (no MAGMA/PVMBG data), so it is not covered by the NDA purge rules, but it still needs the OSM
-attribution.
+Copy the finished file to `backend/data/tiles/indonesia.mbtiles`. The backend advertises it as `basemap` at
+`GET /api/regions` and as `base_tiles` in sync. The app downloads it separately from the Magelang-Sleman pack.
+Downloaded tiles take priority over streaming tiles. In **Pengaturan > Peta offline**, users can check each
+download and choose the network policy for large files. Outside the region pack, zoom out to level 9 for
+offline coverage when the tile cache has no street-level imagery.
 
-## Not verified here
-
-No real extract/render was run: Geofabrik, osmium, Planetiler, tileserver-gl and the real size per tile are untested.
-Tests cover tile math, MBTiles building/verification and the localhost-only guard (against a synthetic local server).
+Tests cover tile math, MBTiles packaging and localhost-only rendering. Generated map files stay outside Git.
 
 ## 4. Shrink the PNGs (optional, needs Pillow)
 

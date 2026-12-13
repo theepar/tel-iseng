@@ -177,6 +177,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'id.teliseng.tel_iseng',
               tileProvider: _tileProvider,
+              reset: AppData.instance.tileRefreshes,
             ),
             if (hasActiveEvac &&
                 _selectedFilter == EvacuationFilter.route &&

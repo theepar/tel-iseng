@@ -667,6 +667,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'id.teliseng.tel_iseng',
                 tileProvider: _tileProvider,
+                reset: AppData.instance.tileRefreshes,
               ),
               if (_cardVisible) HazardSelectionCircle(hazard: widget.summary),
               MarkerLayer(

@@ -42,6 +42,7 @@ class SyncService {
   final Map<String, RoadClosure> _closures = {};
   final Map<String, PoskoForum> _forums = {};
   Map<String, dynamic>? tiles;
+  Map<String, dynamic>? baseTiles;
   DateTime? lastSuccess;
 
   DateTime? get statusAsOf {
@@ -85,6 +86,7 @@ class SyncService {
       _forums[forum.id] = forum;
     }
     tiles = _store.getMap('$_k.tiles');
+    baseTiles = _store.getMap('$_k.base_tiles');
     final last = _store.getInt('$_k.last_success');
     if (last > 0) {
       lastSuccess = DateTime.fromMillisecondsSinceEpoch(last * 1000);
@@ -125,6 +127,7 @@ class SyncService {
         final query = {
           'pack': _store.getString('$_k.pack_version') ?? '',
           'tiles': _store.getString('$_k.tiles_version') ?? '',
+          'base_tiles': _store.getString('$_k.base_tiles_version') ?? '',
           'magma': _store.getString('$_k.magma_version') ?? '',
           'alerts': '${_store.getInt('$_k.alerts_cursor')}',
           'closures': '${_store.getInt('$_k.closures_cursor')}',
@@ -155,6 +158,15 @@ class SyncService {
           await _store.setString(
             '$_k.tiles_version',
             '${tiles!['version'] ?? ''}',
+          );
+          changed = true;
+        }
+        if (j['base_tiles'] is Map) {
+          baseTiles = (j['base_tiles'] as Map).cast<String, dynamic>();
+          await _store.setJson('$_k.base_tiles', baseTiles);
+          await _store.setString(
+            '$_k.base_tiles_version',
+            '${baseTiles!['version'] ?? ''}',
           );
           changed = true;
         }

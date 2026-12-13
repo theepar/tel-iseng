@@ -55,6 +55,8 @@ type syncResponse struct {
 	Forums   *forum.Delta    `json:"forums,omitempty"`
 	Pack     *region.Pack    `json:"pack,omitempty"`
 	Tiles    *syncTiles      `json:"tiles,omitempty"`
+
+	BaseTiles *syncTiles `json:"base_tiles,omitempty"`
 }
 
 func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
@@ -86,6 +88,12 @@ func (c Sync) Show(w http.ResponseWriter, r *http.Request) {
 		version := strconv.FormatInt(base.Region.TilesSizeBytes, 10)
 		if version != q.Get("tiles") {
 			out.Tiles = &syncTiles{Version: version, URL: base.Region.TilesURL, SizeBytes: base.Region.TilesSizeBytes}
+		}
+	}
+
+	if bm := c.Regions.Basemap(); bm != nil {
+		if bm.TilesVersion != q.Get("base_tiles") {
+			out.BaseTiles = &syncTiles{Version: bm.TilesVersion, URL: bm.TilesURL, SizeBytes: bm.TilesSizeBytes}
 		}
 	}
 

@@ -94,7 +94,8 @@ class TileMathTests(unittest.TestCase):
         b = r["bbox"]
         for lng, lat in ((110.4457, -7.5407), (110.2177, -7.4797), (110.3676, -7.7828)):
             self.assertTrue(b[0] <= lng <= b[2] and b[1] <= lat <= b[3], (lng, lat))
-        base = tile_math.get_region("indonesia-basemap")
+        base = tile_math.get_region("indonesia")
+        self.assertEqual((base["min_zoom"], base["max_zoom"]), (0, 9))
         est = tile_math.estimate(base["bbox"], base["min_zoom"], base["max_zoom"], base["avg_tile_kb"])
         self.assertLessEqual(est["size_mb"], base["max_size_mb"])
         with self.assertRaises(KeyError):
