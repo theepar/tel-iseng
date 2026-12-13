@@ -7,9 +7,9 @@ SIAGA (Sistem Informasi Ancaman dan Navigasi Garda Aman) membantu warga melihat 
 ## Skenario penggunaan
 
 - **Periksa bahaya.** Beranda, riwayat, dan Info MAGMA menampilkan informasi PVMBG dengan waktu pembaruan.
-- **Cari tujuan evakuasi.** Valhalla menghitung rute saat terhubung ke server. Peta yang sudah tersimpan dapat dibuka saat offline. Titik kumpul usulan perlu verifikasi lapangan.
+- **Cari tujuan evakuasi.** Valhalla menghitung rute saat terhubung ke server, lengkap dengan pelacakan perjalanan (*Live Track* di notifikasi semua perangkat Android termasuk Samsung) dan mode peta mini (*Picture-in-Picture*). Peta yang sudah tersimpan dapat dibuka saat offline. Titik kumpul usulan perlu verifikasi lapangan.
 - **Koordinasi di posko.** Warga dapat membuat posko, mencatat kebutuhan, dan membaca forum publik. Perangkat menandatangani perubahan dan pengiriman pesan. Forum memakai WebSocket dan antrean lokal saat koneksi terputus.
-- **Hubungi bantuan.** Panel SOS menampilkan kontak dan menyiapkan draf SMS. Obrolan Bluetooth langsung tersedia pada build Android dengan fitur tersebut dan memerlukan dua HP yang dipasangkan. Obrolan ini terpisah dari forum posko.
+- **Hubungi bantuan.** Panel SOS menampilkan kontak dan menyiapkan draf SMS. Obrolan Bluetooth langsung tersedia pada build Android dengan tampilan seragam tema SIAGA dan memerlukan dua HP yang dipasangkan. Obrolan ini terpisah dari forum posko.
 
 ```mermaid
 flowchart LR

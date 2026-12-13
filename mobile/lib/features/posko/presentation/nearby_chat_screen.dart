@@ -206,164 +206,502 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
       _Link.listening => 'Menunggu. Ketuk Sambungkan di HP satunya.',
       _Link.connected => 'Terhubung ke ${_devices[_peer] ?? 'perangkat'}',
     };
+    final statusColor = switch (_link) {
+      _Link.connected => const Color(0xFF047857),
+      _Link.connecting || _Link.listening => AppColors.primaryBlue,
+      _Link.idle => AppColors.textSecondary,
+    };
+    final statusBg = switch (_link) {
+      _Link.connected => const Color(0xFFECFDF5),
+      _Link.connecting || _Link.listening => const Color(0xFFEFF6FF),
+      _Link.idle => const Color(0xFFF1F5F9),
+    };
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Chat Bluetooth'),
+        backgroundColor: AppColors.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        titleSpacing: 0,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Chat Bluetooth',
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Text(
+              'Obrolan langsung tanpa internet',
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+          ],
+        ),
         actions: [
           if (_supported)
             IconButton(
               tooltip: 'Pengaturan Bluetooth',
               onPressed: _openSettings,
-              icon: const Icon(Icons.bluetooth),
+              icon: const Icon(Icons.bluetooth, color: AppColors.primaryBlue),
+            ),
+        ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
+      ),
+      body: Column(
+        children: [
+          const _BluetoothNote(),
+          Expanded(
+            child: ListView(
+              controller: _controller,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              children: [
+                if (!_loaded)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.all(Radius.circular(4)),
+                      child: LinearProgressIndicator(minHeight: 4),
+                    ),
+                  ),
+                if (_loaded && !_supported)
+                  const _SetupCard(
+                    icon: Icons.bluetooth_disabled,
+                    title: 'Bluetooth tidak tersedia',
+                    body: 'Perangkat ini tidak mendukung sambungan Bluetooth.',
+                  ),
+                if (_supported && !_allowed)
+                  _SetupCard(
+                    icon: Icons.security_outlined,
+                    title: 'Izin perangkat sekitar diperlukan',
+                    body: 'Berikan izin agar SIAGA bisa mencari HP pasangan di dekat Anda.',
+                    action: FilledButton.icon(
+                      onPressed: _requestPermission,
+                      icon: const Icon(Icons.check_circle_outline, size: 18),
+                      label: const Text('Izinkan perangkat sekitar'),
+                    ),
+                  ),
+                if (_allowed && !_enabled)
+                  _SetupCard(
+                    icon: Icons.bluetooth_disabled_outlined,
+                    title: 'Bluetooth belum menyala',
+                    body: 'Aktifkan Bluetooth untuk menyambung dan mengirim pesan di posko.',
+                    action: FilledButton.icon(
+                      onPressed: _openSettings,
+                      icon: const Icon(Icons.bluetooth, size: 18),
+                      label: const Text('Nyalakan Bluetooth'),
+                    ),
+                  ),
+                if (_enabled && _devices.isEmpty)
+                  _SetupCard(
+                    icon: Icons.devices_other_outlined,
+                    title: 'Belum ada perangkat pasangan',
+                    body: 'Pasangkan kedua HP dari pengaturan Bluetooth, lalu buka Chat Bluetooth di keduanya.',
+                    action: OutlinedButton.icon(
+                      onPressed: _openSettings,
+                      icon: const Icon(Icons.settings_bluetooth, size: 18),
+                      label: const Text('Pasangkan perangkat'),
+                    ),
+                  ),
+                if (_enabled && _devices.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceWhite,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: _link == _Link.connected
+                            ? const Color(0xFFA7F3D0)
+                            : AppColors.divider,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x080F172A),
+                          blurRadius: 10,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusBg,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _link == _Link.connected
+                                        ? Icons.bluetooth_connected
+                                        : Icons.bluetooth_searching,
+                                    size: 15,
+                                    color: statusColor,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    status,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: statusColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        if (_link == _Link.idle) ...[
+                          DropdownButtonFormField<String>(
+                            key: ValueKey(_peer),
+                            initialValue: _peer,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: 'Perangkat pasangan',
+                              filled: true,
+                              fillColor: const Color(0xFFF8FAFC),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: AppColors.divider,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: AppColors.divider,
+                                ),
+                              ),
+                            ),
+                            items: [
+                              for (final MapEntry(:key, :value)
+                                  in _devices.entries)
+                                DropdownMenuItem(
+                                  value: key,
+                                  child: Text(value),
+                                ),
+                            ],
+                            onChanged: (value) => setState(() {
+                              _peer = value;
+                              _error = null;
+                              _draft.clear();
+                            }),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 46,
+                                  child: OutlinedButton.icon(
+                                    onPressed: connectable
+                                        ? () => _openLink('listen')
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.hearing_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      'Tunggu sambungan',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: SizedBox(
+                                  height: 46,
+                                  child: FilledButton.icon(
+                                    onPressed: connectable
+                                        ? () => _openLink('connect')
+                                        : null,
+                                    icon: const Icon(Icons.link, size: 18),
+                                    label: const Text('Sambungkan'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ] else
+                          SizedBox(
+                            width: double.infinity,
+                            height: 44,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.iconRed,
+                                side: const BorderSide(
+                                  color: Color(0xFFFECACA),
+                                ),
+                              ),
+                              onPressed: _sending ? null : _disconnect,
+                              icon: const Icon(Icons.link_off, size: 18),
+                              label: Text(
+                                _link == _Link.connected
+                                    ? 'Putus sambungan'
+                                    : 'Batal',
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (_error != null)
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFFECACA)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 18,
+                          color: AppColors.iconRed,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.iconRed,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_link == _Link.connected && messages.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 28),
+                    child: Center(
+                      child: Text(
+                        'Sambungan siap. Tulis pesan untuk berkomunikasi tanpa sinyal.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                for (final message in messages)
+                  Align(
+                    alignment: message.outgoing
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      decoration: BoxDecoration(
+                        color: message.outgoing
+                            ? const Color(0xFFEFF6FF)
+                            : AppColors.surfaceWhite,
+                        borderRadius: BorderRadius.only(
+                          topLeft: const Radius.circular(16),
+                          topRight: const Radius.circular(16),
+                          bottomLeft: Radius.circular(
+                            message.outgoing ? 16 : 4,
+                          ),
+                          bottomRight: Radius.circular(
+                            message.outgoing ? 4 : 16,
+                          ),
+                        ),
+                        border: Border.all(
+                          color: message.outgoing
+                              ? const Color(0xFFBFDBFE)
+                              : AppColors.divider,
+                        ),
+                      ),
+                      child: SelectableText(
+                        message.text,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.35,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (_link == _Link.connected)
+            Material(
+              color: AppColors.surfaceWhite,
+              elevation: 6,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _draft,
+                          maxLength: 500,
+                          maxLines: 3,
+                          minLines: 1,
+                          enabled: !_sending,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(
+                            hintText: 'Tulis pesan',
+                            counterText: '',
+                            filled: true,
+                            fillColor: const Color(0xFFF1F5F9),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton.filled(
+                        tooltip: 'Kirim pesan',
+                        onPressed: _sending ? null : _send,
+                        icon: const Icon(Icons.send_rounded, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                controller: _controller,
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-                children: [
-                  if (!_loaded) const LinearProgressIndicator(),
-                  if (_loaded && !_supported)
-                    const Text('Bluetooth tidak tersedia di perangkat ini.'),
-                  if (_supported && !_allowed)
-                    FilledButton.tonal(
-                      onPressed: _requestPermission,
-                      child: const Text('Izinkan perangkat sekitar'),
-                    ),
-                  if (_allowed && !_enabled)
-                    FilledButton.tonal(
-                      onPressed: _openSettings,
-                      child: const Text('Nyalakan Bluetooth'),
-                    ),
-                  if (_enabled && _devices.isEmpty) ...[
-                    const Text(
-                      'Pasangkan kedua HP dari pengaturan Bluetooth, lalu buka Chat Bluetooth di keduanya.',
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonal(
-                      onPressed: _openSettings,
-                      child: const Text('Pasangkan perangkat'),
-                    ),
-                  ],
-                  if (_enabled && _devices.isNotEmpty) ...[
-                    Text(status),
-                    const SizedBox(height: 12),
-                    if (_link == _Link.idle) ...[
-                      DropdownButtonFormField<String>(
-                        key: ValueKey(_peer),
-                        initialValue: _peer,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Perangkat pasangan',
-                        ),
-                        items: [
-                          for (final MapEntry(:key, :value) in _devices.entries)
-                            DropdownMenuItem(value: key, child: Text(value)),
-                        ],
-                        onChanged: (value) => setState(() {
-                          _peer = value;
-                          _error = null;
-                          _draft.clear();
-                        }),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          FilledButton.tonal(
-                            onPressed: connectable
-                                ? () => _openLink('listen')
-                                : null,
-                            child: const Text('Tunggu sambungan'),
-                          ),
-                          FilledButton(
-                            onPressed: connectable
-                                ? () => _openLink('connect')
-                                : null,
-                            child: const Text('Sambungkan'),
-                          ),
-                        ],
-                      ),
-                    ] else
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: _sending ? null : _disconnect,
-                          child: Text(
-                            _link == _Link.connected
-                                ? 'Putus sambungan'
-                                : 'Batal',
-                          ),
-                        ),
-                      ),
-                  ],
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  for (final message in messages)
-                    Align(
-                      alignment: message.outgoing
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(top: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        constraints: const BoxConstraints(maxWidth: 320),
-                        decoration: BoxDecoration(
-                          color: message.outgoing
-                              ? const Color(0xFFDCEEFF)
-                              : AppColors.surfaceWhite,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.divider),
-                        ),
-                        child: SelectableText(message.text),
-                      ),
-                    ),
-                ],
-              ),
+    );
+  }
+}
+
+class _BluetoothNote extends StatelessWidget {
+  const _BluetoothNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFFEFF6FF),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      child: const Row(
+        children: [
+          Icon(
+            Icons.bluetooth_connected,
+            size: 16,
+            color: AppColors.primaryBlue,
+          ),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Terhubung langsung antar perangkat yang dipasangkan tanpa kuota atau sinyal seluler.',
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
-            if (_link == _Link.connected)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 10, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _draft,
-                        maxLength: 500,
-                        maxLines: 3,
-                        minLines: 1,
-                        enabled: !_sending,
-                        decoration: const InputDecoration(
-                          hintText: 'Tulis pesan',
-                          counterText: '',
-                        ),
-                      ),
-                    ),
-                    IconButton.filled(
-                      tooltip: 'Kirim pesan',
-                      onPressed: _sending ? null : _send,
-                      icon: const Icon(Icons.send_rounded),
-                    ),
-                  ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SetupCard extends StatelessWidget {
+  const _SetupCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: AppColors.primaryBlue, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            body,
+            style: const TextStyle(
+              fontSize: 13.5,
+              height: 1.4,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (action != null) ...[
+            const SizedBox(height: 14),
+            SizedBox(width: double.infinity, height: 46, child: action!),
           ],
-        ),
+        ],
       ),
     );
   }

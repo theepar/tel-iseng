@@ -23,10 +23,17 @@ Buat APK rilis dengan `flutter build apk --release`. Build ini memakai kunci deb
 
 - Paket wilayah bawaan memuat data Magelang–Sleman. Peta jalan membutuhkan raster atau vektor yang sudah diunduh atau tersimpan di cache.
 - Perhitungan rute baru memakai backend. Rute bawaan dan rute aktif yang sudah tersimpan memberi petunjuk saat jaringan putus.
-- Forum posko menyimpan pesan yang masih antre dan mengirimnya saat internet kembali. Obrolan Bluetooth Android bekerja secara terpisah antara HP yang sudah dipasangkan. Pengiriman pesan ujung ke ujung lewat dua HP belum terverifikasi.
+- Forum posko menyimpan pesan yang masih antre dan mengirimnya saat internet kembali. Obrolan Bluetooth Android bekerja secara terpisah antara HP yang sudah dipasangkan dengan antarmuka seragam tema SIAGA. Pengiriman pesan ujung ke ujung lewat dua HP belum terverifikasi.
 - Panel SOS menyiapkan draf SMS dan membuka nomor darurat. Pengguna mengirim SMS dari aplikasi pesan, dengan layanan seluler yang tersedia.
 
 Posisi GPS bisa terlambat atau kurang akurat saat sinyal satelit lemah. Periksa posisi pada peta sebelum mengikuti rute.
+
+## Live Track dan Picture-in-Picture
+
+- Pelacakan perjalanan aktif berjalan sebagai foreground service Android (`EvacTrackingService`) dengan bilah progres **Live Track** di layar navigasi, kartu posko, dan panel rute.
+- Pada Android 16+ (SDK 36+, termasuk Samsung One UI terbaru), notifikasi memakai `ProgressStyle` dan meminta mode *Promoted Ongoing* bila diizinkan sistem; aplikasi juga mengarahkan pengguna ke pengaturan notifikasi aplikasi bila perangkat belum menyediakan intent khusus pembaruan langsung.
+- Pada Android 8–15 dan perangkat OEM lain (termasuk Samsung One UI versi sebelumnya, Xiaomi, OPPO, Vivo), notifikasi otomatis memakai mode kompatibel dengan hitung mundur ETA langsung, bilah progres, serta tombol **Buka** dan **Berhenti**.
+- Mode peta mini (*Picture-in-Picture*) aktif di layar navigasi selama perjalanan berlangsung pada perangkat Android yang mendukung fitur PiP sistem.
 
 ## Push notifications (FCM)
 The app subscribes to the topic `region-<slug>`, for example `region-magelang-sleman`. A data-only, high-priority message wakes the app, which runs its normal sync. Alerts are still checked against the Ed25519 signature, so the push content is never trusted and cannot spoof an alert.

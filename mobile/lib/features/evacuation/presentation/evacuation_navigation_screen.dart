@@ -20,6 +20,7 @@ import '../../../shared/widgets/map_compass.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../data/evac_tracker.dart';
 import '../data/nav_session.dart';
+import 'evac_trip_card.dart';
 
 String _meters(double m) =>
     m < 1000 ? '${(m / 10).round() * 10} m' : formatKm(m / 1000);
@@ -143,6 +144,7 @@ class _EvacuationNavigationScreenState
   bool? _pipEnabled;
   bool _expandedMap = false;
   bool _ending = false;
+  EvacCapabilities? _caps;
   Animation<double>? _routeAnimation;
 
   EvacTripState? get _matchingTrip {
@@ -175,8 +177,14 @@ class _EvacuationNavigationScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncPip();
+      unawaited(_loadCapabilities());
       if (widget.trackOnOpen) unawaited(_startTracking());
     });
+  }
+
+  Future<void> _loadCapabilities() async {
+    final caps = await _tracker.capabilities();
+    if (mounted && caps != null) setState(() => _caps = caps);
   }
 
   Future<void> _startTracking() async {
@@ -214,7 +222,11 @@ class _EvacuationNavigationScreenState
       from: point,
       mode: _initialRoute.mode,
     );
-    if (!mounted || result == EvacStartResult.ok) return;
+    if (!mounted) return;
+    if (result == EvacStartResult.ok) {
+      unawaited(_loadCapabilities());
+      return;
+    }
     final message = result == EvacStartResult.noLocationPermission
         ? AppStrings.tripNeedLocation
         : AppStrings.tripStartFailed;
@@ -340,9 +352,9 @@ class _EvacuationNavigationScreenState
       if (!mounted || end != true) return;
       if (_live && !await _tracker.stop()) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showNotice(const SnackBar(content: Text(AppStrings.tripStopFailed)));
+          ScaffoldMessenger.of(context).showNotice(
+            const SnackBar(content: Text(AppStrings.tripStopFailed)),
+          );
         }
         return;
       }
@@ -394,7 +406,10 @@ class _EvacuationNavigationScreenState
             ? (Icons.sync, AppStrings.tripRerouting)
             : _session.offRoute
             ? (Icons.wrong_location, AppStrings.activeNavOffRoute)
-            : (_stepIcon(step?.kind ?? ''), '${_meters(distance)} · ${step?.instruction ?? AppStrings.activeNavShowRoute}');
+            : (
+                _stepIcon(step?.kind ?? ''),
+                '${_meters(distance)} · ${step?.instruction ?? AppStrings.activeNavShowRoute}',
+              );
         return Column(
           children: [
             Expanded(
@@ -411,11 +426,7 @@ class _EvacuationNavigationScreenState
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
                 children: [
-                  Icon(
-                    icon,
-                    color: Colors.white,
-                    size: 16,
-                  ),
+                  Icon(icon, color: Colors.white, size: 16),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -528,6 +539,12 @@ class _EvacuationNavigationScreenState
                   remainingDistance: _session.hasPath
                       ? _meters(_session.remainingM)
                       : '-',
+                  liveTrip: _matchingTrip,
+                  needsPromotedHint: _caps?.needsPromotedHint == true,
+                  onEnablePromoted: () async {
+                    await _tracker.openSettings(page: 'promoted');
+                    unawaited(_loadCapabilities());
+                  },
                   onMarkSafe: _markSafeAtShelter,
                 ),
                 const SizedBox(height: 18),
@@ -903,6 +920,9 @@ class _DestinationActionCard extends StatelessWidget {
     required this.remainingTime,
     required this.remainingDistance,
     required this.onMarkSafe,
+    this.liveTrip,
+    this.needsPromotedHint = false,
+    this.onEnablePromoted,
   });
 
   final String destination;
@@ -910,9 +930,13 @@ class _DestinationActionCard extends StatelessWidget {
   final String remainingTime;
   final String remainingDistance;
   final VoidCallback onMarkSafe;
+  final EvacTripState? liveTrip;
+  final bool needsPromotedHint;
+  final VoidCallback? onEnablePromoted;
 
   @override
   Widget build(BuildContext context) {
+    final trip = liveTrip;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -976,6 +1000,74 @@ class _DestinationActionCard extends StatelessWidget {
               ),
             ],
           ),
+          if (trip != null && !trip.arrived) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F7FF),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.sensors,
+                        size: 16,
+                        color: AppColors.primaryBlue,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Live Track · ${evacStageLabel(trip.stage)}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                      ),
+                      if (needsPromotedHint && onEnablePromoted != null)
+                        InkWell(
+                          onTap: onEnablePromoted,
+                          borderRadius: BorderRadius.circular(8),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              'Layar kunci',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryBlue,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: MotionProgressBar(
+                      value: trip.hasFix ? trip.progress : null,
+                      minHeight: 6,
+                      backgroundColor: const Color(0xFFDBEAFE),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppColors.primaryBlue,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,

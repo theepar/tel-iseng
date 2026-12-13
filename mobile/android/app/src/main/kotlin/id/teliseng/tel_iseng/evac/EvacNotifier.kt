@@ -139,11 +139,13 @@ object EvacNotifier {
     )
 
     fun trip(ctx: Context, spec: TripSpec, snap: Snapshot?, gpsOn: Boolean): Notification {
-        return if (Build.VERSION.SDK_INT >= 36) {
-            tripProgressStyle(ctx, spec, snap, gpsOn)
-        } else {
-            tripCompat(ctx, spec, snap, gpsOn)
+        if (Build.VERSION.SDK_INT >= 36) {
+            try {
+                return tripProgressStyle(ctx, spec, snap, gpsOn)
+            } catch (_: Throwable) {
+            }
         }
+        return tripCompat(ctx, spec, snap, gpsOn)
     }
 
     @RequiresApi(36)
@@ -175,7 +177,6 @@ object EvacNotifier {
             .setContentText(body(ctx, snap, gpsOn))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setShowWhen(false)
             .setColor(BRAND_BLUE)
             .setCategory(Notification.CATEGORY_NAVIGATION)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -189,8 +190,18 @@ object EvacNotifier {
                     stopIntent(ctx),
                 ).build(),
             )
+        if (snap != null && snap.etaS >= 60 && snap.stage != Stage.ARRIVED) {
+            builder
+                .setShowWhen(true)
+                .setWhen(System.currentTimeMillis() + (snap.etaS * 1000.0).toLong())
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        } else {
+            builder.setShowWhen(false)
+        }
         if (snap != null) builder.setSubText(stageLabel(ctx, snap.stage))
-        chipText(ctx, snap)?.let { builder.setShortCriticalText(it) }
+        val chip = chipText(ctx, snap) ?: if (gpsOn) "GPS..." else "GPS!"
+        builder.setShortCriticalText(chip)
         builder.setRequestPromotedOngoing(true)
         return builder.build()
     }
@@ -201,20 +212,37 @@ object EvacNotifier {
         snap: Snapshot?,
         gpsOn: Boolean,
     ): Notification {
+        val text = body(ctx, snap, gpsOn)
         val builder = NotificationCompat.Builder(ctx, CHANNEL_TRIP)
             .setSmallIcon(R.drawable.ic_stat_evac)
             .setContentTitle(title(ctx, spec))
-            .setContentText(body(ctx, snap, gpsOn))
+            .setContentText(text)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title(ctx, spec))
+                    .bigText(text),
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setShowWhen(false)
             .setColor(BRAND_BLUE)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openIntent(ctx, OPEN_TRIP, spec, 2))
+            .addAction(0, ctx.getString(R.string.evac_action_open), openIntent(ctx, OPEN_TRIP, spec, 2))
             .addAction(0, ctx.getString(R.string.evac_action_stop), stopIntent(ctx))
+        if (snap != null && snap.etaS >= 60 && snap.stage != Stage.ARRIVED) {
+            builder
+                .setShowWhen(true)
+                .setWhen(System.currentTimeMillis() + (snap.etaS * 1000.0).toLong())
+                .setUsesChronometer(true)
+        } else {
+            builder.setShowWhen(false)
+        }
+        if (Build.VERSION.SDK_INT >= 24 && snap != null && snap.etaS >= 60 && snap.stage != Stage.ARRIVED) {
+            builder.setChronometerCountDown(true)
+        }
         if (snap == null) {
             builder.setProgress(PROGRESS_MAX, 0, true)
         } else {

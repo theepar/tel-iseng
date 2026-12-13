@@ -236,6 +236,9 @@ object EvacBridge : EventChannel.StreamHandler, MethodChannel.MethodCallHandler 
         val candidates = ArrayList<Intent>()
         if (page == "promoted" && Build.VERSION.SDK_INT >= 36) {
             candidates.add(
+                Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS", Uri.parse("package:${ctx.packageName}")),
+            )
+            candidates.add(
                 Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS")
                     .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName),
             )
