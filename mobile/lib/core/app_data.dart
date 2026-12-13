@@ -1103,14 +1103,17 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   static const _adviceRefreshAge = Duration(minutes: 5);
   static const double _adviceMaxDriftKm = 0.3;
 
-  RouteOption? get _freshAdvice {
+  RouteOption? _freshAdvice({bool shelterOnly = false}) {
     final advice = routes.last;
     if (advice == null) return null;
     if (DateTime.now().difference(advice.fetchedAt) > _adviceMaxAge) {
       return null;
     }
     if (_km(advice.origin, userPosition) > 1.0) return null;
-    return advice.options.where(canShowRoute).firstOrNull;
+    return advice.options.where((option) {
+      return canShowRoute(option) &&
+          (!shelterOnly || option.destination.type != 'safe_point');
+    }).firstOrNull;
   }
 
   bool canShowRoute(RouteOption option) =>
@@ -1149,12 +1152,19 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  _EvacPlan? _planFor(HazardKind? kind, LatLng hazardCenter) {
+  EvacPlan? localEvacuationPlan({bool shelterOnly = false}) {
+    final gps = gpsPosition;
+    return gps == null ? null : _planFor(null, gps, shelterOnly: shelterOnly);
+  }
+
+  EvacPlan? _planFor(
+    HazardKind? kind,
+    LatLng hazardCenter, {
+    bool shelterOnly = false,
+  }) {
     if (!hasGpsFix) return null;
-    final advised = _freshAdvice;
-    if (advised != null) return _EvacPlan.fromAdvice(advised, userPosition);
-    final pack = sync.pack;
-    if (pack == null) return null;
+    final advised = _freshAdvice(shelterOnly: shelterOnly);
+    if (advised != null) return EvacPlan.fromAdvice(advised, userPosition);
     final active = shelters
         .where(
           (s) =>
@@ -1164,7 +1174,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         .toList();
     if (active.isEmpty) return null;
     final kindName = kind?.name;
-    final routes = pack.routes
+    final routes = (sync.pack?.routes ?? const <EvacRoute>[])
         .where(
           (r) =>
               r.active &&
@@ -1172,7 +1182,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
               (kindName == null || r.hazardTypes.contains(kindName)),
         )
         .toList();
-    _EvacPlan? best;
+    EvacPlan? best;
     double bestScore = double.infinity;
     for (final r in routes) {
       final shelter = active.where((s) => s.id == r.toShelter).firstOrNull;
@@ -1180,7 +1190,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final score = _km(userPosition, r.points.first) + r.distanceM / 1000.0;
       if (score < bestScore) {
         bestScore = score;
-        best = _EvacPlan.fromPack(shelter, r);
+        best = EvacPlan.fromPack(shelter, r);
       }
     }
     if (best != null) return best;
@@ -1190,7 +1200,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       (a, b) =>
           _km(userPosition, a.point).compareTo(_km(userPosition, b.point)),
     );
-    return _EvacPlan.fromPack(pool.first, null);
+    return EvacPlan.fromPack(pool.first, null);
   }
 
   void _rebuild() {
@@ -1536,8 +1546,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
-class _EvacPlan {
-  _EvacPlan({
+class EvacPlan {
+  EvacPlan({
     required this.point,
     required this.name,
     required this.address,
@@ -1549,8 +1559,8 @@ class _EvacPlan {
     this.option,
   });
 
-  factory _EvacPlan.fromPack(Shelter shelter, EvacRoute? route) {
-    return _EvacPlan(
+  factory EvacPlan.fromPack(Shelter shelter, EvacRoute? route) {
+    return EvacPlan(
       point: shelter.point,
       name: shelter.name,
       address: shelter.address,
@@ -1590,13 +1600,13 @@ class _EvacPlan {
     );
   }
 
-  factory _EvacPlan.fromAdvice(RouteOption option, LatLng user) {
+  factory EvacPlan.fromAdvice(RouteOption option, LatLng user) {
     final d = option.destination;
     final note = [
       ...option.warnings,
       ...option.reasons,
     ].where((t) => t.isNotEmpty).take(2).join(' ');
-    return _EvacPlan(
+    return EvacPlan(
       point: d.point,
       name: d.name,
       address: d.address,

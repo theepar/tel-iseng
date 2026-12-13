@@ -23,6 +23,11 @@ void main() {
     await tester.tap(find.text(AppStrings.navEvacuation));
     await tester.pumpAndSettle();
 
+    expect(find.text(AppStrings.evacuationShelterCardTitle), findsOneWidget);
+    expect(find.text(AppStrings.evacuationStartButton), findsNothing);
+    await tester.tap(find.text(AppStrings.evacuationPillSafeDistance));
+    await tester.pumpAndSettle();
+
     expect(find.text('Pembaruan nasional'), findsOneWidget);
     expect(find.text(_merapi), findsOneWidget);
     expect(find.text(AppStrings.routeButton), findsOneWidget);
@@ -106,9 +111,7 @@ void main() {
     );
     expect(find.text(AppStrings.evacuationShelterCardTitle), findsOneWidget);
     expect(find.text(AppStrings.evacuationStartButton), findsOneWidget);
-    expect(find.text('93 mnt'), findsOneWidget);
-    expect(find.text('6.9 km'), findsOneWidget);
-    expect(find.text('800 slot'), findsOneWidget);
+    expect(find.text('Kapasitas 800 slot'), findsOneWidget);
     expect(find.text(AppStrings.evacuationPillSafeDistance), findsOneWidget);
     expect(find.text(AppStrings.evacuationPillShelter), findsWidgets);
 
@@ -123,6 +126,9 @@ void main() {
     await tester.tap(find.text(AppStrings.evacuationPillRoute));
     await tester.pump();
     expect(find.text(AppStrings.evacuationCardTitle), findsOneWidget);
+    expect(find.text('93 mnt'), findsOneWidget);
+    expect(find.text('6.9 km'), findsOneWidget);
+    expect(find.text('800 slot'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 90));
     expect(
       find.text(AppStrings.evacuationStartButton).hitTestable(),

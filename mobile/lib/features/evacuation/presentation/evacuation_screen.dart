@@ -6,15 +6,12 @@ import '../../../shared/widgets/basemap_layer.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
-import '../../../core/config.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/data/magma_map.dart';
-import '../../hazard/data/volcano_krb.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../hazard/presentation/hazard_pin.dart';
-import '../../hazard/presentation/hazard_details.dart';
 import '../../hazard/presentation/volcano_krb_display.dart';
 import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
@@ -22,6 +19,7 @@ import '../../../shared/widgets/map_compass.dart';
 import '../../../shared/widgets/device_location_layer.dart';
 import '../../../core/utils/format.dart';
 import '../data/evac_tracker.dart';
+import '../data/nav_session.dart';
 import 'route_advice_sheet.dart';
 import 'evacuation_navigation_screen.dart';
 import '../../../core/motion/motion.dart';
@@ -46,7 +44,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   EvacuationFilter _selectedFilter = EvacuationFilter.shelter;
   HazardLayerFilter _selectedHazardLayer = HazardLayerFilter.all;
   HazardPeriod _selectedHazardPeriod = HazardPeriod.all;
-  HazardSummary? _selectedHazard = AppData.instance.evacuationTarget;
+  HazardSummary _selectedHazard = AppData.instance.evacuationTarget;
   bool _userDismissed = false;
   bool _userPicked = false;
   bool _mapReady = false;
@@ -76,21 +74,15 @@ class _EvacuationScreenState extends State<EvacuationScreen>
     if (!mounted) return;
     setState(() {
       final data = AppData.instance;
-      if (!_userPicked && !_userDismissed) {
+      if (!_userPicked) {
         _selectedHazard = data.evacuationTarget;
         return;
       }
       final current = _selectedHazard;
-      if (current != null) {
-        _selectedHazard =
-            data.hazards.where((h) => h.name == current.name).firstOrNull ??
-            (data.evacuationTarget.name == current.name
-                ? data.evacuationTarget
-                : current);
-      }
-      if (_selectedHazard == null && !_userDismissed) {
-        _selectedHazard = data.evacuationTarget;
-      }
+      final target = data.evacuationTarget;
+      _selectedHazard =
+          data.hazards.where((h) => h.name == current.name).firstOrNull ??
+          (target.name == current.name ? target : current);
     });
     _showFirstFix();
   }
@@ -106,24 +98,20 @@ class _EvacuationScreenState extends State<EvacuationScreen>
       _userPicked = true;
       _userDismissed = false;
       _selectedHazard = hazard;
+      _selectedFilter = EvacuationFilter.safeDistance;
     });
     _camera.moveTo(hazard.center, 11.8);
   }
 
   void _dismissCard() {
-    if (_selectedHazard == null) return;
-    setState(() {
-      _selectedHazard = null;
-      _userDismissed = true;
-    });
+    setState(() => _userDismissed = true);
   }
 
   void _showFirstFix() {
     if (!_mapReady || !_centerOnFirstFix) return;
     final gps = AppData.instance.gpsPosition;
     final hazard = _selectedHazard;
-    final point =
-        gps ?? (hazard?.hasHazardData == true ? hazard!.center : null);
+    final point = gps ?? (hazard.hasHazardData ? hazard.center : null);
     if (point == null || (point == _lastAutoCenter && gps == null)) return;
     _lastAutoCenter = point;
     if (gps != null) _centerOnFirstFix = false;
@@ -135,16 +123,33 @@ class _EvacuationScreenState extends State<EvacuationScreen>
     _camera.zoomBy(delta, min: _minZoom, max: _maxZoom);
   }
 
-  void _startNavigation() {
+  void _selectFilter(EvacuationFilter filter) {
+    final changed = filter != _selectedFilter;
+    setState(() {
+      _selectedFilter = filter;
+      _userDismissed = false;
+    });
+    if (!changed || !_mapReady) return;
+    final data = AppData.instance;
+    if (filter == EvacuationFilter.safeDistance) {
+      final hazard = _selectedHazard;
+      if (hazard.hasHazardData && (_userPicked || !data.hasGpsFix)) {
+        _camera.moveTo(hazard.center, 11.8);
+      }
+      return;
+    }
+    final gps = data.gpsPosition;
+    if (gps != null) _camera.moveTo(gps, _initialZoom);
+  }
+
+  void _startNavigation(NavRoute route) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(
           name: EvacuationNavigationScreen.routeName,
         ),
-        builder: (_) => EvacuationNavigationScreen(
-          hazard: _selectedHazard,
-          trackOnOpen: true,
-        ),
+        builder: (_) =>
+            EvacuationNavigationScreen(route: route, trackOnOpen: true),
       ),
     );
   }
@@ -159,18 +164,64 @@ class _EvacuationScreenState extends State<EvacuationScreen>
     final selected = _selectedHazard;
     final data = AppData.instance;
     final gps = data.gpsPosition;
-    final distanceKm = selected == null || gps == null
+    final hazard = selected.hasHazardData ? selected : null;
+    final distanceKm = hazard == null || gps == null
         ? null
-        : _distanceToSelectedKm(selected, gps);
-    final nearby =
-        selected != null &&
-        distanceKm != null &&
-        (distanceKm <= data.nearestRadiusKm ||
-            distanceKm <= selected.safeRadiusKm);
-    final hasActiveEvac =
-        selected != null && selected.requiresEvacuation && nearby;
-    final canNavigate =
-        gps != null && (selected?.officialRoute.length ?? 0) >= 2;
+        : _distanceToSelectedKm(hazard, gps);
+    final showDistance = _selectedFilter == EvacuationFilter.safeDistance;
+    final showShelter = _selectedFilter == EvacuationFilter.shelter;
+    final plan = showDistance
+        ? null
+        : data.localEvacuationPlan(shelterOnly: showShelter);
+    final option = plan?.option;
+    final route = option != null && option.points.length >= 2
+        ? NavRoute.fromOption(option)
+        : null;
+    final card = showDistance
+        ? _SafeDistanceGpsCard(
+            hazard: hazard,
+            distanceKm: distanceKm,
+            userPosition: gps,
+            nationalUpdate:
+                hazard != null &&
+                !_userPicked &&
+                (distanceKm == null ||
+                    (distanceKm > data.nearestRadiusKm &&
+                        distanceKm > hazard.safeRadiusKm)),
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!showShelter && route != null) ...[
+                _EvacuationMetricsCard(
+                  timeValue: plan!.timeLabel,
+                  distanceValue: plan.distanceLabel,
+                  capacityValue: plan.capacityLabel,
+                ),
+                const SizedBox(height: 10),
+              ],
+              _EvacuationRouteCard(
+                title: showShelter
+                    ? AppStrings.evacuationShelterCardTitle
+                    : option?.destination.type == 'safe_point'
+                    ? AppStrings.evacuationTitle
+                    : AppStrings.evacuationCardTitle,
+                plan: plan,
+                status: gps == null
+                    ? AppStrings.tripNeedLocation
+                    : showShelter
+                    ? 'Belum ada data posko atau titik evakuasi di sekitar lokasi Anda.'
+                    : 'Rute dari lokasi Anda belum tersedia.',
+                showCapacity: showShelter,
+                actionLabel: route != null
+                    ? AppStrings.evacuationStartButton
+                    : AppStrings.routeButton,
+                onAction: route != null
+                    ? () => _startNavigation(route)
+                    : () => showRouteAdviceSheet(context),
+              ),
+            ],
+          );
 
     return Stack(
       children: [
@@ -178,8 +229,8 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           mapController: _mapController,
           options: MapOptions(
             interactionOptions: MapCompass.interactionsFor(context),
-            initialCenter: gps ?? selected?.center ?? AppConfig.indonesiaCenter,
-            initialZoom: gps != null || selected?.hasHazardData == true
+            initialCenter: gps ?? selected.center,
+            initialZoom: gps != null || selected.hasHazardData
                 ? _initialZoom
                 : _minZoom,
             minZoom: _minZoom,
@@ -195,23 +246,18 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           ),
           children: [
             const BasemapLayer(),
-            if (hasActiveEvac &&
-                _selectedFilter == EvacuationFilter.route &&
-                selected.officialRoute.isNotEmpty)
+            if (!showShelter && route != null)
               PolylineLayer(
                 polylines: [
                   Polyline(
-                    points: selected.officialRoute,
+                    points: route.points,
                     strokeWidth: 4.5,
                     color: AppColors.primaryBlue,
                   ),
                 ],
               ),
-            if ((hasActiveEvac &&
-                    _selectedFilter == EvacuationFilter.safeDistance) ||
-                (_userPicked && selected != null) ||
-                (selected != null && VolcanoKrb.sourceName(selected) != null))
-              HazardSelectionCircle(hazard: selected),
+            if (showDistance && hazard != null)
+              HazardSelectionCircle(hazard: hazard),
             MagmaMapLayer(
               filter: _selectedHazardLayer,
               period: _selectedHazardPeriod,
@@ -220,12 +266,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
             MarkerLayer(
               rotate: true,
               markers: [
-                for (final hazard in [
-                  ...visibleHazards,
-                  if (hasActiveEvac &&
-                      !visibleHazards.any((h) => h.name == selected.name))
-                    selected,
-                ])
+                for (final hazard in visibleHazards)
                   Marker(
                     point: hazard.center,
                     width: 64,
@@ -238,17 +279,15 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                         child: Pressable(
                           child: HazardPin(
                             hazard: hazard,
-                            selected: selected?.name == hazard.name,
+                            selected: selected.name == hazard.name,
                           ),
                         ),
                       ),
                     ),
                   ),
-                if (hasActiveEvac &&
-                    _selectedFilter != EvacuationFilter.safeDistance &&
-                    selected.shelterPoint != null)
+                if (plan != null)
                   Marker(
-                    point: selected.shelterPoint!,
+                    point: plan.point,
                     width: 38,
                     height: 38,
                     child: Container(
@@ -280,31 +319,32 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           top: topPadding + 10,
           left: 16,
           right: 16,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: Reveal.list([
-              _TopFilterPill(
-                label: AppStrings.evacuationPillRoute,
-                selected: _selectedFilter == EvacuationFilter.route,
-                onTap: () =>
-                    setState(() => _selectedFilter = EvacuationFilter.route),
+          child: Center(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: Reveal.list([
+                  _TopFilterPill(
+                    label: AppStrings.evacuationPillRoute,
+                    selected: _selectedFilter == EvacuationFilter.route,
+                    onTap: () => _selectFilter(EvacuationFilter.route),
+                  ),
+                  const SizedBox(width: 8),
+                  _TopFilterPill(
+                    label: AppStrings.evacuationPillSafeDistance,
+                    selected: _selectedFilter == EvacuationFilter.safeDistance,
+                    onTap: () => _selectFilter(EvacuationFilter.safeDistance),
+                  ),
+                  const SizedBox(width: 8),
+                  _TopFilterPill(
+                    label: AppStrings.evacuationPillShelter,
+                    selected: _selectedFilter == EvacuationFilter.shelter,
+                    onTap: () => _selectFilter(EvacuationFilter.shelter),
+                  ),
+                ]),
               ),
-              const SizedBox(width: 8),
-              _TopFilterPill(
-                label: AppStrings.evacuationPillSafeDistance,
-                selected: _selectedFilter == EvacuationFilter.safeDistance,
-                onTap: () => setState(
-                  () => _selectedFilter = EvacuationFilter.safeDistance,
-                ),
-              ),
-              const SizedBox(width: 8),
-              _TopFilterPill(
-                label: AppStrings.evacuationPillShelter,
-                selected: _selectedFilter == EvacuationFilter.shelter,
-                onTap: () =>
-                    setState(() => _selectedFilter = EvacuationFilter.shelter),
-              ),
-            ]),
+            ),
           ),
         ),
         Positioned(
@@ -404,59 +444,12 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           right: 16,
           bottom: 16,
           child: MapCardTransition(
-            child: selected == null
+            child: _userDismissed
                 ? null
                 : MapCardDrag(
-                    key: ValueKey((
-                      selected.name,
-                      selected.center,
-                      hasActiveEvac ? _selectedFilter : null,
-                    )),
+                    key: ValueKey((_selectedFilter, hazard?.name)),
                     onDismiss: _dismissCard,
-                    child: !hasActiveEvac
-                        ? _HazardInformationCard(
-                            hazard: selected,
-                            nationalUpdate: !_userPicked && !nearby,
-                          )
-                        : _selectedFilter == EvacuationFilter.safeDistance
-                        ? _SafeDistanceGpsCard(
-                            hazardName: selected.name,
-                            distanceKm: distanceKm,
-                            safeRadiusKm: selected.safeRadiusKm,
-                            userPosition: gps,
-                            onStartNavigation: canNavigate
-                                ? _startNavigation
-                                : null,
-                          )
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _EvacuationMetricsCard(
-                                timeValue: selected.evacTime ?? '-',
-                                distanceValue: selected.evacDistance ?? '-',
-                                capacityValue: selected.evacCapacity ?? '-',
-                              ),
-                              const SizedBox(height: 10),
-                              _EvacuationRouteCard(
-                                hazardName: selected.name,
-                                title:
-                                    _selectedFilter == EvacuationFilter.shelter
-                                    ? AppStrings.evacuationShelterCardTitle
-                                    : AppStrings.evacuationCardTitle,
-                                address:
-                                    selected.shelterAddress ??
-                                    'Belum ada titik evakuasi terverifikasi.',
-                                routeNote:
-                                    selected.routeNote ??
-                                    (gps == null
-                                        ? AppStrings.tripNeedLocation
-                                        : 'Ikuti arahan petugas setempat.'),
-                                onStartNavigation: canNavigate
-                                    ? _startNavigation
-                                    : null,
-                              ),
-                            ],
-                          ),
+                    child: card,
                   ),
           ),
         ),
@@ -617,18 +610,20 @@ class _EvacMetricSlot extends StatelessWidget {
 
 class _EvacuationRouteCard extends StatelessWidget {
   const _EvacuationRouteCard({
-    required this.hazardName,
     required this.title,
-    required this.address,
-    required this.routeNote,
-    required this.onStartNavigation,
+    required this.plan,
+    required this.status,
+    required this.showCapacity,
+    required this.actionLabel,
+    required this.onAction,
   });
 
   final String title;
-  final String hazardName;
-  final String address;
-  final String routeNote;
-  final VoidCallback? onStartNavigation;
+  final EvacPlan? plan;
+  final String status;
+  final bool showCapacity;
+  final String actionLabel;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -657,39 +652,28 @@ class _EvacuationRouteCard extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            hazardName,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
-          ),
           const SizedBox(height: 10),
           _RouteInfoRow(
             icon: Icons.location_on_outlined,
             iconColor: const Color(0xFFF59E0B),
-            text: address,
+            text: plan?.addressLabel ?? status,
           ),
-          const SizedBox(height: 8),
-          _RouteInfoRow(
-            icon: Icons.check_circle,
-            iconColor: const Color(0xFF22C55E),
-            text: routeNote,
-          ),
-          const SizedBox(height: 6),
-          const Padding(
-            padding: EdgeInsets.only(left: 26),
-            child: Text(
-              AppStrings.evacuationOfficialDisclaimer,
-              style: TextStyle(
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
-                color: AppColors.textMuted,
+          if (plan case final destination?) ...[
+            const SizedBox(height: 8),
+            if (showCapacity && destination.capacity > 0) ...[
+              _RouteInfoRow(
+                icon: Icons.people_outline,
+                iconColor: AppColors.primaryBlue,
+                text: 'Kapasitas ${destination.capacityLabel}',
               ),
+              const SizedBox(height: 8),
+            ],
+            _RouteInfoRow(
+              icon: Icons.info_outline,
+              iconColor: AppColors.primaryBlue,
+              text: destination.noteLabel,
             ),
-          ),
+          ],
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
@@ -701,14 +685,18 @@ class _EvacuationRouteCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(24),
                 ),
               ),
-              onPressed: onStartNavigation,
-              icon: const Icon(Icons.near_me, size: 18, color: Colors.white),
-              label: const Text(
-                AppStrings.evacuationStartButton,
-                style: TextStyle(
+              onPressed: onAction,
+              icon: Icon(
+                actionLabel == AppStrings.evacuationStartButton
+                    ? Icons.near_me
+                    : Icons.place_outlined,
+                size: 18,
+              ),
+              label: Text(
+                actionLabel,
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
                 ),
               ),
             ),
@@ -757,23 +745,23 @@ class _RouteInfoRow extends StatelessWidget {
 
 class _SafeDistanceGpsCard extends StatelessWidget {
   const _SafeDistanceGpsCard({
-    required this.hazardName,
+    required this.hazard,
     required this.distanceKm,
-    required this.safeRadiusKm,
     required this.userPosition,
-    required this.onStartNavigation,
+    required this.nationalUpdate,
   });
 
-  final String hazardName;
+  final HazardSummary? hazard;
+  final bool nationalUpdate;
   final double? distanceKm;
-  final double safeRadiusKm;
   final LatLng? userPosition;
-  final VoidCallback? onStartNavigation;
 
   @override
   Widget build(BuildContext context) {
+    final hazard = this.hazard;
     final distance = distanceKm;
     final gps = userPosition;
+    final safeRadiusKm = hazard?.safeRadiusKm ?? 0;
     final outsideRadius = distance != null && safeRadiusKm > 0
         ? distance >= safeRadiusKm
         : null;
@@ -792,7 +780,9 @@ class _SafeDistanceGpsCard extends StatelessWidget {
       null => (
         const Color(0xFFF1F5F9),
         AppColors.textSecondary,
-        gps == null
+        hazard == null
+            ? 'Data bahaya belum tersedia'
+            : gps == null
             ? AppStrings.tripNeedLocation
             : 'Radius bahaya belum diketahui',
       ),
@@ -823,16 +813,23 @@ class _SafeDistanceGpsCard extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            hazardName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
+          if (nationalUpdate)
+            const Text(
+              'Pembaruan nasional',
+              style: TextStyle(fontSize: 12, color: AppColors.primaryBlue),
             ),
-          ),
+          if (hazard != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              hazard.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -849,26 +846,30 @@ class _SafeDistanceGpsCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                distance == null ? '-' : '${distance.toStringAsFixed(1)} km',
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+          if (distance != null) ...[
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  '${distance.toStringAsFixed(1)} km',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Text(
-                'dari titik kejadian',
-                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-              ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                const Flexible(
+                  child: Text(
+                    'dari titik kejadian',
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 6),
           Text(
             safeRadiusKm > 0
@@ -897,121 +898,20 @@ class _SafeDistanceGpsCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Text(
-                  AppStrings.safeDistanceAutoGps,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
+                const Flexible(
+                  child: Text(
+                    AppStrings.safeDistanceAutoGps,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
             ),
           ],
-          if (outsideRadius == false && onStartNavigation != null) ...[
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primaryBlue,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: onStartNavigation,
-                icon: const Icon(Icons.near_me, size: 17, color: Colors.white),
-                label: const Text(
-                  AppStrings.evacuationStartButton,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _HazardInformationCard extends StatelessWidget {
-  const _HazardInformationCard({
-    required this.hazard,
-    required this.nationalUpdate,
-  });
-
-  final HazardSummary hazard;
-  final bool nationalUpdate;
-
-  @override
-  Widget build(BuildContext context) {
-    final area = hazard.hasHazardData ? hazardArea(hazard) : '';
-    final subtitle = [
-      if (area.isNotEmpty)
-        area
-      else if (hazard.regionLabel.isNotEmpty)
-        hazard.regionLabel,
-      if (hazard.timeValue != '-') hazard.timeValue,
-    ].join(' · ');
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (hazard.hasHazardData)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0F0FF),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                nationalUpdate ? 'Pembaruan nasional' : 'Informasi bahaya',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryBlue,
-                ),
-              ),
-            ),
-          if (hazard.hasHazardData) const SizedBox(height: 10),
-          Text(
-            hazard.name,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            [if (subtitle.isNotEmpty) subtitle, hazard.advisoryText].join('\n'),
-            maxLines: 5,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
-              height: 1.4,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          VolcanoKrbDisplay(hazard: hazard),
+          if (hazard != null) VolcanoKrbDisplay(hazard: hazard),
         ],
       ),
     );

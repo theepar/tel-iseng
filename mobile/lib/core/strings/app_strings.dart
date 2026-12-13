@@ -92,7 +92,7 @@ abstract final class AppStrings {
   static const String evacuationMetricDistanceLabel = 'Jarak Rute';
   static const String evacuationMetricCapacityLabel = 'Kapasitas';
   static const String evacuationCardTitle = 'Rute Menuju Posko';
-  static const String evacuationShelterCardTitle = 'Posko Evakuasi Terdekat';
+  static const String evacuationShelterCardTitle = 'Posko dan Titik Evakuasi';
   static const String evacuationOfficialDisclaimer =
       'Rute resmi - perhatikan kondisi jalan';
   static const String evacuationStartButton = 'Mulai Navigasi Evakuasi';
