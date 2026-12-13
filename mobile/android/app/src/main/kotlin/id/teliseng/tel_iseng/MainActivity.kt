@@ -2,6 +2,7 @@ package id.teliseng.tel_iseng
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import id.teliseng.tel_iseng.evac.EvacBridge
@@ -14,6 +15,7 @@ class MainActivity : FlutterActivity() {
     private val mapHeading by lazy { MapHeading(this) }
     private val sosBridge by lazy { SosBridge(this) }
     private val nearbyChat by lazy { NearbyChatBridge(this) }
+    private val navigationPip by lazy { NavigationPip(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         EvacBridge.handleIntent(intent)
@@ -23,6 +25,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         EvacBridge.attach(flutterEngine, applicationContext)
         nearbyChat.attach(flutterEngine.dartExecutor.binaryMessenger)
+        navigationPip.attach(flutterEngine.dartExecutor.binaryMessenger)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/map_heading")
             .setStreamHandler(mapHeading)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/sos")
@@ -100,9 +103,20 @@ class MainActivity : FlutterActivity() {
         super.onPause()
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        navigationPip.onUserLeaveHint()
+    }
+
+    override fun onPictureInPictureModeChanged(inPictureInPicture: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(inPictureInPicture, newConfig)
+        navigationPip.onModeChanged(inPictureInPicture)
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         EvacBridge.detach()
         nearbyChat.detach()
+        navigationPip.detach()
         mapHeading.onCancel(null)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/map_heading")
             .setStreamHandler(null)

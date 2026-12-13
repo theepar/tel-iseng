@@ -6,3 +6,4 @@ MEMORY.md
 # Dataset collector output
 tools/dataset/data/
 *.db
+.snapgent/

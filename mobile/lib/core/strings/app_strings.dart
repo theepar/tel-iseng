@@ -308,6 +308,17 @@ abstract final class AppStrings {
   static const String tripActiveTitle = 'Perjalanan aktif';
   static const String tripActiveButton = 'Perjalanan aktif';
   static const String tripStop = 'Berhenti';
+  static const String tripPip = 'Buka peta mini';
+  static const String tripPipUnavailable =
+      'Peta mini belum tersedia di perangkat ini.';
+  static const String tripEndTitle = 'Akhiri navigasi?';
+  static const String tripEnd = 'Akhiri navigasi';
+  static const String tripEnded = 'Navigasi selesai';
+  static const String tripStopFailed =
+      'Navigasi belum bisa dihentikan. Coba lagi.';
+  static const String tripReplaceTitle = 'Ganti rute yang sedang berjalan?';
+  static const String tripReplace = 'Ganti rute';
+  static const String tripDirectPreview = 'Mulai rute langsung?';
   static const String tripArrivedTitle = 'Anda sudah tiba';
   static const String tripArrivedBody =
       'Tetap di lokasi aman dan ikuti arahan petugas.';

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tel_iseng/core/models/models.dart';
+import 'package:tel_iseng/core/storage/local_store.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
 import 'package:tel_iseng/features/evacuation/data/evac_tracker.dart';
 import 'package:tel_iseng/features/evacuation/presentation/evac_trip_card.dart';
@@ -156,6 +158,34 @@ void main() {
       EvacStartResult.failed,
     );
   });
+
+  test(
+    'an active native trip restores its saved route after reopening',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await LocalStore.open();
+      tracker.attachStore(store);
+      final expected = option();
+      await tracker.start(
+        option: expected,
+        from: const LatLng(-7.63, 110.46),
+        mode: 'pedestrian',
+      );
+      final tripId = tracker.trip!.tripId;
+      tracker.dispose();
+
+      replies['state'] = {...stateEvent(), 'tripId': tripId};
+      tracker = EvacTracker(method: method, events: events, supported: true)
+        ..attachStore(store);
+      await tracker.init();
+      expect(tracker.route?.points, expected.points);
+      expect(tracker.active, isTrue);
+
+      expect(await tracker.stop(), isTrue);
+      expect(tracker.route, isNull);
+      expect(store.getMap('evac.active_route'), isNull);
+    },
+  );
 
   test('unsupported platforms never touch the channel', () async {
     calls.clear();

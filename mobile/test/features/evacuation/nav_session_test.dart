@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -33,6 +35,37 @@ const _route = NavRoute(
 );
 
 void main() {
+  test(
+    'ignores a pending preview reroute once live tracking takes over',
+    () async {
+      final at = ValueNotifier(const LatLng(-7.997, 115.0));
+      final pending = Completer<NavRoute?>();
+      NavRoute? tracked;
+      final session = NavSession(
+        route: _route,
+        source: at,
+        position: () => at.value,
+        tripRoute: () => tracked,
+        reroute: (_, _) => pending.future,
+      );
+      addTearDown(at.dispose);
+      addTearDown(session.dispose);
+      expect(session.rerouting, isTrue);
+
+      tracked = const NavRoute(
+        destId: 'barak',
+        points: [LatLng(-7.997, 115.0), LatLng(-7.999, 115.001)],
+      );
+      at.value = const LatLng(-7.9971, 115.0001);
+      expect(session.route, same(tracked));
+      expect(session.rerouting, isFalse);
+
+      pending.complete(_route);
+      await pending.future;
+      expect(session.route, same(tracked));
+    },
+  );
+
   test('follows the real position and reroutes only off the path', () async {
     final at = ValueNotifier<LatLng?>(const LatLng(-8.0, 115.0002));
     var reroutes = 0;

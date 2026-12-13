@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/models/models.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/storage/local_store.dart';
 import '../../posko/data/forum_service.dart';
 
 enum EvacStage { start, enRoute, half, near, arrived }
@@ -190,6 +191,7 @@ class EvacTracker extends ChangeNotifier {
   static final EvacTracker instance = EvacTracker();
 
   static const Duration rerouteCooldown = Duration(seconds: 60);
+  static const _savedRouteKey = 'evac.active_route';
 
   final MethodChannel _method;
   final EventChannel _events;
@@ -202,16 +204,57 @@ class EvacTracker extends ChangeNotifier {
   bool _rerouting = false;
   DateTime? _lastReroute;
   bool _initialized = false;
+  LocalStore? _store;
 
   EvacRerouter? rerouter;
+  Future<RouteAdvice> Function(LatLng from, EvacTripState trip)? directRerouter;
   void Function(EvacLaunch launch)? onLaunch;
 
   bool get supported => _supported;
   EvacTripState? get trip => _trip;
   RouteOption? get route =>
-      _trip != null && _route?.destination.id == _trip!.destId ? _route : null;
+      _trip != null &&
+          _route?.destination.id == _trip!.destId &&
+          _route?.destination.point == _trip!.destPoint
+      ? _route
+      : null;
   bool get active => _trip != null && !_trip!.arrived;
   String get lastError => _lastError;
+
+  void attachStore(LocalStore store) {
+    _store = store;
+    _restoreRoute();
+    if (_trip != null) notifyListeners();
+  }
+
+  void _restoreRoute() {
+    final trip = _trip;
+    if (trip == null || route != null) return;
+    final saved = _store?.getMap(_savedRouteKey);
+    final option = saved?['option'];
+    if (saved?['trip_id'] == trip.tripId && option is Map<String, dynamic>) {
+      _route = RouteOption.fromJson(option);
+    }
+  }
+
+  Future<void> _saveRoute() async {
+    final trip = _trip;
+    final option = route;
+    if (trip == null || option == null) return;
+    try {
+      await _store?.setJson(_savedRouteKey, {
+        'trip_id': trip.tripId,
+        'option': option.toJson(),
+      });
+    } on Exception catch (error) {
+      debugPrint('evac route save failed: $error');
+    }
+  }
+
+  void _clearRoute() {
+    _route = null;
+    unawaited(_store?.remove(_savedRouteKey));
+  }
 
   Future<void> init() async {
     if (!_supported || _initialized) return;
@@ -224,6 +267,7 @@ class EvacTracker extends ChangeNotifier {
       final state = await _method.invokeMapMethod<Object?, Object?>('state');
       if (state != null && state['running'] == true) {
         _trip = EvacTripState.fromMap(state);
+        _restoreRoute();
         notifyListeners();
       }
     } on PlatformException catch (e) {
@@ -305,6 +349,7 @@ class EvacTracker extends ChangeNotifier {
           remainingM: option.distanceM.toDouble(),
           etaS: option.durationS.toDouble(),
         );
+        await _saveRoute();
         notifyListeners();
       }
       return result;
@@ -316,16 +361,22 @@ class EvacTracker extends ChangeNotifier {
     }
   }
 
-  Future<void> stop() async {
-    if (!_supported) return;
-    _trip = null;
-    notifyListeners();
+  Future<bool> stop() async {
+    if (!_supported) return false;
+    final tripId = _trip?.tripId;
     try {
       await _method.invokeMethod<void>('stop');
+      if (_trip?.tripId == tripId) {
+        _trip = null;
+        _clearRoute();
+        notifyListeners();
+      }
+      return true;
     } on PlatformException catch (e) {
       debugPrint('evac stop: $e');
+      return false;
     } on MissingPluginException {
-      return;
+      return false;
     }
   }
 
@@ -338,6 +389,7 @@ class EvacTracker extends ChangeNotifier {
   void dismissArrived() {
     if (_trip?.arrived ?? false) {
       _trip = null;
+      _clearRoute();
       notifyListeners();
     }
   }
@@ -362,8 +414,10 @@ class EvacTracker extends ChangeNotifier {
         final next = EvacTripState.fromMap(raw, rerouting: _rerouting);
         if (running) {
           _trip = next;
+          _restoreRoute();
         } else if (!(_trip?.arrived ?? false)) {
           _trip = null;
+          _clearRoute();
         }
         notifyListeners();
       case 'arrived':
@@ -381,10 +435,12 @@ class EvacTracker extends ChangeNotifier {
         }
       case 'stopped':
         _trip = null;
+        _clearRoute();
         notifyListeners();
       case 'error':
         _lastError = '${raw['code'] ?? 'error'}';
         _trip = null;
+        _clearRoute();
         notifyListeners();
       case 'offRoute':
         final lat = raw['lat'];
@@ -399,8 +455,10 @@ class EvacTracker extends ChangeNotifier {
 
   Future<void> _reroute(LatLng from) async {
     final trip = _trip;
+    if (trip == null || trip.arrived || _rerouting) return;
+    final direct = trip.kind == 'target' ? directRerouter : null;
     final fn = rerouter;
-    if (trip == null || trip.arrived || fn == null || _rerouting) return;
+    if (direct == null && fn == null) return;
     final now = DateTime.now();
     final last = _lastReroute;
     if (last != null && now.difference(last) < rerouteCooldown) return;
@@ -409,7 +467,9 @@ class EvacTracker extends ChangeNotifier {
     _trip = trip.copyWith(rerouting: true);
     notifyListeners();
     try {
-      final advice = await fn(from, trip.mode);
+      final advice = await (direct == null
+          ? fn!(from, trip.mode)
+          : direct(from, trip));
       if (_trip?.tripId != trip.tripId) return;
       final all = [
         ...advice.options,
@@ -419,13 +479,16 @@ class EvacTracker extends ChangeNotifier {
       if (match.isEmpty) return;
       final option = match.first;
       final points = [from, ...option.points];
-      await _method.invokeMethod<bool>('updateRoute', {
+      final updated = await _method.invokeMethod<bool>('updateRoute', {
         'distanceM': option.distanceM.toDouble(),
         'durationS': option.durationS.toDouble(),
         'lats': [for (final p in points) p.latitude],
         'lngs': [for (final p in points) p.longitude],
       });
-      _route = option;
+      if (_trip?.tripId == trip.tripId && updated == true) {
+        _route = option;
+        await _saveRoute();
+      }
     } catch (e) {
       debugPrint(
         'evac reroute failed: '

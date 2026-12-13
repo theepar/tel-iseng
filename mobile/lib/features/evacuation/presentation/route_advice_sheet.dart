@@ -173,6 +173,9 @@ class _RouteAdviceSheetState extends State<RouteAdviceSheet> {
           unawaited(
             navigator.push(
               MaterialPageRoute<void>(
+                settings: const RouteSettings(
+                  name: EvacuationNavigationScreen.routeName,
+                ),
                 builder: (_) => EvacuationNavigationScreen(
                   route: NavRoute.fromOption(option, mode: _mode),
                 ),

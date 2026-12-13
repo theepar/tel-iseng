@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../../../shared/widgets/basemap_layer.dart';
@@ -85,10 +89,19 @@ Future<NavRoute?> _fetchRoute(NavRoute current, LatLng from) async {
 }
 
 class EvacuationNavigationScreen extends StatefulWidget {
-  const EvacuationNavigationScreen({super.key, this.hazard, this.route});
+  const EvacuationNavigationScreen({
+    super.key,
+    this.hazard,
+    this.route,
+    this.trackOnOpen = false,
+  });
+
+  static const routeName = '/evacuation/navigation';
+  static bool get showing => _EvacuationNavigationScreenState._visible;
 
   final HazardSummary? hazard;
   final NavRoute? route;
+  final bool trackOnOpen;
 
   @override
   State<EvacuationNavigationScreen> createState() =>
@@ -97,13 +110,25 @@ class EvacuationNavigationScreen extends StatefulWidget {
 
 class _EvacuationNavigationScreenState
     extends State<EvacuationNavigationScreen> {
+  static const _pipChannel = MethodChannel('tel_iseng/navigation_pip');
+  static _EvacuationNavigationScreenState? _pipOwner;
+  static bool get _visible {
+    final screen = _pipOwner;
+    return screen != null &&
+        screen.mounted &&
+        (screen._expandedMap ||
+            ModalRoute.of(screen.context)?.isCurrent == true);
+  }
+
+  final _tracker = EvacTracker.instance;
+  late final NavRoute _initialRoute = widget.route ?? _routeFor(widget.hazard);
   late final NavSession _session = NavSession(
-    route: widget.route ?? _routeFor(widget.hazard),
-    source: Listenable.merge([AppData.instance, EvacTracker.instance]),
-    position: () => AppData.instance.gpsPosition,
+    route: _initialRoute,
+    source: Listenable.merge([AppData.instance, _tracker]),
+    position: () => _matchingTrip?.position ?? AppData.instance.gpsPosition,
     tripRoute: () {
-      final trip = EvacTracker.instance.trip;
-      final option = EvacTracker.instance.route;
+      final trip = _matchingTrip;
+      final option = _tracker.route;
       return trip == null || option == null
           ? null
           : NavRoute.fromOption(option, mode: trip.mode);
@@ -111,13 +136,141 @@ class _EvacuationNavigationScreenState
     reroute: _fetchRoute,
   );
   final GlobalKey<_NavMapState> _map = GlobalKey<_NavMapState>();
+  final _inPip = ValueNotifier(false);
   bool _mapReady = false;
   bool _stageChecked = false;
+  bool _pipSupported = false;
+  bool? _pipEnabled;
+  bool _expandedMap = false;
+  bool _ending = false;
   Animation<double>? _routeAnimation;
+
+  EvacTripState? get _matchingTrip {
+    final trip = _tracker.trip;
+    final option = _initialRoute.option;
+    return trip != null &&
+            option != null &&
+            trip.destId == option.destination.id &&
+            trip.destPoint == option.destination.point
+        ? trip
+        : null;
+  }
+
+  bool get _live => _matchingTrip?.arrived == false;
+
+  bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_android) {
+      _pipOwner = this;
+      _pipChannel.setMethodCallHandler((call) async {
+        if (call.method == 'modeChanged' && mounted)
+          _inPip.value = call.arguments == true;
+      });
+      _tracker.addListener(_syncPip);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncPip();
+      if (widget.trackOnOpen) unawaited(_startTracking());
+    });
+  }
+
+  Future<void> _startTracking() async {
+    final option = _initialRoute.option;
+    final point = AppData.instance.gpsPosition;
+    if (!_tracker.supported || option == null || point == null || _live) return;
+    final previous = _tracker.active ? _tracker.trip : null;
+    if (previous != null) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text(AppStrings.tripReplaceTitle),
+          content: Text(previous.destName),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text(AppStrings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text(AppStrings.tripReplace),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || replace != true) {
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+    }
+    await AppData.instance.notifications.requestPermission();
+    if (!mounted) return;
+    final result = await _tracker.start(
+      option: option,
+      from: point,
+      mode: _initialRoute.mode,
+    );
+    if (!mounted || result == EvacStartResult.ok) return;
+    final message = result == EvacStartResult.noLocationPermission
+        ? AppStrings.tripNeedLocation
+        : AppStrings.tripStartFailed;
+    if (result != EvacStartResult.unsupported) {
+      ScaffoldMessenger.of(context)
+          .showNotice(SnackBar(content: Text(message)));
+    }
+  }
+
+  void _syncPip() {
+    if (!_android || _pipOwner != this || !mounted) return;
+    final enabled =
+        _live &&
+        _session.hasPath &&
+        (_expandedMap || ModalRoute.of(context)?.isCurrent == true);
+    if (enabled == _pipEnabled) return;
+    _pipEnabled = enabled;
+    unawaited(_configurePip(enabled));
+  }
+
+  Future<void> _configurePip(bool enabled) async {
+    try {
+      final flags = await _pipChannel.invokeMapMethod<String, bool>(
+        'configure',
+        {'enabled': enabled},
+      );
+      if (!mounted || _pipEnabled != enabled || _pipOwner != this) return;
+      _inPip.value = flags?['inPip'] == true;
+      setState(() => _pipSupported = flags?['supported'] == true);
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  Future<void> _enterPip() async {
+    var entered = false;
+    try {
+      entered = await _pipChannel.invokeMethod<bool>('enter') == true;
+    } on PlatformException {
+      entered = false;
+    } on MissingPluginException {
+      entered = false;
+    }
+    if (!entered && mounted)
+      ScaffoldMessenger.of(context).showNotice(
+        const SnackBar(content: Text(AppStrings.tripPipUnavailable)),
+      );
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_stageChecked)
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncPip());
     if (_stageChecked) return;
     _stageChecked = true;
     final animation = ModalRoute.of(context)?.animation;
@@ -140,12 +293,21 @@ class _EvacuationNavigationScreenState
 
   @override
   void dispose() {
+    _tracker.removeListener(_syncPip);
+    if (_pipOwner == this) {
+      _pipOwner = null;
+      _pipChannel.setMethodCallHandler(null);
+      unawaited(_configurePip(false));
+    }
+    _inPip.dispose();
     _routeAnimation?.removeStatusListener(_onRouteStatus);
     _session.dispose();
     super.dispose();
   }
 
-  void _markSafeAtShelter() {
+  Future<void> _markSafeAtShelter() async {
+    if (_live && !await _tracker.stop()) return;
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showNotice(
       const SnackBar(
         content: Text(AppStrings.activeNavMarkedSafeMsg),
@@ -155,23 +317,135 @@ class _EvacuationNavigationScreenState
     Navigator.of(context).pop();
   }
 
-  void _openExpandedMap() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => Scaffold(
-          body: _NavMap(
-            session: _session,
-            expanded: true,
-            topInset: MediaQuery.paddingOf(context).top,
-            onResize: () => Navigator.of(context).pop(),
+  Future<void> _endNavigation() async {
+    if (_ending) return;
+    _ending = true;
+    final end = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(AppStrings.tripEndTitle),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(AppStrings.cancel),
           ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(AppStrings.tripEnd),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (!mounted || end != true) return;
+      if (_live && !await _tracker.stop()) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showNotice(const SnackBar(content: Text(AppStrings.tripStopFailed)));
+        }
+        return;
+      }
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      _ending = false;
+    }
+  }
+
+  Future<void> _openExpandedMap() async {
+    _expandedMap = true;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ValueListenableBuilder(
+          valueListenable: _inPip,
+          builder: (context, mini, _) => mini
+              ? _buildMini()
+              : Scaffold(
+                  body: _NavMap(
+                    session: _session,
+                    expanded: true,
+                    topInset: MediaQuery.paddingOf(context).top,
+                    onResize: () => Navigator.of(context).pop(),
+                  ),
+                ),
         ),
       ),
     );
+    _expandedMap = false;
+    _syncPip();
   }
 
+  Widget _buildMini() => Scaffold(
+    backgroundColor: AppColors.surfaceWhite,
+    body: ListenableBuilder(
+      listenable: _session,
+      builder: (context, _) {
+        final next = _session.nextStep;
+        final step = next < 0 ? null : _session.route.steps[next];
+        final distance = step == null
+            ? _session.remainingM
+            : _session.toNextStepM;
+        final trip = _matchingTrip;
+        final (icon, instruction) = !_live
+            ? (Icons.flag, AppStrings.tripEnded)
+            : trip?.gpsOn == false || _session.at == null
+            ? (Icons.gps_not_fixed, AppStrings.activeNavWaitingGps)
+            : trip?.rerouting == true || _session.rerouting
+            ? (Icons.sync, AppStrings.tripRerouting)
+            : _session.offRoute
+            ? (Icons.wrong_location, AppStrings.activeNavOffRoute)
+            : (_stepIcon(step?.kind ?? ''), '${_meters(distance)} · ${step?.instruction ?? AppStrings.activeNavShowRoute}');
+        return Column(
+          children: [
+            Expanded(
+              child: _NavMap(
+                session: _session,
+                expanded: false,
+                compact: true,
+                onResize: () {},
+              ),
+            ),
+            Container(
+              height: 30,
+              color: const Color(0xFF0A1628),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      instruction,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _inPip,
+    builder: (context, mini, _) =>
+        mini && !_expandedMap ? _buildMini() : _buildFull(context),
+  );
+
+  Widget _buildFull(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F9),
       appBar: AppBar(
@@ -191,6 +465,19 @@ class _EvacuationNavigationScreenState
             color: AppColors.textPrimary,
           ),
         ),
+        actions: [
+          if (_pipSupported && _pipEnabled == true)
+            IconButton(
+              icon: const Icon(Icons.picture_in_picture_alt_outlined),
+              tooltip: AppStrings.tripPip,
+              onPressed: _enterPip,
+            ),
+          IconButton(
+            icon: const Icon(Icons.stop_circle_outlined),
+            tooltip: AppStrings.tripEnd,
+            onPressed: _endNavigation,
+          ),
+        ],
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, thickness: 1, color: AppColors.divider),
@@ -378,12 +665,14 @@ class _NavMap extends StatefulWidget {
     required this.expanded,
     required this.onResize,
     this.topInset = 0,
+    this.compact = false,
   });
 
   final NavSession session;
   final bool expanded;
   final VoidCallback onResize;
   final double topInset;
+  final bool compact;
 
   @override
   State<_NavMap> createState() => _NavMapState();
@@ -479,10 +768,15 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
         FlutterMap(
           mapController: _controller,
           options: MapOptions(
-            interactionOptions: MapCompass.interactionsFor(context),
-            initialCenter: points.firstOrNull ?? AppData.instance.userPosition,
-            initialZoom: 14,
-            initialCameraFit: points.length < 2
+            interactionOptions: widget.compact
+                ? const InteractionOptions(flags: InteractiveFlag.none)
+                : MapCompass.interactionsFor(context),
+            initialCenter:
+                (widget.compact ? session.at : null) ??
+                points.firstOrNull ??
+                AppData.instance.userPosition,
+            initialZoom: widget.compact ? _followZoom : 14,
+            initialCameraFit: points.length < 2 || widget.compact
                 ? null
                 : CameraFit.coordinates(
                     coordinates: points,
@@ -501,12 +795,13 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
             const DeviceLocationLayer(),
           ],
         ),
-        Positioned(
-          top: widget.topInset + 10,
-          left: 10,
-          right: 10,
-          child: _InstructionBanner(session: session),
-        ),
+        if (!widget.compact)
+          Positioned(
+            top: widget.topInset + 10,
+            left: 10,
+            right: 10,
+            child: _InstructionBanner(session: session),
+          ),
         Positioned(
           left: 10,
           bottom: 10,
@@ -516,48 +811,52 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
               color: Colors.white.withValues(alpha: 0.85),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: const BasemapAttribution(
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            child: BasemapAttribution(
+              style: TextStyle(
+                fontSize: widget.compact ? 7 : 12,
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
         ),
-        Positioned(
-          bottom: 10,
-          right: 10,
-          child: Column(
-            children: [
-              MapCompass(mapController: _controller),
-              const SizedBox(height: 6),
-              _MiniZoomButton(
-                icon: Icons.my_location,
-                semanticLabel: AppStrings.activeNavRecenter,
-                onPressed: _recenter,
-              ),
-              const SizedBox(height: 6),
-              _MiniZoomButton(
-                icon: Icons.add,
-                semanticLabel: AppStrings.zoomInLabel,
-                onPressed: () => _zoomBy(1),
-              ),
-              const SizedBox(height: 6),
-              _MiniZoomButton(
-                icon: Icons.remove,
-                semanticLabel: AppStrings.zoomOutLabel,
-                onPressed: () => _zoomBy(-1),
-              ),
-              const SizedBox(height: 6),
-              _MiniZoomButton(
-                icon: widget.expanded
-                    ? Icons.close_fullscreen_rounded
-                    : Icons.open_in_full_rounded,
-                semanticLabel: widget.expanded
-                    ? AppStrings.activeNavCollapseMap
-                    : AppStrings.activeNavExpandMap,
-                onPressed: widget.onResize,
-              ),
-            ],
+        if (!widget.compact)
+          Positioned(
+            bottom: 10,
+            right: 10,
+            child: Column(
+              children: [
+                MapCompass(mapController: _controller),
+                const SizedBox(height: 6),
+                _MiniZoomButton(
+                  icon: Icons.my_location,
+                  semanticLabel: AppStrings.activeNavRecenter,
+                  onPressed: _recenter,
+                ),
+                const SizedBox(height: 6),
+                _MiniZoomButton(
+                  icon: Icons.add,
+                  semanticLabel: AppStrings.zoomInLabel,
+                  onPressed: () => _zoomBy(1),
+                ),
+                const SizedBox(height: 6),
+                _MiniZoomButton(
+                  icon: Icons.remove,
+                  semanticLabel: AppStrings.zoomOutLabel,
+                  onPressed: () => _zoomBy(-1),
+                ),
+                const SizedBox(height: 6),
+                _MiniZoomButton(
+                  icon: widget.expanded
+                      ? Icons.close_fullscreen_rounded
+                      : Icons.open_in_full_rounded,
+                  semanticLabel: widget.expanded
+                      ? AppStrings.activeNavCollapseMap
+                      : AppStrings.activeNavExpandMap,
+                  onPressed: widget.onResize,
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

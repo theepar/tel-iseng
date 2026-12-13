@@ -207,6 +207,9 @@ class _Card extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
+                    settings: const RouteSettings(
+                      name: EvacuationNavigationScreen.routeName,
+                    ),
                     builder: (_) => EvacuationNavigationScreen(
                       route: NavRoute.fromOption(
                         tracker.route!,

@@ -180,6 +180,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     'sos.contacts',
     'sos.my_name',
     'sos.queue',
+    'evac.active_route',
   ];
 
   Future<AccountDeletion> deleteAccount({
@@ -1523,6 +1524,28 @@ class _EvacPlan {
       routePoints: route?.points ?? const [],
       distanceKm: route == null ? null : route.distanceM / 1000,
       minutes: route != null && route.estWalkMin > 0 ? route.estWalkMin : null,
+      option: route == null
+          ? null
+          : RouteOption(
+              rank: 1,
+              destination: RouteDestination(
+                id: shelter.id,
+                name: shelter.name,
+                type: shelter.type,
+                address: shelter.address,
+                point: shelter.point,
+                capacity: shelter.capacity,
+                needs: shelter.needs,
+                elevationM: null,
+                forumId: '',
+              ),
+              distanceM: route.distanceM,
+              durationS: route.estWalkMin * 60,
+              avoidsHazards: false,
+              reasons: const [],
+              warnings: const [],
+              points: route.points,
+            ),
       note: [
         if (shelter.description.toLowerCase().contains('belum diverifikasi'))
           'Titik usulan OpenStreetMap, belum diverifikasi petugas.',

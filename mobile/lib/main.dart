@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 
 import 'core/app_data.dart';
 import 'features/evacuation/data/evac_tracker.dart';
+import 'features/evacuation/data/nav_session.dart';
 import 'core/strings/app_strings.dart';
 import 'features/history/presentation/disaster_history_screen.dart';
 import 'features/evacuation/presentation/evacuation_screen.dart';
+import 'features/evacuation/presentation/evacuation_navigation_screen.dart';
 import 'features/home/presentation/home_screen.dart';
 import 'features/posko/presentation/posko_editor_screen.dart';
 import 'features/posko/presentation/posko_forum_screen.dart';
@@ -35,18 +37,19 @@ void main() {
 }
 
 Future<void> _initialize(Future<void> firstScreenVisible) async {
-  await Future.wait([
-    AppData.init(
-      firstScreenVisible: firstScreenVisible,
-      onStoreReady: (store) {
-        Motion.instance.load(store);
-        Accessibility.instance.load(store);
-      },
-    ),
-    _setupEvacTracker(),
-  ]);
+  await AppData.init(
+    firstScreenVisible: firstScreenVisible,
+    onStoreReady: (store) {
+      Motion.instance.load(store);
+      Accessibility.instance.load(store);
+      EvacTracker.instance.attachStore(store);
+    },
+  );
   EvacTracker.instance.rerouter = (from, mode) =>
       AppData.instance.routes.advice(from, mode: mode, limit: 5);
+  EvacTracker.instance.directRerouter = (from, trip) => AppData.instance.routes
+      .routeTo(from, trip.destPoint, name: trip.destName, mode: trip.mode);
+  await _setupEvacTracker();
 }
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -66,6 +69,26 @@ void _handleEvacLaunch(EvacLaunch launch) {
     return;
   }
   switch (launch.action) {
+    case 'open_trip':
+      final tracker = EvacTracker.instance;
+      final trip = tracker.trip;
+      final option = tracker.route;
+      if (EvacuationNavigationScreen.showing ||
+          trip == null ||
+          trip.arrived ||
+          option == null ||
+          trip.destId != launch.destId)
+        return;
+      navigator.push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(
+            name: EvacuationNavigationScreen.routeName,
+          ),
+          builder: (_) => EvacuationNavigationScreen(
+            route: NavRoute.fromOption(option, mode: trip.mode),
+          ),
+        ),
+      );
     case 'open_forum':
       if (launch.forumId.isEmpty) return;
       navigator.push(

@@ -15,22 +15,25 @@ class NavRoute {
     this.durationS = 0,
     this.mode = 'auto',
     this.target,
+    this.option,
   });
 
   factory NavRoute.fromOption(
     RouteOption option, {
     String mode = 'auto',
     LatLng? target,
-  }) =>
-      NavRoute(
-        points: option.points,
-        steps: option.steps,
-        destId: option.destination.id,
-        name: option.destination.name,
-        durationS: option.durationS,
-        mode: mode,
-        target: target,
-      );
+  }) => NavRoute(
+    points: option.points,
+    steps: option.steps,
+    destId: option.destination.id,
+    name: option.destination.name,
+    durationS: option.durationS,
+    mode: mode,
+    target:
+        target ??
+        (option.destination.type == 'target' ? option.destination.point : null),
+    option: option,
+  );
 
   final List<LatLng> points;
   final List<RouteStep> steps;
@@ -39,6 +42,7 @@ class NavRoute {
   final int durationS;
   final String mode;
   final LatLng? target;
+  final RouteOption? option;
 }
 
 List<double> cumulativeMeters(List<LatLng> points) {
@@ -116,7 +120,7 @@ class NavSession extends ChangeNotifier {
 
   NavRoute get route => _route;
   LatLng? get at => _at;
-  bool get rerouting => _rerouting;
+  bool get rerouting => _rerouting && _currentTripRoute() == null;
   bool get hasPath => _route.points.length >= 2;
   bool get offRoute => _at != null && hasPath && _offM > offRouteLimitM;
   double get totalM => _cumulative.isEmpty ? 0 : _cumulative.last;
@@ -164,14 +168,22 @@ class NavSession extends ChangeNotifier {
     _offM = found.offM;
   }
 
-  void _update() {
+  NavRoute? _currentTripRoute() {
     final trip = tripRoute?.call();
-    final followsTrip = trip != null && trip.destId == _route.destId;
-    if (followsTrip && !listEquals(trip.points, _route.points)) _use(trip);
+    return trip != null && trip.destId == _route.destId ? trip : null;
+  }
+
+  void _update() {
+    final trip = _currentTripRoute();
+    if (trip != null &&
+        (!identical(trip.option, _route.option) ||
+            !listEquals(trip.points, _route.points))) {
+      _use(trip);
+    }
     final at = _at = position();
     if (at != null) _locate(at);
     notifyListeners();
-    if (at != null && !followsTrip && (offRoute || _route.steps.isEmpty)) {
+    if (at != null && trip == null && (offRoute || _route.steps.isEmpty)) {
       unawaited(_reroute(at));
     }
   }
@@ -185,9 +197,14 @@ class NavSession extends ChangeNotifier {
     _lastReroute = now;
     _rerouting = true;
     notifyListeners();
+    final current = _route;
     try {
-      final next = await fn(_route, from);
-      if (_disposed) return;
+      final next = await fn(current, from);
+      if (_disposed ||
+          !identical(current, _route) ||
+          _currentTripRoute() != null) {
+        return;
+      }
       if (next != null && next.points.length >= 2) {
         _use(next);
         _locate(_at ?? from);

@@ -35,7 +35,6 @@ object EvacNotifier {
     const val OPEN_CREATE_POSKO = "create_posko"
     const val PROGRESS_MAX = 1000
     private const val BRAND_BLUE = 0xFF0084FF.toInt()
-    private const val PROMOTED_EXTRA = "android.requestPromotedOngoing"
 
     fun ensureChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -192,7 +191,7 @@ object EvacNotifier {
             )
         if (snap != null) builder.setSubText(stageLabel(ctx, snap.stage))
         chipText(ctx, snap)?.let { builder.setShortCriticalText(it) }
-        builder.extras.putBoolean(PROMOTED_EXTRA, true)
+        builder.setRequestPromotedOngoing(true)
         return builder.build()
     }
 

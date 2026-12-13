@@ -138,7 +138,13 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   void _startNavigation() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => EvacuationNavigationScreen(hazard: _selectedHazard),
+        settings: const RouteSettings(
+          name: EvacuationNavigationScreen.routeName,
+        ),
+        builder: (_) => EvacuationNavigationScreen(
+          hazard: _selectedHazard,
+          trackOnOpen: true,
+        ),
       ),
     );
   }

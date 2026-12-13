@@ -146,7 +146,15 @@ void main() {
     await tester.tap(find.bySemanticsLabel(AppStrings.activeNavCollapseMap));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byTooltip(AppStrings.tripEnd));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.tripEndTitle), findsOneWidget);
+    await tester.tap(find.text(AppStrings.cancel));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.activeNavTitle), findsOneWidget);
+    await tester.tap(find.byTooltip(AppStrings.tripEnd));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, AppStrings.tripEnd));
     await tester.pumpAndSettle();
 
     await tester.tap(

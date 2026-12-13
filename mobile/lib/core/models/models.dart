@@ -752,6 +752,19 @@ class RouteDestination {
   final double? elevationM;
   final String forumId;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'type': type,
+    'address': address,
+    'lat': point.latitude,
+    'lng': point.longitude,
+    'capacity': capacity,
+    'needs': needs,
+    'elevation_m': elevationM,
+    'forum_id': forumId,
+  };
+
   factory RouteDestination.fromJson(Map<String, dynamic> j) => RouteDestination(
     id: _s(j['id']),
     name: _s(j['name']),
@@ -779,6 +792,14 @@ class RouteStep {
   final String street;
   final int distanceM;
   final int index;
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind,
+    'instruction': instruction,
+    'street': street,
+    'distance_m': distanceM,
+    'index': index,
+  };
 
   factory RouteStep.fromJson(Map<String, dynamic> j) => RouteStep(
     kind: _s(j['kind']),
@@ -821,6 +842,23 @@ class RouteOption {
 
   List<String> get insights =>
       reasons.where((r) => !_restatesCard.hasMatch(r)).toList();
+
+  Map<String, dynamic> toJson() => {
+    'rank': rank,
+    'destination': destination.toJson(),
+    'distance_m': distanceM,
+    'duration_s': durationS,
+    'avoids_hazards': avoidsHazards,
+    'reasons': reasons,
+    'warnings': warnings,
+    'geometry': {
+      'type': 'LineString',
+      'coordinates': [
+        for (final point in points) [point.longitude, point.latitude],
+      ],
+    },
+    'steps': [for (final step in steps) step.toJson()],
+  };
 
   factory RouteOption.fromJson(Map<String, dynamic> j) {
     final coords =
