@@ -18,11 +18,13 @@ OfflineTiles create({
   required String apiBaseUrl,
   required LocalStore store,
   TilePolicy? policy,
+  String format = 'png',
 }) => IoOfflineTiles(
   regionSlug: regionSlug,
   apiBaseUrl: apiBaseUrl,
   store: store,
   policy: policy,
+  format: format,
 );
 
 class IoOfflineTiles extends OfflineTiles {
@@ -33,6 +35,7 @@ class IoOfflineTiles extends OfflineTiles {
     this.directory,
     http.Client? client,
     this.bundle,
+    this.format = 'png',
     TilePolicy? policy,
   }) : _client = client ?? http.Client(),
        _policy = policy ?? TilePolicy(store);
@@ -44,6 +47,7 @@ class IoOfflineTiles extends OfflineTiles {
   final TilePolicy _policy;
   String? directory;
   final AssetBundle? bundle;
+  final String format;
 
   static const int cacheBytes = 300 * 1024 * 1024;
   static const Duration _idleTimeout = Duration(seconds: 60);
@@ -98,7 +102,7 @@ class IoOfflineTiles extends OfflineTiles {
   }
 
   Future<void> _installBundled() async {
-    if (File(_file).existsSync()) return;
+    if (format != 'png' || File(_file).existsSync()) return;
     try {
       final data = await (bundle ?? rootBundle).load(
         'assets/tiles/$regionSlug.mbtiles',
@@ -127,11 +131,23 @@ class IoOfflineTiles extends OfflineTiles {
     try {
       final db = sqlite3.open(_file, mode: OpenMode.readOnly);
       _db = db;
-      final range = db.select(
-        'SELECT MIN(zoom_level) AS lo, MAX(zoom_level) AS hi FROM tiles',
-      );
-      _minZoom = (range.first['lo'] as int?) ?? 0;
-      _maxZoom = (range.first['hi'] as int?) ?? -1;
+      if (format == 'pbf') {
+        final metadata = {
+          for (final row in db.select('SELECT name, value FROM metadata'))
+            row['name']: row['value'],
+        };
+        if (metadata['format'] != format) {
+          throw FormatException('not a $format MBTiles file');
+        }
+        _minZoom = int.parse('${metadata['minzoom']}');
+        _maxZoom = int.parse('${metadata['maxzoom']}');
+      } else {
+        final range = db.select(
+          'SELECT MIN(zoom_level) AS lo, MAX(zoom_level) AS hi FROM tiles',
+        );
+        _minZoom = (range.first['lo'] as int?) ?? 0;
+        _maxZoom = (range.first['hi'] as int?) ?? -1;
+      }
       _installedBytes = file.lengthSync();
       _state = OfflineTilesState.ready;
       _revision++;
@@ -157,7 +173,14 @@ class IoOfflineTiles extends OfflineTiles {
       );
       if (rows.isEmpty) return null;
       final data = rows.first['tile_data'];
-      return data is Uint8List ? data : null;
+      if (data is! Uint8List) return null;
+      if (format == 'pbf' &&
+          data.length > 1 &&
+          data[0] == 0x1f &&
+          data[1] == 0x8b) {
+        return Uint8List.fromList(gzip.decode(data));
+      }
+      return data;
     } on Object catch (e) {
       debugPrint('offline tile read failed: $e');
       return null;
@@ -299,12 +322,14 @@ class IoOfflineTiles extends OfflineTiles {
     try {
       final db = sqlite3.open(path, mode: OpenMode.readOnly);
       try {
-        final format = db.select(
+        final metadata = db.select(
           "SELECT value FROM metadata WHERE name = 'format'",
         );
         final tile = db.select('SELECT 1 FROM tiles LIMIT 1');
-        if (tile.isEmpty || format.isEmpty || format.first['value'] != 'png') {
-          throw const FormatException('not a png MBTiles file');
+        if (tile.isEmpty ||
+            metadata.isEmpty ||
+            metadata.first['value'] != format) {
+          throw FormatException('not a $format MBTiles file');
         }
       } finally {
         db.close();

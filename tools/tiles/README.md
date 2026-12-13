@@ -1,7 +1,6 @@
-# tools/tiles - offline raster map tiles
+# tools/tiles - offline map tiles
 
-Builds per-region raster `.mbtiles` (PNG, z10-16) and the downloadable Indonesia basemap (z0-9) for the
-mobile client (any map library that reads MBTiles). Low RAM target: raster tiles, not vector.
+Builds Indonesia vector `.mbtiles` packs and the raster map used when the vector catalog is unavailable.
 
 ## Rules
 
@@ -149,3 +148,10 @@ python -I tools/tiles/build_mbtiles.py work/magelang-sleman/tiles-q -o out/magel
 The file lives outside the release on the server, in `~/.local/share/tel-iseng/tiles/magelang-sleman.mbtiles`. `scripts/deploy.ps1`
 links that folder into each new release as `data/tiles`, so a deploy keeps serving the same file. To replace the map, copy the new
 file over it and restart the service. Clients notice the change through `tiles_size_bytes` in the sync response.
+## Indonesia vector packs
+
+Use the completed Indonesia Planetiler archive with the OpenMapTiles schema and zooms 0–14. Run `python tools/tiles/split_vector_packs.py indonesia-z14.vector.mbtiles backend/data/tiles` to produce the optional downloads. Install the original archive as `backend/data/tiles/vector-indonesia-z14.mbtiles` and restart the API. The original archive serves individual tiles and is never offered as a phone download.
+
+`GET /tiles/vector.json` lists the published packs and their exact sizes. `GET /tiles/vector/{z}/{x}/{y}.pbf` serves XYZ tiles from the archive. Each listed MBTiles download supports byte ranges.
+
+The Indonesia overview covers zooms 0–9. The island-area packs add zooms 10–14. These packs use rectangular tile coverage, so nearby coasts and islands can overlap. The app streams tiles and caches viewed areas. Users can queue and remove standalone packs in Settings. The app resumes saved downloads after reconnection or relaunch.

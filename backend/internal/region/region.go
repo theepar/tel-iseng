@@ -100,6 +100,12 @@ func (s *Store) HasTiles(slug string) bool {
 	if slug == BasemapSlug {
 		return s.Basemap() != nil
 	}
+	for _, pack := range vectorPacks {
+		if slug == pack.slug {
+			info, err := os.Stat(s.TilesPath(slug))
+			return err == nil && info.Mode().IsRegular() && info.Size() > 0
+		}
+	}
 	p := s.regions[slug]
 	return p != nil && p.Region.TilesURL != ""
 }

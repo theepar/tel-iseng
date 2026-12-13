@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+
+import '../../../shared/widgets/basemap_layer.dart';
+
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
@@ -34,8 +37,6 @@ class EvacuationScreen extends StatefulWidget {
 
 class _EvacuationScreenState extends State<EvacuationScreen>
     with SingleTickerProviderStateMixin {
-  late final TileProvider _tileProvider = AppData.instance.tileProvider();
-
   final MapController _mapController = MapController();
   late final MapCameraAnimator _camera = MapCameraAnimator(
     _mapController,
@@ -187,12 +188,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
             onTap: (_, _) => _dismissCard(),
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'id.teliseng.tel_iseng',
-              tileProvider: _tileProvider,
-              reset: AppData.instance.tileRefreshes,
-            ),
+            const BasemapLayer(),
             if (hasActiveEvac &&
                 _selectedFilter == EvacuationFilter.route &&
                 selected.officialRoute.isNotEmpty)
@@ -314,8 +310,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
               color: Colors.white.withValues(alpha: 0.85),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Text(
-              AppStrings.osmAttribution,
+            child: const BasemapAttribution(
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),

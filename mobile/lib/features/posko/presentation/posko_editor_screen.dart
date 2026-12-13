@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+
+import '../../../shared/widgets/basemap_layer.dart';
+
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
@@ -36,7 +39,6 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
   final _capacity = TextEditingController();
   final _mapController = MapController();
   late final _camera = MapCameraAnimator(_mapController, this);
-  late final TileProvider _tileProvider = AppData.instance.tileProvider();
   LatLng? _point;
   bool _mapReady = false;
   _Zone _zone = _Zone.pickPoint;
@@ -415,12 +417,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
                 },
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'id.teliseng.tel_iseng',
-                  tileProvider: _tileProvider,
-                  reset: AppData.instance.tileRefreshes,
-                ),
+                const BasemapLayer(),
                 const DeviceLocationLayer(),
                 if (point != null)
                   MarkerLayer(
@@ -447,6 +444,17 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
               top: 10,
               right: 10,
               child: MapCompass(mapController: _mapController),
+            ),
+            const Positioned(
+              left: 8,
+              bottom: 8,
+              child: ColoredBox(
+                color: AppColors.surfaceWhite,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: BasemapAttribution(style: TextStyle(fontSize: 9)),
+                ),
+              ),
             ),
             Positioned(
               right: 10,

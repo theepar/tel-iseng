@@ -36,9 +36,11 @@ OfflineTiles createOfflineTiles({
   required String apiBaseUrl,
   required LocalStore store,
   TilePolicy? policy,
+  String format = 'png',
 }) => platform.create(
   regionSlug: regionSlug,
   apiBaseUrl: apiBaseUrl,
   store: store,
   policy: policy,
+  format: format,
 );

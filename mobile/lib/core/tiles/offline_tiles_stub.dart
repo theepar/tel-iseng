@@ -10,6 +10,7 @@ OfflineTiles create({
   required String apiBaseUrl,
   required LocalStore store,
   TilePolicy? policy,
+  String format = 'png',
 }) => _NetworkOnlyTiles();
 
 class _NetworkOnlyTiles extends OfflineTiles {

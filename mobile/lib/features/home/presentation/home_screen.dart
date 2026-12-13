@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+
+import '../../../shared/widgets/basemap_layer.dart';
+
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
@@ -38,8 +41,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
-  late final TileProvider _tileProvider = AppData.instance.tileProvider();
-
   final MapController _mapController = MapController();
   late final MapCameraAnimator _camera = MapCameraAnimator(
     _mapController,
@@ -325,12 +326,7 @@ class _HomeScreenState extends State<HomeScreen>
           mapController: _mapController,
           options: _options,
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'id.teliseng.tel_iseng',
-              tileProvider: _tileProvider,
-              reset: AppData.instance.tileRefreshes,
-            ),
+            const BasemapLayer(),
             if (selectedHazard != null)
               HazardSelectionCircle(hazard: selectedHazard),
             MagmaMapLayer(
@@ -390,8 +386,7 @@ class _HomeScreenState extends State<HomeScreen>
               color: Colors.white.withValues(alpha: 0.85),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Text(
-              AppStrings.osmAttribution,
+            child: const BasemapAttribution(
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),

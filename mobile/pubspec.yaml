@@ -29,6 +29,8 @@ dependencies:
   web_socket_channel: ^3.0.3
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
+  vector_map_tiles: 9.0.0-beta.13
+  vector_tile_renderer: 6.1.0
 
 dev_dependencies:
   flutter_test:

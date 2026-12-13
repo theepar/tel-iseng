@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+
+import '../../../shared/widgets/basemap_layer.dart';
+
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
@@ -611,8 +614,6 @@ class _DisasterEventMapScreen extends StatefulWidget {
 
 class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
     with SingleTickerProviderStateMixin {
-  late final TileProvider _tileProvider = AppData.instance.tileProvider();
-
   final MapController _mapController = MapController();
   late final _camera = MapCameraAnimator(_mapController, this);
   bool _cardVisible = true;
@@ -663,12 +664,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
               maxZoom: 18.0,
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'id.teliseng.tel_iseng',
-                tileProvider: _tileProvider,
-                reset: AppData.instance.tileRefreshes,
-              ),
+              const BasemapLayer(),
               if (_cardVisible) HazardSelectionCircle(hazard: widget.summary),
               MarkerLayer(
                 rotate: true,
@@ -731,8 +727,7 @@ class _DisasterEventMapScreenState extends State<_DisasterEventMapScreen>
                     color: Colors.white.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
-                    AppStrings.osmAttribution,
+                  child: const BasemapAttribution(
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,

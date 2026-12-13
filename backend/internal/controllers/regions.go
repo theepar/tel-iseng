@@ -123,6 +123,14 @@ func (c Regions) Tiles(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "internal", "")
 		return
 	}
+	if strings.HasPrefix(slug, "vector-") {
+		version := region.VectorVersion(fi)
+		if requested := r.URL.Query().Get("v"); requested != "" && requested != version {
+			httpx.Error(w, http.StatusNotFound, "vector_version_changed", "")
+			return
+		}
+		w.Header().Set("ETag", `"`+version+`"`)
+	}
 	w.Header().Set("Content-Type", "application/vnd.sqlite3")
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	http.ServeContent(w, r, slug+".mbtiles", fi.ModTime(), f)

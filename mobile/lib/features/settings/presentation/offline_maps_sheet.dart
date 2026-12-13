@@ -5,6 +5,7 @@ import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/tiles/offline_tiles.dart';
 import '../../../core/tiles/tile_policy.dart';
+import '../../../core/tiles/vector_maps.dart';
 
 Future<void> showOfflineMapsSheet(BuildContext context, AppData data) =>
     showModalBottomSheet<void>(
@@ -21,7 +22,7 @@ Future<void> showOfflineMapsSheet(BuildContext context, AppData data) =>
       builder: (context) => SafeArea(
         top: false,
         child: ListenableBuilder(
-          listenable: data,
+          listenable: Listenable.merge([data, data.vectorMaps]),
           builder: (context, _) => _OfflineMapsContents(data: data),
         ),
       ),
@@ -42,7 +43,12 @@ class _OfflineMapsContents extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final stored = data.baseTiles.installedBytes;
+    final maps = data.vectorMaps;
+    final packs = maps.packs.toList();
+    final hasVectorPacks = packs.isNotEmpty;
+    final stored = hasVectorPacks
+        ? packs.fold(0, (total, pack) => total + pack.tiles.installedBytes)
+        : data.baseTiles.installedBytes;
     final size = data.baseTilesSizeBytes;
     final downloading = data.baseTiles.state == OfflineTilesState.downloading;
     final canDownload = !downloading && _needsDownload(data.baseTiles, size);
@@ -83,24 +89,27 @@ class _OfflineMapsContents extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.divider),
-            borderRadius: BorderRadius.circular(18),
+        if (!hasVectorPacks)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.divider),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: _PackStatus(
+              title: 'Indonesia',
+              detail: 'Peta dasar · Zoom 0–9',
+              tiles: data.baseTiles,
+              size: size,
+            ),
           ),
-          child: _PackStatus(
-            title: 'Indonesia',
-            detail: 'Peta dasar · Zoom 0–9',
-            tiles: data.baseTiles,
-            size: size,
+        if (!hasVectorPacks) ...[
+          const SizedBox(height: 10),
+          const Text(
+            'Detail jalan dimuat saat online.',
+            style: TextStyle(color: AppColors.textSecondary),
           ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'Detail jalan dimuat saat online.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        if (size >= TilePolicy.largeBytes) ...[
+        ],
+        if (hasVectorPacks || size >= TilePolicy.largeBytes) ...[
           const SizedBox(height: 20),
           Text(
             'Jaringan unduhan',
@@ -145,7 +154,20 @@ class _OfflineMapsContents extends StatelessWidget {
             },
           ),
         ],
-        if (canDownload) ...[
+        if (hasVectorPacks) ...[
+          const SizedBox(height: 16),
+          if (!maps.canDownload)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text('Sambungkan internet untuk mengunduh paket.'),
+            ),
+          for (final pack in packs)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _VectorPackRow(maps: maps, pack: pack),
+            ),
+        ],
+        if (!hasVectorPacks && canDownload) ...[
           const SizedBox(height: 16),
           if (data.online)
             FilledButton.icon(
@@ -169,18 +191,104 @@ class _OfflineMapsContents extends StatelessWidget {
   }
 }
 
+enum _PackAction { prioritize, remove }
+
+class _VectorPackRow extends StatelessWidget {
+  const _VectorPackRow({required this.maps, required this.pack});
+
+  final VectorMaps maps;
+  final VectorPack pack;
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = pack.tiles;
+    final installed = tiles.installedBytes > 0;
+    final inProgress = maps.active(pack);
+    final position = maps.position(pack);
+    final allowCellular = tiles.hold == TileHold.needsChoice;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.divider),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _PackStatus(
+              title: pack.name,
+              detail:
+                  '${pack.minZoom == 0 ? 'Peta dasar' : 'Peta detail'} · Zoom ${pack.minZoom}–${pack.maxZoom}',
+              tiles: tiles,
+              size: pack.size,
+              queued: position > 0 && !inProgress ? position : null,
+            ),
+          ),
+          if (!installed &&
+              !inProgress &&
+              maps.canDownload &&
+              tiles.hold != TileHold.waitingForWifi)
+            IconButton(
+              tooltip: allowCellular
+                  ? 'Pakai data seluler'
+                  : (position > 0 ? 'Lanjutkan unduhan' : 'Unduh ${pack.name}'),
+              icon: Icon(
+                allowCellular
+                    ? Icons.sim_card_outlined
+                    : Icons.download_outlined,
+              ),
+              onPressed: () => allowCellular
+                  ? maps.approveCellular(pack)
+                  : maps.enqueue(pack),
+            ),
+          if (!inProgress &&
+              (installed ||
+                  position > 0 ||
+                  tiles.state == OfflineTilesState.paused))
+            PopupMenuButton<_PackAction>(
+              tooltip: 'Opsi paket ${pack.name}',
+              onSelected: (action) {
+                switch (action) {
+                  case _PackAction.prioritize:
+                    maps.prioritize(pack);
+                  case _PackAction.remove:
+                    maps.remove(pack);
+                }
+              },
+              itemBuilder: (_) => [
+                if (position > 1)
+                  const PopupMenuItem(
+                    value: _PackAction.prioritize,
+                    child: Text('Dahulukan unduhan'),
+                  ),
+                PopupMenuItem(
+                  value: _PackAction.remove,
+                  child: Text(
+                    installed ? 'Hapus paket offline' : 'Batalkan unduhan',
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(width: 6),
+        ],
+      ),
+    );
+  }
+}
+
 class _PackStatus extends StatelessWidget {
   const _PackStatus({
     required this.title,
     required this.detail,
     required this.tiles,
     required this.size,
+    this.queued,
   });
 
   final String title;
   final String detail;
   final OfflineTiles tiles;
   final int size;
+  final int? queued;
 
   @override
   Widget build(BuildContext context) {
@@ -204,6 +312,7 @@ class _PackStatus extends StatelessWidget {
         'Unduhan terjeda',
         Icons.pause_circle_outline,
       ),
+      _ when queued != null => ('Antrean $queued', Icons.schedule_outlined),
       _ => (
         size > 0 ? 'Belum diunduh' : 'Paket belum tersedia',
         Icons.cloud_download_outlined,

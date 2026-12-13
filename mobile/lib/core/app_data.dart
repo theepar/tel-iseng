@@ -33,6 +33,7 @@ import 'sync/sync_service.dart';
 import 'tiles/offline_tiles.dart';
 import 'tiles/stacked_tile_provider.dart';
 import 'tiles/tile_policy.dart';
+import 'tiles/vector_maps.dart';
 
 typedef _TilePacks = ({
   OfflineTiles region,
@@ -75,7 +76,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     required this.tilePolicy,
     required this.poskos,
     required this.routes,
-  });
+    bool vectorEnabled = true,
+  }) : vectorMaps = VectorMaps(store, api, tilePolicy, enabled: vectorEnabled);
 
   static late AppData instance;
   static bool _initialized = false;
@@ -92,6 +94,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   late final OfflineTiles tiles;
   late final OfflineTiles baseTiles;
   late final TilePolicy tilePolicy;
+  final VectorMaps vectorMaps;
   final _tileRefreshes = StreamController<void>.broadcast();
   late final PoskoService poskos;
   late final RouteService routes;
@@ -132,6 +135,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       tiles: packs.region,
       baseTiles: packs.base,
       tilePolicy: packs.policy,
+      vectorEnabled: false,
     );
     data._rebuild();
     return data;
@@ -288,6 +292,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       if (nowOnline == online) return;
       final cameBack = nowOnline && !online;
       online = nowOnline;
+      unawaited(vectorMaps.refresh(online));
       notifyListeners();
       if (cameBack) refresh();
     });
@@ -383,6 +388,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> refresh() async {
     if (_syncing) return;
     _syncing = true;
+    unawaited(vectorMaps.refresh(online));
     var notify = false;
     try {
       final wasOnline = online;
@@ -390,6 +396,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final result = await sync.sync();
       lastSyncError = result.error;
       if (result.error == null) online = true;
+      if (online != wasOnline) unawaited(vectorMaps.refresh(online));
       if (online != wasOnline || sync.statusAsOf != asOf) notify = true;
       if (result.changed || _hazards.isEmpty) {
         _rebuild();
@@ -469,6 +476,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     await tilePolicy.setNetwork(value);
     notifyListeners();
     unawaited(_ensureTiles());
+    unawaited(vectorMaps.retryQueue());
   }
 
   Future<void> downloadTilesNow() => _ensureTiles(force: true);
@@ -1486,6 +1494,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     location.removeListener(_onLocation);
     tiles.dispose();
     baseTiles.dispose();
+    vectorMaps.dispose();
     unawaited(_tileRefreshes.close());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

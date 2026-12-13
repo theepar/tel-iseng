@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+
+import '../../../shared/widgets/basemap_layer.dart';
+
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
@@ -386,7 +389,6 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
   static const double _maxZoom = 18.0;
   static const double _followZoom = 16.5;
 
-  late final TileProvider _tileProvider = AppData.instance.tileProvider();
   final MapController _controller = MapController();
   late final _camera = MapCameraAnimator(_controller, this);
   bool _follow = true;
@@ -489,12 +491,7 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
             },
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'id.teliseng.tel_iseng',
-              tileProvider: _tileProvider,
-              reset: AppData.instance.tileRefreshes,
-            ),
+            const BasemapLayer(),
             ..._routeLayersFor(points),
             const DeviceLocationLayer(),
           ],
@@ -514,8 +511,7 @@ class _NavMapState extends State<_NavMap> with SingleTickerProviderStateMixin {
               color: Colors.white.withValues(alpha: 0.85),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: const Text(
-              AppStrings.osmAttribution,
+            child: const BasemapAttribution(
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),

@@ -75,6 +75,7 @@ func New(d Deps) http.Handler {
 	}
 	pointsAPI := controllers.Points{Index: d.Points, TrustProxy: d.TrustProxy, IPLimit: ratelimit.New(RouteAdvicePerIPPerMinute, time.Minute)}
 	regions := controllers.Regions{Store: d.Regions, Sites: sites, Log: d.Log}
+	vector := controllers.NewVectorMaps(d.Regions, d.Log)
 	magmaAPI := controllers.Magma{Service: d.Magma, Log: d.Log}
 	alertAPI := controllers.Alerts{Store: d.Alerts}
 	closureStore := closures.NewStore(d.DB, d.Regions)
@@ -137,6 +138,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/pack/{slug}", regions.Pack)
 	mux.HandleFunc("GET /api/regions/{slug}/sync", syncAPI.Show)
 	mux.HandleFunc("GET /tiles/{file}", regions.Tiles)
+	mux.HandleFunc("GET /tiles/vector.json", vector.Catalog)
+	mux.HandleFunc("GET /tiles/vector/{z}/{x}/{file}", vector.Tile)
 
 	mux.HandleFunc("GET /api/magma/status", magmaAPI.Status)
 	mux.HandleFunc("GET /api/magma/map", magmaAPI.Map)
