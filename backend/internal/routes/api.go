@@ -15,9 +15,11 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
 	"github.com/theepar/tel-iseng/backend/internal/controllers"
+	"github.com/theepar/tel-iseng/backend/internal/dangerzone"
 	"github.com/theepar/tel-iseng/backend/internal/forum"
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
+	"github.com/theepar/tel-iseng/backend/internal/national"
 	"github.com/theepar/tel-iseng/backend/internal/ratelimit"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/routing"
@@ -60,10 +62,18 @@ type Deps struct {
 	TrustProxy          httpx.Proxies
 	SocketsPerIP        int
 	Version             string
+	Points              *national.Index
 }
 
 func New(d Deps) http.Handler {
 	sites := community.NewStore(d.DB, d.Regions)
+	zones := dangerzone.FromMagma(d.Magma)
+	sites.Zones = zones
+	if d.Route != nil {
+		d.Route.Zones = zones
+		d.Route.Points = d.Points
+	}
+	pointsAPI := controllers.Points{Index: d.Points, TrustProxy: d.TrustProxy, IPLimit: ratelimit.New(RouteAdvicePerIPPerMinute, time.Minute)}
 	regions := controllers.Regions{Store: d.Regions, Sites: sites, Log: d.Log}
 	magmaAPI := controllers.Magma{Service: d.Magma, Log: d.Log}
 	alertAPI := controllers.Alerts{Store: d.Alerts}
@@ -156,6 +166,7 @@ func New(d Deps) http.Handler {
 	signed("POST /api/regions/{slug}/closures/{closure}/votes", closureAPI.Vote)
 
 	mux.HandleFunc("GET /api/regions/{slug}/route-advice", routeAPI.Advice)
+	mux.HandleFunc("GET /api/evac-points", pointsAPI.Near)
 	mux.HandleFunc("GET /api/regions/{slug}/forums", forumAPI.Index)
 	mux.HandleFunc("GET /api/forums/{id}/messages", forumAPI.Messages)
 	mux.HandleFunc("GET /api/forums/{id}/ws", forumAPI.Socket)

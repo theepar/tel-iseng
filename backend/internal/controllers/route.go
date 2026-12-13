@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/theepar/tel-iseng/backend/internal/httpx"
@@ -81,11 +82,27 @@ func (c Routes) Advice(w http.ResponseWriter, r *http.Request) {
 		}
 		heading = &norm
 	}
+	var target *routing.Point
+	if raw := q.Get("to"); raw != "" {
+		a, b, ok := strings.Cut(raw, ",")
+		toLat, errA := strconv.ParseFloat(a, 64)
+		toLng, errB := strconv.ParseFloat(b, 64)
+		if !ok || errA != nil || errB != nil || math.Abs(toLat) > 90 || math.Abs(toLng) > 180 || math.IsNaN(toLat+toLng) {
+			httpx.Error(w, http.StatusBadRequest, "bad_location", "")
+			return
+		}
+		target = &routing.Point{Lat: toLat, Lng: toLng}
+	}
+	name := []rune(q.Get("name"))
+	if len(name) > 100 {
+		name = name[:100]
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
 	advice, err := c.Advisor.Advise(ctx, r.PathValue("slug"), routing.Input{
 		Origin: routing.Point{Lat: lat, Lng: lng}, Mode: mode, Limit: limit,
 		People: people, Needs: needs, Heading: heading,
+		Target: target, TargetName: string(name),
 	})
 	switch {
 	case errors.Is(err, routing.ErrRegionNotFound):

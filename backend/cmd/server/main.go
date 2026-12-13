@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/theepar/tel-iseng/backend/internal/config"
 	"github.com/theepar/tel-iseng/backend/internal/fcm"
 	"github.com/theepar/tel-iseng/backend/internal/magma"
+	"github.com/theepar/tel-iseng/backend/internal/national"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 	"github.com/theepar/tel-iseng/backend/internal/routes"
 	"github.com/theepar/tel-iseng/backend/internal/routing"
@@ -114,6 +116,11 @@ func serve(log *slog.Logger) error {
 		log.Warn("VALHALLA_URL not set: /api/regions/{slug}/route-advice disabled")
 	}
 
+	points, err := national.Load(filepath.Join(cfg.DataDir, "national", "evac_points.json.gz"))
+	if err != nil {
+		log.Warn("national evacuation points unavailable", "err", err)
+	}
+
 	handler := routes.New(routes.Deps{
 		DB:                  db,
 		Log:                 log,
@@ -122,6 +129,7 @@ func serve(log *slog.Logger) error {
 		Magma:               agg,
 		Alerts:              alertStore,
 		Route:               advisor,
+		Points:              points,
 		MagmaAllowedDevices: cfg.MagmaAllowedDevices,
 		TrustProxy:          cfg.TrustProxy,
 		Version:             version,

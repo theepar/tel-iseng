@@ -3596,8 +3596,27 @@
           "Wilayah"
         ],
         "summary": "Saran rute ke posko atau titik aman",
-        "description": "Menghitung rute dari posisi pengguna ke posko terdekat yang aktif. Rute menghindari zona bahaya (KRB III, lahar, longsor, tsunami) dan jalan yang dilaporkan tertutup, memakai mesin rute Valhalla. Posko didahulukan, lalu titik pengungsian dan titik kumpul. Tempat yang lebih tinggi sedikit lebih disukai bila perjalanannya sama.\n\nParameter `people`, `needs`, dan `heading` bersifat opsional dan hanya mengubah urutan serta peringatan. `people` (jumlah orang dalam rombongan) menambah penalti bila kapasitas posko yang diketahui lebih kecil. `needs` (kebutuhan fasilitas) menambah penalti bagi tujuan yang daftar fasilitasnya tidak memuat fasilitas itu. Daftar yang kosong dianggap belum diketahui dan tidak dihukum. `heading` (arah jalan) menambah penalti kecil bagi tujuan yang ada di belakang arah jalanmu dan memunculkan peringatan bila arah itu menuju zona bahaya dalam 3 km. Profil kebutuhan hanya disimpan di HP dan dikirim per permintaan. Server tidak menyimpan dan tidak mencatat posisi, jumlah orang, kebutuhan, atau arah. Tanpa ketiganya, hasilnya sama seperti sebelumnya.\n\nBila tidak ada posko yang bisa dituju, `suggest_posko` berisi titik aman terdekat di luar zona bahaya, dan titik itu juga jadi opsi bila tidak ada tujuan lain. Aplikasi bisa menawarkan membuat posko di sana lewat `POST /api/regions/{slug}/poskos`.\n\nBila posisimu sudah di dalam zona bahaya dan tidak ada posko yang bisa dituju, `exit_first` bernilai true dan opsi pertama adalah titik keluar (`destination.id` `exit-point`, tipe `safe_point`): keluar dari zona bahaya dulu, cari posko setelah aman.\n\nPenjelasan dibuat dari aturan tetap, tanpa AI. Saran ini tidak mengubah atau memprediksi status gunung api. Status resmi tetap dari MAGMA/PVMBG.\n\nPublik, tanpa tanda tangan.\n\n**Batas:** 20 per menit per IP.",
+        "description": "Menghitung rute dari posisi pengguna mana saja di Indonesia ke posko atau titik evakuasi terdekat, atau ke tujuan `to`. Radius gunung api berstatus Waspada ke atas dari MAGMA ikut dihindari. Rute menghindari zona bahaya (KRB III, lahar, longsor, tsunami) dan jalan yang dilaporkan tertutup, memakai mesin rute Valhalla. Posko didahulukan, lalu titik pengungsian dan titik kumpul. Tempat yang lebih tinggi sedikit lebih disukai bila perjalanannya sama.\n\nParameter `people`, `needs`, dan `heading` bersifat opsional dan hanya mengubah urutan serta peringatan. `people` (jumlah orang dalam rombongan) menambah penalti bila kapasitas posko yang diketahui lebih kecil. `needs` (kebutuhan fasilitas) menambah penalti bagi tujuan yang daftar fasilitasnya tidak memuat fasilitas itu. Daftar yang kosong dianggap belum diketahui dan tidak dihukum. `heading` (arah jalan) menambah penalti kecil bagi tujuan yang ada di belakang arah jalanmu dan memunculkan peringatan bila arah itu menuju zona bahaya dalam 3 km. Profil kebutuhan hanya disimpan di HP dan dikirim per permintaan. Server tidak menyimpan dan tidak mencatat posisi, jumlah orang, kebutuhan, atau arah. Tanpa ketiganya, hasilnya sama seperti sebelumnya.\n\nBila tidak ada posko yang bisa dituju, `suggest_posko` berisi titik aman terdekat di luar zona bahaya, dan titik itu juga jadi opsi bila tidak ada tujuan lain. Aplikasi bisa menawarkan membuat posko di sana lewat `POST /api/regions/{slug}/poskos`.\n\nBila posisimu sudah di dalam zona bahaya dan tidak ada posko yang bisa dituju, `exit_first` bernilai true dan opsi pertama adalah titik keluar (`destination.id` `exit-point`, tipe `safe_point`): keluar dari zona bahaya dulu, cari posko setelah aman.\n\nPenjelasan dibuat dari aturan tetap, tanpa AI. Saran ini tidak mengubah atau memprediksi status gunung api. Status resmi tetap dari MAGMA/PVMBG.\n\nPublik, tanpa tanda tangan.\n\n**Batas:** 20 per menit per IP.",
         "parameters": [
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tujuan `lat,lng` di mana saja di Indonesia. Bila diisi, hasilnya rute langsung ke titik itu."
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Nama tujuan untuk `to`."
+          },
           {
             "name": "slug",
             "in": "path",
@@ -3928,6 +3947,100 @@
           }
         },
         "operationId": "get_api_regions_slug_route_advice"
+      }
+    },
+    "/api/evac-points": {
+      "get": {
+        "tags": [
+          "Wilayah"
+        ],
+        "summary": "Titik evakuasi se-Indonesia",
+        "description": "Titik kumpul usulan di sekitar posisi, dari data OpenStreetMap (ODbL). Belum diverifikasi petugas. Daftar kosong bila tidak ada titik dalam radius itu.\n\nPublik, tanpa tanda tangan.\n\n**Batas:** 20 per menit per IP.",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            },
+            "description": "Lintang.",
+            "example": -6.2
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            },
+            "description": "Bujur.",
+            "example": 106.82
+          },
+          {
+            "name": "radius_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 50,
+              "default": 15
+            },
+            "description": "Radius pencarian."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 60
+            },
+            "description": "Jumlah titik."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Titik terdekat lebih dulu.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PackShelter"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Terlalu banyak permintaan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/forums/{id}/ws": {

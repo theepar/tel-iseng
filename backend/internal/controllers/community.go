@@ -58,7 +58,7 @@ func (c Community) HazardCheck(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "bad_location", "")
 		return
 	}
-	hits, err := c.Store.HazardCheck(r.PathValue("slug"), lat, lng)
+	hits, err := c.Store.HazardCheck(r.Context(), r.PathValue("slug"), lat, lng)
 	if err != nil {
 		writeCommunityError(w, c.Log, err)
 		return

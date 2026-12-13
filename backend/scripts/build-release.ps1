@@ -42,6 +42,11 @@ try {
         }
     }
 
+    $nationalData = Join-Path $backendDir 'data/national'
+    if (Test-Path -LiteralPath $nationalData) {
+        Copy-Item -LiteralPath $nationalData -Destination (Join-Path $stage 'data/national') -Recurse
+    }
+
     $stagedArchive = Join-Path $stage $archiveName
     tar -czf $stagedArchive -C $stage server data
     if ($LASTEXITCODE -ne 0) { throw 'Release archive failed.' }

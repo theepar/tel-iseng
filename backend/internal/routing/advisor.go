@@ -12,9 +12,11 @@ import (
 
 	"github.com/theepar/tel-iseng/backend/internal/closures"
 	"github.com/theepar/tel-iseng/backend/internal/community"
+	"github.com/theepar/tel-iseng/backend/internal/dangerzone"
 	"github.com/theepar/tel-iseng/backend/internal/forum"
 	"github.com/theepar/tel-iseng/backend/internal/geo"
 	"github.com/theepar/tel-iseng/backend/internal/hazard"
+	"github.com/theepar/tel-iseng/backend/internal/national"
 	"github.com/theepar/tel-iseng/backend/internal/region"
 )
 
@@ -23,6 +25,17 @@ const (
 	NearOthers   = 4
 	MaxLimit     = 5
 	DefaultLimit = 3
+
+	TargetID = "target"
+
+	zoneReachKm       = 60.0
+	closureReachDeg   = 0.5
+	pointReachKm      = 30.0
+	nationalPoints    = 40
+	candidateReachM   = 50000.0
+	outsideWarning    = "Di daerah ini hanya radius gunung api dari MAGMA yang dihindari. Peta zona bahaya rinci belum tersedia."
+	targetInDanger    = "Tujuan berada di dalam zona bahaya. Ikuti arahan petugas."
+	targetDefaultName = "Tujuan"
 
 	hazardPenaltyMin   = 120.0
 	assemblyPenaltyMin = 3.0
@@ -87,6 +100,8 @@ type Advisor struct {
 	slots    chan struct{}
 
 	Ranker *Ranker
+	Zones  dangerzone.Source
+	Points *national.Index
 }
 
 func NewAdvisor(sites *community.Store, cl *closures.Store, client *Client) *Advisor {
@@ -154,6 +169,9 @@ type Input struct {
 	People  int
 	Needs   []string
 	Heading *float64
+	Target  *Point
+
+	TargetName string
 }
 
 type candidate struct {
@@ -195,9 +213,13 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 	if err != nil {
 		return nil, err
 	}
-	if pack.Region == nil || !geo.InBBox(pack.Region.BBox, origin.Lat, origin.Lng) {
+	if pack.Region == nil || !geo.InIndonesia(origin.Lat, origin.Lng) {
 		return nil, ErrOutOfRegion
 	}
+	if in.Target != nil && !geo.InIndonesia(in.Target.Lat, in.Target.Lng) {
+		return nil, ErrOutOfRegion
+	}
+	local := geo.InBBox(pack.Region.BBox, origin.Lat, origin.Lng)
 
 	select {
 	case a.slots <- struct{}{}:
@@ -206,14 +228,22 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 		return nil, ErrBusy
 	}
 
-	hazards := hazard.Rings(pack.HazardZones, hazard.RouteKinds)
+	var live []region.HazardZone
+	if a.Zones != nil {
+		live = a.Zones(ctx)
+	}
+	zones := dangerzone.Near(slices.Concat(pack.HazardZones, live), origin.Lat, origin.Lng, zoneReachKm)
+	hazards := hazard.Rings(zones, hazard.RouteKinds)
 	var blocked []Ring
 	if a.closures != nil {
-		live, err := a.closures.ActiveIn(ctx, pack.Region.BBox)
+		reports, err := a.closures.ActiveIn(ctx, [4]float64{
+			origin.Lng - closureReachDeg, origin.Lat - closureReachDeg,
+			origin.Lng + closureReachDeg, origin.Lat + closureReachDeg,
+		})
 		if err != nil {
 			return nil, err
 		}
-		for _, c := range live {
+		for _, c := range reports {
 			blocked = append(blocked, hazard.ClosureRing(c.Lat, c.Lng))
 		}
 	}
@@ -224,7 +254,9 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 		Options: []Option{}, Warnings: []string{}, Disclaimer: Disclaimer,
 		Avoided: Avoided{HazardZones: len(hazards), Closures: len(blocked)},
 	}
-	if len(pack.HazardZones) == 0 {
+	if !local {
+		advice.Warnings = append(advice.Warnings, outsideWarning)
+	} else if len(pack.HazardZones) == 0 {
 		advice.Warnings = append(advice.Warnings, "Peta zona bahaya belum tersedia. Periksa arahan resmi sebelum memilih rute.")
 	}
 	inDanger := hazard.InAny(hazards, origin.Lat, origin.Lng)
@@ -238,7 +270,26 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 		}
 	}
 
-	cands := nearestCandidates(pack.Shelters, hazards, origin)
+	var cands []*candidate
+	if in.Target != nil {
+		name := strings.TrimSpace(in.TargetName)
+		if name == "" {
+			name = targetDefaultName
+		}
+		cands = []*candidate{{
+			shelter: region.Shelter{ID: TargetID, Name: name, Type: TargetID, Lat: in.Target.Lat, Lng: in.Target.Lng, Facilities: []string{}, Active: true},
+			crow:    geo.Haversine(origin.Lat, origin.Lng, in.Target.Lat, in.Target.Lng),
+		}}
+		if hazard.InAny(hazards, in.Target.Lat, in.Target.Lng) {
+			advice.Warnings = append(advice.Warnings, targetInDanger)
+		}
+	} else {
+		shelters := pack.Shelters
+		if !local {
+			shelters = slices.Concat(shelters, a.Points.Near(origin.Lat, origin.Lng, pointReachKm, nationalPoints))
+		}
+		cands = nearestCandidates(shelters, hazards, origin)
+	}
 	var reachable []*candidate
 	if len(cands) > 0 {
 		targets := make([]Point, len(cands))
@@ -293,20 +344,20 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 		advice.Warnings = append(advice.Warnings, "Tidak ada rute jalan yang ditemukan ke posko atau titik kumpul terdekat.")
 	}
 
-	hasPosko := false
+	hasPosko := in.Target != nil
 	for _, o := range advice.Options {
 		if o.Destination.Type == "posko" {
 			hasPosko = true
 		}
 	}
 	if !hasPosko {
-		suggestion, err := a.safePoint(ctx, slug, pack.Region.BBox, pack.HazardZones, origin, mode, exclude, advice.Origin.ElevationM)
+		suggestion, err := a.safePoint(ctx, slug, geo.Indonesia, zones, origin, mode, exclude, advice.Origin.ElevationM)
 		if err != nil {
 			return nil, err
 		}
 		var exit *Option
 		if inDanger {
-			if exit, err = a.exitPoint(ctx, slug, pack.Region.BBox, pack.HazardZones, origin, mode, blocked, advice.Origin.ElevationM); err != nil {
+			if exit, err = a.exitPoint(ctx, slug, geo.Indonesia, zones, origin, mode, blocked, advice.Origin.ElevationM); err != nil {
 				return nil, err
 			}
 		}
@@ -365,6 +416,9 @@ func nearestCandidates(shelters []region.Shelter, hazards []Ring, origin Point) 
 			continue
 		}
 		c := &candidate{shelter: s, crow: geo.Haversine(origin.Lat, origin.Lng, s.Lat, s.Lng)}
+		if c.crow > candidateReachM {
+			continue
+		}
 		if s.Type == "posko" {
 			poskos = append(poskos, c)
 		} else {

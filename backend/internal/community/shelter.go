@@ -6,10 +6,12 @@ import (
 	"database/sql"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/theepar/tel-iseng/backend/internal/dangerzone"
 	"github.com/theepar/tel-iseng/backend/internal/geo"
 	"github.com/theepar/tel-iseng/backend/internal/hazard"
 	"github.com/theepar/tel-iseng/backend/internal/region"
@@ -28,7 +30,8 @@ type Store struct {
 	db      *sql.DB
 	regions *region.Store
 
-	Now func() time.Time
+	Now   func() time.Time
+	Zones dangerzone.Source
 }
 
 func NewStore(db *sql.DB, regions *region.Store) *Store {
@@ -82,7 +85,14 @@ func (e *ZoneError) Error() string { return "inside_hazard_zone" }
 
 const MaxActivePerDevice = 10
 
-func (s *Store) HazardCheck(slug string, lat, lng float64) ([]hazard.Hit, error) {
+func (s *Store) zonesFor(ctx context.Context, pack *region.Pack) []region.HazardZone {
+	if s.Zones == nil {
+		return pack.HazardZones
+	}
+	return slices.Concat(pack.HazardZones, s.Zones(ctx))
+}
+
+func (s *Store) HazardCheck(ctx context.Context, slug string, lat, lng float64) ([]hazard.Hit, error) {
 	pack := s.regions.Get(slug)
 	if pack == nil {
 		return nil, ErrNotFound
@@ -90,10 +100,11 @@ func (s *Store) HazardCheck(slug string, lat, lng float64) ([]hazard.Hit, error)
 	if !geo.InIndonesia(lat, lng) {
 		return nil, ErrOutsideRegion
 	}
-	if !geo.InBBox(pack.Region.BBox, lat, lng) || len(hazard.Rings(pack.HazardZones, hazard.PoskoKinds)) == 0 {
+	hits := hazard.Check(s.zonesFor(ctx, pack), hazard.PoskoKinds, lat, lng)
+	mapped := geo.InBBox(pack.Region.BBox, lat, lng) && len(hazard.Rings(pack.HazardZones, hazard.PoskoKinds)) > 0
+	if len(hits) == 0 && !mapped {
 		return nil, ErrHazardUnavailable
 	}
-	hits := hazard.Check(pack.HazardZones, hazard.PoskoKinds, lat, lng)
 	if hits == nil {
 		hits = []hazard.Hit{}
 	}
@@ -125,7 +136,7 @@ func (s *Store) Submit(ctx context.Context, deviceID string, p Proposal, confirm
 	}
 
 	if !confirmHazard {
-		if hits := hazard.Check(pack.HazardZones, hazard.PoskoKinds, *p.Lat, *p.Lng); len(hits) > 0 {
+		if hits := hazard.Check(s.zonesFor(ctx, pack), hazard.PoskoKinds, *p.Lat, *p.Lng); len(hits) > 0 {
 			return Shelter{}, &ZoneError{Hits: hits}
 		}
 	}
