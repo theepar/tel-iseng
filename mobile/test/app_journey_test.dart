@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'package:tel_iseng/core/app_data.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
@@ -12,6 +13,22 @@ import 'support/fixtures.dart';
 const _merapi = 'Gunung Merapi';
 
 void main() {
+  testWidgets('Evakuasi shows a distant event as national information', (
+    tester,
+  ) async {
+    AppData.instance = await seededAppData(
+      location: FixedLocation(const LatLng(-6.9175, 107.6191)),
+    );
+    await tester.pumpWidget(const TelIsengApp());
+    await tester.tap(find.text(AppStrings.navEvacuation));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pembaruan nasional'), findsOneWidget);
+    expect(find.text(_merapi), findsOneWidget);
+    expect(find.text(AppStrings.routeButton), findsOneWidget);
+    expect(find.text(AppStrings.evacuationStartButton), findsNothing);
+  });
+
   testWidgets('Beranda renders OSM attribution, Merapi card, and bottom nav', (
     WidgetTester tester,
   ) async {

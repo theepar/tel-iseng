@@ -6,8 +6,10 @@ import 'package:tel_iseng/core/location/location_service.dart';
 import 'package:tel_iseng/core/storage/local_store.dart';
 
 class FixedLocation extends LocationService {
+  FixedLocation([this.position = const LatLng(-7.6, 110.4)]);
+
   @override
-  LatLng get position => const LatLng(-7.6, 110.4);
+  final LatLng position;
 }
 
 Map<String, dynamic> fixturePack() => {

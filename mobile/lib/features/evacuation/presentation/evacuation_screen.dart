@@ -150,9 +150,18 @@ class _EvacuationScreenState extends State<EvacuationScreen>
       period: _selectedHazardPeriod,
     );
     final selected = _selectedHazard;
-    final hasActiveEvac = selected != null && selected.requiresEvacuation;
     final data = AppData.instance;
     final gps = data.gpsPosition;
+    final distanceKm = selected == null || gps == null
+        ? null
+        : _distanceToSelectedKm(selected, gps);
+    final nearby =
+        selected != null &&
+        distanceKm != null &&
+        (distanceKm <= data.nearestRadiusKm ||
+            distanceKm <= selected.safeRadiusKm);
+    final hasActiveEvac =
+        selected != null && selected.requiresEvacuation && nearby;
     final canNavigate =
         gps != null && (selected?.officialRoute.length ?? 0) >= 2;
 
@@ -404,13 +413,14 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                     )),
                     onDismiss: _dismissCard,
                     child: !hasActiveEvac
-                        ? _HazardInformationCard(hazard: selected)
+                        ? _HazardInformationCard(
+                            hazard: selected,
+                            nationalUpdate: !_userPicked && !nearby,
+                          )
                         : _selectedFilter == EvacuationFilter.safeDistance
                         ? _SafeDistanceGpsCard(
                             hazardName: selected.name,
-                            distanceKm: gps == null
-                                ? null
-                                : _distanceToSelectedKm(selected, gps),
+                            distanceKm: distanceKm,
                             safeRadiusKm: selected.safeRadiusKm,
                             userPosition: gps,
                             onStartNavigation: canNavigate
@@ -929,9 +939,13 @@ class _SafeDistanceGpsCard extends StatelessWidget {
 }
 
 class _HazardInformationCard extends StatelessWidget {
-  const _HazardInformationCard({required this.hazard});
+  const _HazardInformationCard({
+    required this.hazard,
+    required this.nationalUpdate,
+  });
 
   final HazardSummary hazard;
+  final bool nationalUpdate;
 
   @override
   Widget build(BuildContext context) {
@@ -967,9 +981,9 @@ class _HazardInformationCard extends StatelessWidget {
                 color: const Color(0xFFE0F0FF),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text(
-                'Informasi bahaya',
-                style: TextStyle(
+              child: Text(
+                nationalUpdate ? 'Pembaruan nasional' : 'Informasi bahaya',
+                style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primaryBlue,
