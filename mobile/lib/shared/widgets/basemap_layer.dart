@@ -31,9 +31,8 @@ class BasemapLayer extends StatelessWidget {
             'openmaptiles': maps.provider(zoom),
           }),
           cacheFolder: () => vectorCacheFolder(version),
-          layerMode: vector.VectorTileLayerMode.vector,
           concurrency: 2,
-          maximumTileSubstitutionDifference: 1,
+          maximumZoom: 18,
         );
       },
     );
