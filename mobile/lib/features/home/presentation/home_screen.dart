@@ -10,6 +10,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/utils/error_text.dart';
 import '../../closures/presentation/closure_layer.dart';
 import '../../shelters/presentation/shelter_layer.dart';
+import '../../sos/presentation/sos_sheet.dart';
 import '../../../core/platform/maps_launcher.dart';
 import '../../hazard/data/magma_map.dart';
 import '../../hazard/models/hazard_summary.dart';
@@ -167,6 +168,21 @@ class _HomeScreenState extends State<HomeScreen>
   void _toast(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showNotice(SnackBar(content: Text(text)));
+  }
+
+  void _openSos() {
+    _dismissCard();
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      sheetAnimationStyle: Motion.instance.overlayStyle,
+      backgroundColor: AppColors.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const SosSheet(),
+    );
   }
 
   Future<void> _reportClosure(LatLng point) async {
@@ -375,6 +391,13 @@ class _HomeScreenState extends State<HomeScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: Reveal.list([
               _MapPill(
+                icon: Icons.sos_rounded,
+                label: AppStrings.sosButton,
+                color: AppColors.iconRed,
+                onPressed: _openSos,
+              ),
+              const SizedBox(height: 8),
+              _MapPill(
                 icon: _pickingClosure ? Icons.close : Icons.add_road,
                 label: _pickingClosure
                     ? AppStrings.closurePick
@@ -462,16 +485,19 @@ class _MapPill extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.color,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final ink = color == null ? AppColors.textPrimary : Colors.white;
     return Material(
-      color: AppColors.surfaceWhite,
+      color: color ?? AppColors.surfaceWhite,
       elevation: 3,
       shadowColor: AppColors.shadow,
       borderRadius: BorderRadius.circular(20),
@@ -483,14 +509,14 @@ class _MapPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 18, color: AppColors.textPrimary),
+              Icon(icon, size: 18, color: ink),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: ink,
                 ),
               ),
             ],

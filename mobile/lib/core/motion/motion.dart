@@ -211,7 +211,7 @@ class _PressableState extends State<Pressable> {
   }
 
   void _release(PointerEvent event) {
-    if (_pointer != event.pointer) return;
+    if (!mounted || _pointer != event.pointer) return;
     setState(() => _pointer = null);
   }
 

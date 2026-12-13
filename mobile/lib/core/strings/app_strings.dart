@@ -38,18 +38,41 @@ abstract final class AppStrings {
 
   static const String sosTitle = 'Sinyal Darurat SOS';
   static const String sosInstruction =
-      'Tahan tombol selama 2 detik untuk mencatat SOS. '
-      'SOS ini tidak mengirim lokasi dan tidak memanggil petugas. '
-      'Dalam bahaya, telepon 115.';
+      'Tahan tombol selama 2 detik untuk menyiapkan SMS darurat ke kontak Anda. '
+      'SOS ini tidak memanggil petugas. Dalam bahaya, telepon 115.';
   static const String sosHoldButton = 'Tahan 2 Detik untuk SOS';
   static const String sosHolding = 'Menahan...';
-  static const String sosCountdownTitle = 'SOS akan dicatat dalam';
+  static const String sosCountdownTitle = 'SOS disiapkan dalam';
   static const String sosCancel = 'Batalkan';
   static const String sosSentTitle = 'Bantuan Belum Dipanggil';
   static const String sosSentDesc =
-      'SOS hanya dicatat sebagai hitungan, tanpa nama atau lokasi Anda. '
-      'Jika sedang offline, dikirim saat ada internet. '
+      'Pesan baru terkirim setelah Anda menekan kirim di aplikasi SMS. '
       'Segera telepon Basarnas 115 atau PSC 119.';
+  static const String sosPreparing = 'Menyiapkan pesan dan lokasi...';
+  static const String sosSendSms = 'Kirim SMS ke semua kontak';
+  static const String sosShare = 'Bagikan lewat aplikasi lain';
+  static const String sosOpenFailed = 'Aplikasi tidak bisa dibuka.';
+  static const String sosWhatsApp = 'WhatsApp';
+  static const String sosNoContacts =
+      'Belum ada kontak darurat. Tambahkan agar SOS bisa dikirim sekaligus.';
+  static const String sosManageContacts = 'Kelola kontak';
+  static String sosContactCount(int n) => '$n kontak darurat';
+  static const String sosContactsTitle = 'Kontak Darurat SOS';
+  static const String sosContactsEmpty = 'Belum ada kontak darurat.';
+  static const String sosContactsFull = 'Paling banyak 10 kontak.';
+  static const String sosContactsPrivacy =
+      'Kontak dan pesan hanya tersimpan di HP ini, tidak dikirim ke server.';
+  static const String sosMyName = 'Nama saya (ikut di pesan)';
+  static const String sosContactPick = 'Pilih dari kontak HP';
+  static const String sosContactAdd = 'Tambah nomor';
+  static const String sosContactEdit = 'Ubah kontak';
+  static const String sosContactName = 'Nama';
+  static const String sosContactPhone = 'Nomor HP';
+  static const String sosContactSave = 'Simpan';
+  static const String sosContactRemove = 'Hapus kontak';
+  static const String sosContactRemoveConfirm = 'Hapus';
+  static const String sosContactBadPhone = 'Nomor tidak valid. Contoh: 0812...';
+  static const String sosButton = 'SOS darurat';
   static const String close = 'Tutup';
 
   static const String evacuationTitle = 'Rute Evakuasi';

@@ -12,6 +12,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val mapHeading by lazy { MapHeading(this) }
+    private val sosBridge by lazy { SosBridge(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         EvacBridge.handleIntent(intent)
@@ -22,6 +23,8 @@ class MainActivity : FlutterActivity() {
         EvacBridge.attach(flutterEngine, applicationContext)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/map_heading")
             .setStreamHandler(mapHeading)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/sos")
+            .setMethodCallHandler(sosBridge)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/maps")
             .setMethodCallHandler { call, result ->
                 val lat = call.argument<Double>("lat")
@@ -72,6 +75,12 @@ class MainActivity : FlutterActivity() {
         } catch (e: ActivityNotFoundException) {
             false
         }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (sosBridge.onActivityResult(requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onResume() {
