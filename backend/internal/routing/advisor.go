@@ -48,6 +48,13 @@ const (
 
 	unverifiedWarning = "Titik ini usulan dari data OpenStreetMap, belum diverifikasi petugas."
 
+	ExitPointID = "exit-point"
+
+	dangerWarning           = "Posisimu berada di dalam zona bahaya. Segera menjauh dan ikuti arahan petugas."
+	exitFirstWarning        = "Posisimu berada di dalam zona bahaya dan belum ada posko yang bisa dituju. Keluar dari zona bahaya dulu, cari posko setelah kamu aman."
+	noPoskoWarning          = "Belum ada posko yang bisa dituju dari posisimu. Titik aman terdekat disarankan sebagai lokasi posko baru."
+	noPoskoAfterExitWarning = "Belum ada posko yang bisa dituju. Setelah kamu aman, titik aman terdekat bisa dijadikan lokasi posko baru."
+
 	Disclaimer = "Saran ini dihitung dari zona bahaya resmi dan penutupan jalan yang dilaporkan warga. Ini bukan status gunung api dan bukan pengganti arahan petugas."
 )
 
@@ -133,6 +140,7 @@ type Advice struct {
 	Mode         string   `json:"mode"`
 	Origin       Place    `json:"origin"`
 	Options      []Option `json:"options"`
+	ExitFirst    bool     `json:"exit_first,omitempty"`
 	SuggestPosko *Option  `json:"suggest_posko,omitempty"`
 	Avoided      Avoided  `json:"avoided"`
 	Warnings     []string `json:"warnings"`
@@ -223,8 +231,11 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 	if len(pack.HazardZones) == 0 {
 		advice.Warnings = append(advice.Warnings, "Peta zona bahaya belum tersedia. Periksa arahan resmi sebelum memilih rute.")
 	}
-	if hazard.InAny(hazards, origin.Lat, origin.Lng) {
-		advice.Warnings = append(advice.Warnings, "Posisimu berada di dalam zona bahaya. Segera menjauh dan ikuti arahan petugas.")
+	inDanger := hazard.InAny(hazards, origin.Lat, origin.Lng)
+	dangerAt := -1
+	if inDanger {
+		dangerAt = len(advice.Warnings)
+		advice.Warnings = append(advice.Warnings, dangerWarning)
 	} else if in.Heading != nil {
 		if km, ok := hazardAhead(hazards, origin, *in.Heading); ok {
 			advice.Warnings = append(advice.Warnings, fmt.Sprintf("Arah jalanmu menuju zona bahaya, sekitar %.1f km di depan.", km))
@@ -297,6 +308,20 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 		if err != nil {
 			return nil, err
 		}
+		var exit *Option
+		if inDanger {
+			if exit, err = a.exitPoint(ctx, slug, pack.Region.BBox, pack.HazardZones, origin, mode, blocked, advice.Origin.ElevationM); err != nil {
+				return nil, err
+			}
+		}
+		if exit != nil {
+			advice.ExitFirst = true
+			advice.Options = append([]Option{*exit}, advice.Options...)
+			if len(advice.Options) > limit {
+				advice.Options = advice.Options[:limit]
+			}
+			advice.Warnings[dangerAt] = exitFirstWarning
+		}
 		if suggestion != nil {
 			advice.SuggestPosko = suggestion
 			if len(advice.Options) == 0 {
@@ -304,7 +329,11 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 				first.Rank = 1
 				advice.Options = []Option{first}
 			}
-			advice.Warnings = append(advice.Warnings, "Belum ada posko yang bisa dituju dari posisimu. Titik aman terdekat disarankan sebagai lokasi posko baru.")
+			if exit != nil {
+				advice.Warnings = append(advice.Warnings, noPoskoAfterExitWarning)
+			} else {
+				advice.Warnings = append(advice.Warnings, noPoskoWarning)
+			}
 		}
 	}
 	for i := range advice.Options {

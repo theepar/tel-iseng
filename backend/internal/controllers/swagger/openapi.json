@@ -3500,7 +3500,7 @@
           "Wilayah"
         ],
         "summary": "Saran rute ke posko atau titik aman",
-        "description": "Menghitung rute dari posisi pengguna ke posko terdekat yang aktif. Rute menghindari zona bahaya (KRB III, lahar, longsor, tsunami) dan jalan yang dilaporkan tertutup, memakai mesin rute Valhalla. Posko didahulukan, lalu titik pengungsian dan titik kumpul. Tempat yang lebih tinggi sedikit lebih disukai bila perjalanannya sama.\n\nParameter `people`, `needs`, dan `heading` bersifat opsional dan hanya mengubah urutan serta peringatan. `people` (jumlah orang dalam rombongan) menambah penalti bila kapasitas posko yang diketahui lebih kecil. `needs` (kebutuhan fasilitas) menambah penalti bagi tujuan yang daftar fasilitasnya tidak memuat fasilitas itu. Daftar yang kosong dianggap belum diketahui dan tidak dihukum. `heading` (arah jalan) menambah penalti kecil bagi tujuan yang ada di belakang arah jalanmu dan memunculkan peringatan bila arah itu menuju zona bahaya dalam 3 km. Profil kebutuhan hanya disimpan di HP dan dikirim per permintaan. Server tidak menyimpan dan tidak mencatat posisi, jumlah orang, kebutuhan, atau arah. Tanpa ketiganya, hasilnya sama seperti sebelumnya.\n\nBila tidak ada posko yang bisa dituju, `suggest_posko` berisi titik aman terdekat di luar zona bahaya, dan titik itu juga jadi opsi bila tidak ada tujuan lain. Aplikasi bisa menawarkan membuat posko di sana lewat `POST /api/regions/{slug}/poskos`.\n\nPenjelasan dibuat dari aturan tetap, tanpa AI. Saran ini tidak mengubah atau memprediksi status gunung api. Status resmi tetap dari MAGMA/PVMBG.\n\nPublik, tanpa tanda tangan.\n\n**Batas:** 20 per menit per IP.",
+        "description": "Menghitung rute dari posisi pengguna ke posko terdekat yang aktif. Rute menghindari zona bahaya (KRB III, lahar, longsor, tsunami) dan jalan yang dilaporkan tertutup, memakai mesin rute Valhalla. Posko didahulukan, lalu titik pengungsian dan titik kumpul. Tempat yang lebih tinggi sedikit lebih disukai bila perjalanannya sama.\n\nParameter `people`, `needs`, dan `heading` bersifat opsional dan hanya mengubah urutan serta peringatan. `people` (jumlah orang dalam rombongan) menambah penalti bila kapasitas posko yang diketahui lebih kecil. `needs` (kebutuhan fasilitas) menambah penalti bagi tujuan yang daftar fasilitasnya tidak memuat fasilitas itu. Daftar yang kosong dianggap belum diketahui dan tidak dihukum. `heading` (arah jalan) menambah penalti kecil bagi tujuan yang ada di belakang arah jalanmu dan memunculkan peringatan bila arah itu menuju zona bahaya dalam 3 km. Profil kebutuhan hanya disimpan di HP dan dikirim per permintaan. Server tidak menyimpan dan tidak mencatat posisi, jumlah orang, kebutuhan, atau arah. Tanpa ketiganya, hasilnya sama seperti sebelumnya.\n\nBila tidak ada posko yang bisa dituju, `suggest_posko` berisi titik aman terdekat di luar zona bahaya, dan titik itu juga jadi opsi bila tidak ada tujuan lain. Aplikasi bisa menawarkan membuat posko di sana lewat `POST /api/regions/{slug}/poskos`.\n\nBila posisimu sudah di dalam zona bahaya dan tidak ada posko yang bisa dituju, `exit_first` bernilai true dan opsi pertama adalah titik keluar (`destination.id` `exit-point`, tipe `safe_point`): keluar dari zona bahaya dulu, cari posko setelah aman.\n\nPenjelasan dibuat dari aturan tetap, tanpa AI. Saran ini tidak mengubah atau memprediksi status gunung api. Status resmi tetap dari MAGMA/PVMBG.\n\nPublik, tanpa tanda tangan.\n\n**Batas:** 20 per menit per IP.",
         "parameters": [
           {
             "name": "slug",
@@ -5803,7 +5803,11 @@
             "items": {
               "$ref": "#/components/schemas/RouteOption"
             },
-            "description": "Posko terdekat didahulukan, lalu titik pengungsian dan titik kumpul. Bisa kosong."
+            "description": "Posko terdekat didahulukan, lalu titik pengungsian dan titik kumpul. Bisa kosong. Bila `exit_first` true, opsi pertama adalah titik keluar dari zona bahaya."
+          },
+          "exit_first": {
+            "type": "boolean",
+            "description": "Ada (true) bila posisi pengguna di dalam zona bahaya dan tidak ada posko yang bisa dituju. Opsi pertama adalah titik keluar dari zona bahaya (`destination.id` `exit-point`); cari posko setelah sampai di sana."
           },
           "suggest_posko": {
             "allOf": [
