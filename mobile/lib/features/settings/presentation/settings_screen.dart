@@ -257,7 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmTestAlarm() async {
     final ok = await _confirmAction(
       title: 'Uji Simulasi Alarm Darurat',
-      message: 'Perangkat akan membunyikan sirine keras dan getaran pola SOS sampai notifikasinya Anda buka atau geser.',
+      message: 'Sirine dan getaran pola SOS aktif sampai Anda membuka atau menggeser notifikasi.',
     );
     if (!mounted || !ok) return;
     final notifications = AppData.instance.notifications;
