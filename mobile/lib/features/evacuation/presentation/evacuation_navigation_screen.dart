@@ -52,6 +52,22 @@ NavRoute _routeFor(HazardSummary? hazard) {
 }
 
 Future<NavRoute?> _fetchRoute(NavRoute current, LatLng from) async {
+  final target = current.target;
+  if (target != null) {
+    final direct = await AppData.instance.routes.routeTo(
+      from,
+      target,
+      name: current.name,
+      mode: current.mode,
+    );
+    return direct.options.isEmpty
+        ? null
+        : NavRoute.fromOption(
+            direct.options.first,
+            mode: current.mode,
+            target: target,
+          );
+  }
   final advice = await AppData.instance.routes.advice(
     from,
     mode: current.mode,

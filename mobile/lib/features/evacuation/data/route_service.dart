@@ -118,6 +118,28 @@ class RouteService {
     };
   }
 
+  Future<RouteAdvice> routeTo(
+    LatLng from,
+    LatLng to, {
+    String name = '',
+    String mode = 'auto',
+  }) async {
+    final j = (await _api.get(
+      '/api/regions/$regionSlug/route-advice',
+      query: {
+        ...buildQuery(from, mode: mode, limit: 1),
+        'to':
+            '${to.latitude.toStringAsFixed(6)},${to.longitude.toStringAsFixed(6)}',
+        if (name.isNotEmpty) 'name': name,
+      },
+    )).json;
+    if (j is! Map) throw ApiException(0, 'bad_response');
+    return RouteAdvice.fromJson(
+      j.cast<String, dynamic>(),
+      fetchedAt: DateTime.now(),
+    );
+  }
+
   Future<RouteAdvice> advice(
     LatLng from, {
     String mode = 'auto',

@@ -357,6 +357,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       await sos.flush();
       await forums.flushOutbox();
       unawaited(refreshRouteAdvice());
+      unawaited(refreshNearbyPoints());
       unawaited(tiles.ensure(sync.tiles));
     } finally {
       _syncing = false;
@@ -373,7 +374,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (fix != null) unawaited(saveLastFix(store, fix));
     _rebuild();
     notifyListeners();
-    if (online) unawaited(refreshRouteAdvice());
+    if (online) {
+      unawaited(refreshRouteAdvice());
+      unawaited(refreshNearbyPoints());
+    }
   }
 
   TileProvider tileProvider() => tiles.provider();
@@ -880,22 +884,84 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     ),
   ];
 
+  static const _nearbyKey = 'evac_points.nearby';
+  static const double _nearbyDriftKm = 5;
+  static const double _shelterReachKm = 50;
+
   RegionPack? _sheltersFor;
+  List<Shelter>? _sheltersNearby;
   List<Shelter> _shelters = const [];
+  List<Shelter>? _nearbyCache;
+  bool _fetchingNearby = false;
+
+  List<Shelter> get _nearbyPoints => _nearbyCache ??= _parsePoints(
+    store.getMap(_nearbyKey)?['items'],
+  );
+
+  static List<Shelter> _parsePoints(Object? items) => items is List
+      ? items
+            .whereType<Map>()
+            .map((e) => Shelter.fromJson(e.cast<String, dynamic>()))
+            .toList()
+      : const [];
 
   List<Shelter> get shelters {
     final pack = sync.pack;
-    if (!identical(pack, _sheltersFor)) {
+    final nearby = _nearbyPoints;
+    if (!identical(pack, _sheltersFor) ||
+        !identical(nearby, _sheltersNearby)) {
       _sheltersFor = pack;
-      _shelters = pack?.shelters.where((s) => s.active).toList() ?? const [];
+      _sheltersNearby = nearby;
+      _shelters = [
+        ...?pack?.shelters.where((s) => s.active),
+        ...nearby,
+      ];
     }
     return _shelters;
+  }
+
+  Future<void> refreshNearbyPoints() async {
+    final from = gpsPosition;
+    if (from == null || _fetchingNearby) return;
+    if (sync.pack?.region?.contains(from) != false) return;
+    final saved = store.getMap(_nearbyKey);
+    final lat = saved?['lat'];
+    final lng = saved?['lng'];
+    if (lat is num &&
+        lng is num &&
+        _km(LatLng(lat.toDouble(), lng.toDouble()), from) < _nearbyDriftKm) {
+      return;
+    }
+    _fetchingNearby = true;
+    try {
+      final body = (await api.get(
+        '/api/evac-points',
+        query: {
+          'lat': from.latitude.toStringAsFixed(3),
+          'lng': from.longitude.toStringAsFixed(3),
+        },
+      )).json;
+      if (body is! Map) return;
+      await store.setJson(_nearbyKey, {
+        'lat': from.latitude,
+        'lng': from.longitude,
+        'items': body['items'],
+      });
+      _nearbyCache = _parsePoints(body['items']);
+      _rebuild();
+      notifyListeners();
+    } on ApiException catch (e) {
+      debugPrint('evacuation points unavailable: ${e.statusCode} ${e.code}');
+    } finally {
+      _fetchingNearby = false;
+    }
   }
 
   List<PoskoForum> get poskoForums => sync.forums;
 
   Shelter? shelterById(String id) =>
-      sync.pack?.shelters.where((s) => s.id == id).firstOrNull;
+      sync.pack?.shelters.where((s) => s.id == id).firstOrNull ??
+      _nearbyPoints.where((s) => s.id == id).firstOrNull;
 
   String _updatedLabel() {
     final t = sync.statusAsOf ?? sync.lastSuccess;
@@ -961,8 +1027,12 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (advised != null) return _EvacPlan.fromAdvice(advised, userPosition);
     final pack = sync.pack;
     if (pack == null) return null;
-    final active = pack.shelters
-        .where((s) => s.active && s.type != 'health')
+    final active = shelters
+        .where(
+          (s) =>
+              s.type != 'health' &&
+              _km(userPosition, s.point) <= _shelterReachKm,
+        )
         .toList();
     if (active.isEmpty) return null;
     final kindName = kind?.name;

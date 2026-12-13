@@ -14,9 +14,14 @@ class NavRoute {
     this.name = '',
     this.durationS = 0,
     this.mode = 'auto',
+    this.target,
   });
 
-  factory NavRoute.fromOption(RouteOption option, {String mode = 'auto'}) =>
+  factory NavRoute.fromOption(
+    RouteOption option, {
+    String mode = 'auto',
+    LatLng? target,
+  }) =>
       NavRoute(
         points: option.points,
         steps: option.steps,
@@ -24,6 +29,7 @@ class NavRoute {
         name: option.destination.name,
         durationS: option.durationS,
         mode: mode,
+        target: target,
       );
 
   final List<LatLng> points;
@@ -32,6 +38,7 @@ class NavRoute {
   final String name;
   final int durationS;
   final String mode;
+  final LatLng? target;
 }
 
 List<double> cumulativeMeters(List<LatLng> points) {

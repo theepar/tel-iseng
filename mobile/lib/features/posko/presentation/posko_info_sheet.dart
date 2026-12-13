@@ -5,7 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
-import '../../../core/platform/maps_launcher.dart';
+import '../../evacuation/presentation/open_directions.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/error_text.dart';
@@ -339,10 +339,7 @@ class _PoskoInfoSheetState extends State<PoskoInfoSheet> {
                 leading: const Icon(Icons.directions),
                 title: const Text(AppStrings.shelterDirections),
                 onTap: () async {
-                  final ok = await openInGoogleMaps(
-                    point.latitude,
-                    point.longitude,
-                  );
+                  final ok = await openDirections(context, point, widget.title);
                   if (!ok && mounted) {
                     setState(() => _notice = AppStrings.shelterOpenFailed);
                   }

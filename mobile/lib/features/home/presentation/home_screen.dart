@@ -11,7 +11,7 @@ import '../../../core/utils/error_text.dart';
 import '../../closures/presentation/closure_layer.dart';
 import '../../shelters/presentation/shelter_layer.dart';
 import '../../sos/presentation/sos_sheet.dart';
-import '../../../core/platform/maps_launcher.dart';
+import '../../evacuation/presentation/open_directions.dart';
 import '../../hazard/data/magma_map.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
@@ -209,8 +209,8 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  Future<void> _directions(LatLng point) async {
-    if (!await openInGoogleMaps(point.latitude, point.longitude)) {
+  Future<void> _directions(LatLng point, String name) async {
+    if (!await openDirections(context, point, name)) {
       _toast(AppStrings.shelterOpenFailed);
     }
   }
@@ -236,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen>
             ? null
             : const Distance().as(LengthUnit.Meter, gps, shelter.point) /
                   1000.0,
-        onDirections: () => _directions(shelter.point),
+        onDirections: () => _directions(shelter.point, shelter.name),
       ),
       _ => null,
     };

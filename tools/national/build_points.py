@@ -1,17 +1,31 @@
 import gzip
 import json
+import re
 import sys
 
 AREA = (94.5, -11.5, 141.5, 6.5)
+OPEN_SPORTS = {"", "soccer", "multi", "athletics"}
+INDOOR = re.compile(r"\b(futsal|padel|badminton|bulu ?tangkis|biliar|billiard|tenis|tennis|basket|voli|volley|gym|studio|kolam)\b", re.I)
+SCHOOL = re.compile(r"\b(sd|sdn|sdi|sdit|smp|smpn|smpit|sma|sman|smk|smkn|mi|min|mis|mts|mtsn|ma|man|tk|paud|slb|sekolah|madrasah|pondok|pesantren|universitas|institut|politeknik|akademi|kampus|school)\b", re.I)
 
 
 def kind_of(props):
     if props.get("emergency") == "assembly_point":
         return "assembly_point"
-    if props.get("amenity") in ("townhall", "community_centre", "school"):
-        return props["amenity"]
-    if props.get("leisure") in ("pitch", "park", "stadium"):
-        return props["leisure"]
+    name = props.get("name") or ""
+    if props.get("access") in ("private", "no") or props.get("indoor") == "yes" or INDOOR.search(name):
+        return None
+    amenity = props.get("amenity")
+    if amenity == "school":
+        return amenity if SCHOOL.search(name) else None
+    if amenity in ("townhall", "community_centre"):
+        return amenity
+    leisure = props.get("leisure")
+    if leisure == "pitch":
+        open_field = props.get("sport", "") in OPEN_SPORTS and "building" not in props
+        return leisure if open_field else None
+    if leisure in ("park", "stadium"):
+        return leisure
     return None
 
 

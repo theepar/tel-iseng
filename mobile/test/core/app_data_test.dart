@@ -99,6 +99,36 @@ void main() {
     expect(data.roadClosures, isEmpty);
   });
 
+  test('far from the pack the plan uses nearby points only', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await LocalStore.open();
+    await store.setJson('sync.magelang-sleman.pack', _pack());
+    await store.setJson('evac_points.nearby', {
+      'lat': -6.2,
+      'lng': 106.82,
+      'items': [
+        {
+          'id': 'osm-1',
+          'name': 'Lapangan Banteng',
+          'type': 'assembly_point',
+          'lat': -6.17,
+          'lng': 106.835,
+          'active': true,
+        },
+      ],
+    });
+    final data = AppData.offline(
+      store,
+      location: _FixedLocation(const LatLng(-6.2, 106.82)),
+    );
+
+    expect(data.shelterById('osm-1')?.name, 'Lapangan Banteng');
+    expect(
+      data.evacuationTarget.shelterPoint,
+      const LatLng(-6.17, 106.835),
+    );
+  });
+
   test('an old hazard shows its age, not only a clock time', () async {
     final data = await seededAppData();
     final merapi = data.hazards.firstWhere((h) => h.name == 'Gunung Merapi');
