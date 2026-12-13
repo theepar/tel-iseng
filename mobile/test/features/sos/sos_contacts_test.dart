@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tel_iseng/core/storage/local_store.dart';
 import 'package:tel_iseng/core/strings/app_strings.dart';
+import 'package:tel_iseng/core/theme/app_theme.dart';
 import 'package:tel_iseng/features/sos/data/sos_actions.dart';
 import 'package:tel_iseng/features/sos/data/sos_contacts.dart';
 import 'package:tel_iseng/features/sos/data/sos_message.dart';
@@ -201,6 +202,7 @@ void main() {
     await tester.tap(find.text(AppStrings.sosContactPick));
     await tester.pumpAndSettle();
     expect(find.text('+6281311112222'), findsOneWidget);
+    expect(find.text(AppStrings.sosContactAdded), findsOneWidget);
 
     await tester.tap(find.text(AppStrings.sosContactAdd));
     await tester.pumpAndSettle();
@@ -225,4 +227,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.all.single.phone, '+6281299998888');
   });
+
+  for (final width in [375.0, 768.0, 1440.0]) {
+    testWidgets('contacts scale to a ${width.toInt()} px layout', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = await _contacts();
+      await store.save(
+        const SosContact(
+          name: 'Kontak keluarga dengan nama yang cukup panjang',
+          phone: '+6281234567890',
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(1.5)),
+            child: child!,
+          ),
+          home: SosContactsScreen(contacts: store),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(AppStrings.sosContactsCapacity(1, maxSosContacts)),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.text(AppStrings.sosContactAdd),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.sosContactAdd).hitTestable(), findsOneWidget);
+    });
+  }
 }
