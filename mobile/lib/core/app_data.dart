@@ -18,9 +18,9 @@ import 'utils/format.dart';
 import 'identity/device_identity.dart';
 import 'models/models.dart';
 import '../features/posko/data/forum_service.dart';
+import 'location/last_fix.dart';
 import 'location/location_service.dart';
 import 'notifications/alert_notifier.dart';
-import 'notifications/alert_style.dart';
 import 'notifications/notification_service.dart';
 import 'notifications/push_service.dart';
 import 'notifications/simulation_schedule.dart';
@@ -348,13 +348,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       if (result.newAlerts.isNotEmpty) {
         unawaited(
           _notifyGate
-              .then(
-                (_) => notifyNewAlerts(
-                  notifications,
-                  result.newAlerts,
-                  prefs: AlarmPrefs.fromStore(store),
-                ),
-              )
+              .then((_) => notifyNewAlerts(notifications, result.newAlerts))
               .catchError((Object e) {
                 debugPrint('alert notification failed: $e');
               }),
@@ -375,6 +369,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _onLocation() {
+    final fix = location.position;
+    if (fix != null) unawaited(saveLastFix(store, fix));
     _rebuild();
     notifyListeners();
     if (online) unawaited(refreshRouteAdvice());

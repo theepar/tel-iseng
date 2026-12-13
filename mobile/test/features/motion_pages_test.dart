@@ -89,10 +89,12 @@ void main() {
 
     await tester.tap(find.text(AppStrings.navSettings).last);
     await settle();
-    final toggle = find.byType(Switch).first;
-    await tester.ensureVisible(toggle);
+    final tile = find.text('Izin Lokasi Presisi');
+    await tester.ensureVisible(tile);
     await settle();
-    await tester.tap(toggle);
+    await tester.tap(tile);
+    await settle();
+    await tester.tap(find.byType(Switch).last);
     await settle();
     await close(tester);
   });

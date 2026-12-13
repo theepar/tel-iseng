@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/notifications/alert_style.dart';
 import '../../../core/notifications/simulation_schedule.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/strings/app_strings.dart';
@@ -45,8 +44,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _checklistController = TextEditingController();
   int _selectedTab = 0; // 0 = Alarm & Modal, 1 = Checklist
-  bool _bypassDnd = true;
-  bool _flashAndVibrate = true;
   bool _preciseLocationEnabled = true;
 
   static _EmergencyContact _fromInfo(EmergencyContactInfo c) =>
@@ -96,8 +93,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     final store = AppData.instance.store;
-    _bypassDnd = store.getBool('settings.bypass_dnd', true);
-    _flashAndVibrate = store.getBool('settings.flash_vibrate', true);
     _preciseLocationEnabled = AppData.instance.useGps;
     final saved = store.getMapList('settings.checklist');
     if (saved.isNotEmpty) {
@@ -108,13 +103,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             (label: '${item['label'] ?? ''}', checked: item['checked'] == true),
         ]);
     }
-    _savedBypassDnd = _bypassDnd;
-    _savedFlashAndVibrate = _flashAndVibrate;
     _savedChecklist = List.of(_checklist);
   }
 
-  bool _savedBypassDnd = true;
-  bool _savedFlashAndVibrate = true;
   List<({String label, bool checked})> _savedChecklist = const [];
 
   @override
@@ -122,14 +113,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final wasPrecise = _preciseLocationEnabled;
     super.setState(fn);
     final store = AppData.instance.store;
-    if (_savedBypassDnd != _bypassDnd) {
-      _savedBypassDnd = _bypassDnd;
-      store.setBool('settings.bypass_dnd', _bypassDnd);
-    }
-    if (_savedFlashAndVibrate != _flashAndVibrate) {
-      _savedFlashAndVibrate = _flashAndVibrate;
-      store.setBool('settings.flash_vibrate', _flashAndVibrate);
-    }
     if (!_sameChecklist(_savedChecklist, _checklist)) {
       _savedChecklist = List.of(_checklist);
       store.setJson('settings.checklist', [
@@ -247,23 +230,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmTestAlarm() async {
     final ok = await _confirmAction(
       title: 'Uji Simulasi Alarm Darurat',
-      message: AppStrings.settingsTestAlarmPreview(
-        siren: _bypassDnd,
-        sos: _flashAndVibrate,
-      ),
+      message: 'Perangkat akan membunyikan sirine keras dan getaran pola SOS sampai notifikasinya Anda buka atau geser.',
     );
     if (!mounted || !ok) return;
     final notifications = AppData.instance.notifications;
-    await notifications.requestPermission();
-    await notifications.show(
+    final allowed = await notifications.requestPermission();
+    if (!mounted) return;
+    if (!allowed) {
+      _showSnack(AppStrings.settingsTestAlarmDenied);
+      return;
+    }
+    await notifications.alarm(
       id: 1,
       title: 'Uji Alarm ${AppStrings.appName}',
-      body: 'Ini simulasi. Notifikasi peringatan berfungsi.',
-      style: AlertStyle.forAlert(
-        severe: true,
-        prefs: AlarmPrefs(bypass: _bypassDnd, sosVibration: _flashAndVibrate),
-      ),
-      timeout: const Duration(seconds: 15),
+      body: 'Ini simulasi, bukan peringatan bencana. Buka atau geser notifikasi ini untuk menghentikan sirine.',
     );
     if (!mounted) return;
     _showSnack(AppStrings.settingsTestAlarmMsg);
@@ -503,92 +483,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primaryBlue,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text(
-                          AppStrings.close,
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _openBypassSirenSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      sheetAnimationStyle: Motion.instance.overlayStyle,
-      backgroundColor: AppColors.surfaceWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return SafeArea(
-              top: false,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.dragHandle,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Konfigurasi Bypass Sirine',
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _SwitchSettingRow(
-                      title: AppStrings.settingsBypassDnd,
-                      subtitle: AppStrings.settingsBypassDndDesc,
-                      value: _bypassDnd,
-                      onChanged: (v) {
-                        setModalState(() => _bypassDnd = v);
-                        setState(() => _bypassDnd = v);
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    _SwitchSettingRow(
-                      title: AppStrings.settingsFlashSos,
-                      subtitle: AppStrings.settingsFlashSosDesc,
-                      value: _flashAndVibrate,
-                      onChanged: (v) {
-                        setModalState(() => _flashAndVibrate = v);
-                        setState(() => _flashAndVibrate = v);
-                      },
-                    ),
-                    const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       height: 44,
@@ -900,21 +794,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              _SwitchSettingRow(
-                title: AppStrings.settingsBypassDnd,
-                subtitle: AppStrings.settingsBypassDndDesc,
-                value: _bypassDnd,
-                onChanged: (v) => setState(() => _bypassDnd = v),
+              const Text(
+                AppStrings.settingsSirenAuto,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 10),
-                child: Divider(height: 1, color: AppColors.divider),
+              const SizedBox(height: 4),
+              const Text(
+                AppStrings.settingsSirenAutoDesc,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: AppColors.textSecondary,
+                ),
               ),
-              _SwitchSettingRow(
-                title: AppStrings.settingsFlashSos,
-                subtitle: AppStrings.settingsFlashSosDesc,
-                value: _flashAndVibrate,
-                onChanged: (v) => setState(() => _flashAndVibrate = v),
+              const SizedBox(height: 8),
+              const Text(
+                AppStrings.settingsSirenLimits,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: AppColors.textMuted,
+                ),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -975,13 +879,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             onTap: _openNearestRadiusSheet,
           ),
-        ),
-        const SizedBox(height: 10),
-        _QuickActionTile(
-          icon: Icons.notifications_none,
-          title: 'Konfigurasi Bypass Sirine',
-          subtitle: 'Pastikan notifikasi darurat tidak terlewat',
-          onTap: _openBypassSirenSheet,
         ),
         const SizedBox(height: 10),
         ListenableBuilder(

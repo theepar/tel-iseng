@@ -384,29 +384,16 @@ abstract final class AppStrings {
   static const String settingsAlarmTitle = 'Alarm Notifikasi Darurat';
   static const String settingsAlarmDesc =
       'Peringatan dini Gunung Api, Gempa Bumi, Tsunami & Gerakan Tanah';
-  static const String settingsBypassDnd = 'Bypass Mode Senyap / DND';
-  static const String settingsBypassDndDesc =
-      'Awas, gempa M ≥ 5.5, atau potensi tsunami berbunyi lewat volume alarm, juga saat senyap. Tidak tembus mode Hening Total.';
-  static const String settingsFlashSos = 'Getaran Pola Darurat (SOS)';
-  static const String settingsFlashSosDesc =
-      'Getaran SOS berulang sampai peringatan bahaya dibuka atau ditutup';
+  static const String settingsSirenAuto = 'Sirine otomatis di area bahaya';
+  static const String settingsSirenAutoDesc =
+      'Berbunyi sendiri dengan getar SOS, juga saat HP senyap, bila lokasi terakhir Anda berada di dalam radius bahaya gunung api berstatus Awas. Di luar radius hanya notifikasi biasa.';
+  static const String settingsSirenLimits =
+      'Gempa belum membunyikan sirine karena data MAGMA tidak memuat area terdampaknya. Senyap penuh bisa mematikan getar, dan Jangan Ganggu yang memblokir alarm ikut membisukan sirine.';
   static const String settingsTestAlarm = 'Uji Simulasi Alarm Darurat';
   static const String settingsTestAlarmMsg =
-      'Uji alarm dikirim. Cek suara dan getarannya.';
-  static String settingsTestAlarmPreview({
-    required bool siren,
-    required bool sos,
-  }) {
-    if (!siren && !sos) {
-      return 'Hanya notifikasi biasa. Aktifkan sirine atau getaran SOS untuk alarm penuh.';
-    }
-    final what = [
-      if (siren) 'sirine lewat volume alarm',
-      if (sos) 'getaran pola SOS',
-    ].join(' dan ');
-    return 'Perangkat akan membunyikan $what, berhenti sendiri setelah 15 detik.';
-  }
-
+      'Sirine uji dibunyikan. Buka panel notifikasi untuk menghentikannya.';
+  static const String settingsTestAlarmDenied =
+      'Izin notifikasi belum diberikan, jadi sirine tidak bisa berbunyi.';
   static const String settingsQuickSection = 'Pengaturan & Dialog Cepat';
   static const String settingsChecklistTitle = 'Checklist Tas Siaga Bencana';
   static const String settingsChecklistHint = 'Tambah perlengkapan siaga...';

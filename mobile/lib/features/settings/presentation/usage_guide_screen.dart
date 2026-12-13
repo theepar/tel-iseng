@@ -83,6 +83,7 @@ const _topics = <_Topic>[
       'Izinkan notifikasi SIAGA di Android. Pengingat latihan muncul setiap hari Minggu atau tanggal 1 tiap bulan sekitar pukul 09.00 WIB.',
       'Untuk menghentikan pengingat, pilih “Belum dijadwalkan” lalu simpan.',
       'Untuk mencoba alarm sekarang, ketuk “${AppStrings.settingsTestAlarm}” dan konfirmasi. Izinkan notifikasi jika diminta.',
+      'Sirine asli berbunyi otomatis bila Anda berada di dalam radius bahaya gunung api berstatus Awas. Tidak ada sakelar yang perlu dinyalakan, cukup izinkan notifikasi dan lokasi.',
     ],
   ),
   (

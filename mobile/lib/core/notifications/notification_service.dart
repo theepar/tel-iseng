@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-import 'alert_style.dart';
 import 'simulation_schedule.dart';
 
 class NotificationService {
@@ -9,10 +8,38 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
-  static final _channelId = AlertStyle.standard.channelId;
-  static final _channelName = AlertStyle.standard.channelName;
+  static const _channelId = 'siaga_alerts';
+  static const _channelName = 'Peringatan bencana';
   static const _channelDescription =
       'Peringatan resmi gunung api dan gempa bumi';
+
+  static const _sirenChannelId = 'siaga_siren';
+  static const _sirenChannelName = 'Sirine darurat';
+  static const _sirenChannelDescription =
+      'Sirine dan getar SOS saat Anda berada di dalam radius bahaya';
+  static const _siren = RawResourceAndroidNotificationSound('siren');
+  static const _insistent = 4;
+  static final _sosPattern = Int64List.fromList([
+    0,
+    200,
+    200,
+    200,
+    200,
+    200,
+    600,
+    600,
+    200,
+    600,
+    200,
+    600,
+    600,
+    200,
+    200,
+    200,
+    200,
+    200,
+    1400,
+  ]);
 
   bool get _supported =>
       !kIsWeb &&
@@ -34,18 +61,29 @@ class NotificationService {
           ),
         ),
       );
-      await _plugin
+      final android = _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.createNotificationChannel(
-            AndroidNotificationChannel(
-              _channelId,
-              _channelName,
-              description: _channelDescription,
-              importance: Importance.max,
-            ),
-          );
+          >();
+      await android?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _channelId,
+          _channelName,
+          description: _channelDescription,
+          importance: Importance.max,
+        ),
+      );
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(
+          _sirenChannelId,
+          _sirenChannelName,
+          description: _sirenChannelDescription,
+          importance: Importance.max,
+          sound: _siren,
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+          vibrationPattern: _sosPattern,
+        ),
+      );
       _ready = true;
     } catch (e) {
       debugPrint('notifications init failed: $e');
@@ -152,12 +190,10 @@ class NotificationService {
     }
   }
 
-  Future<void> show({
+  Future<void> alarm({
     required int id,
     required String title,
     required String body,
-    AlertStyle style = AlertStyle.standard,
-    Duration? timeout,
   }) async {
     if (!_supported) return;
     await init();
@@ -168,8 +204,54 @@ class NotificationService {
         title: title,
         body: body,
         notificationDetails: NotificationDetails(
-          android: style.androidDetails(timeout: timeout),
+          android: AndroidNotificationDetails(
+            _sirenChannelId,
+            _sirenChannelName,
+            channelDescription: _sirenChannelDescription,
+            importance: Importance.max,
+            priority: Priority.max,
+            category: AndroidNotificationCategory.alarm,
+            sound: _siren,
+            audioAttributesUsage: AudioAttributesUsage.alarm,
+            vibrationPattern: _sosPattern,
+            additionalFlags: Int32List.fromList([_insistent]),
+            visibility: NotificationVisibility.public,
+            styleInformation: BigTextStyleInformation(body),
+          ),
           iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentSound: true,
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('siren failed: $e');
+    }
+  }
+
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    if (!_supported) return;
+    await init();
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channelId,
+            _channelName,
+            channelDescription: _channelDescription,
+            importance: Importance.max,
+            priority: Priority.high,
+            category: AndroidNotificationCategory.alarm,
+          ),
+          iOS: DarwinNotificationDetails(
             presentAlert: true,
             presentSound: true,
           ),
