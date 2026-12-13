@@ -5,6 +5,13 @@ import '../../../core/theme/app_theme.dart';
 import 'hazard_summary.dart';
 
 extension HazardKindStyle on HazardKind {
+  String get label => switch (this) {
+    HazardKind.volcano => 'Gunung api',
+    HazardKind.earthquake => 'Gempa bumi',
+    HazardKind.landslide => 'Tanah longsor',
+    HazardKind.tsunami => 'Tsunami',
+  };
+
   IconData get icon => switch (this) {
     HazardKind.volcano => Icons.volcano,
     HazardKind.earthquake => Icons.crisis_alert,

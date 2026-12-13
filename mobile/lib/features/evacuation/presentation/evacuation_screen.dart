@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/data/magma_map.dart';
+import '../../hazard/models/hazard_style.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
@@ -401,6 +402,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                         : _selectedFilter == EvacuationFilter.safeDistance
                         ? _SafeDistanceGpsCard(
                             hazardName: selected.name,
+                            hazardKind: selected.kind,
                             distanceKm: gps == null
                                 ? null
                                 : _distanceToSelectedKm(selected, gps),
@@ -728,6 +730,7 @@ class _RouteInfoRow extends StatelessWidget {
 class _SafeDistanceGpsCard extends StatelessWidget {
   const _SafeDistanceGpsCard({
     required this.hazardName,
+    required this.hazardKind,
     required this.distanceKm,
     required this.safeRadiusKm,
     required this.userPosition,
@@ -735,6 +738,7 @@ class _SafeDistanceGpsCard extends StatelessWidget {
   });
 
   final String hazardName;
+  final HazardKind hazardKind;
   final double? distanceKm;
   final double safeRadiusKm;
   final LatLng? userPosition;
@@ -748,23 +752,20 @@ class _SafeDistanceGpsCard extends StatelessWidget {
         ? distance >= safeRadiusKm
         : null;
     final radiusLabel = safeRadiusKm.toStringAsFixed(1);
-    final (badgeBg, badgeFg, badgeIcon, status) = switch (outsideRadius) {
+    final (badgeBg, badgeFg, status) = switch (outsideRadius) {
       true => (
         const Color(0xFFDCFCE7),
         const Color(0xFF16A34A),
-        Icons.verified_user,
         'Di luar radius $radiusLabel km',
       ),
       false => (
         const Color(0xFFFEE2E2),
         const Color(0xFFDC2626),
-        Icons.warning_amber_rounded,
         'Di dalam radius $radiusLabel km',
       ),
       null => (
         const Color(0xFFF1F5F9),
         AppColors.textSecondary,
-        Icons.info_outline,
         gps == null
             ? AppStrings.tripNeedLocation
             : 'Radius bahaya belum diketahui',
@@ -788,24 +789,23 @@ class _SafeDistanceGpsCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  '${AppStrings.safeDistanceTitle} · $hazardName',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(badgeIcon, size: 20, color: badgeFg),
-            ],
+          const Text(
+            AppStrings.safeDistanceTitle,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '$hazardName · ${hazardKind.label}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
           ),
           const SizedBox(height: 10),
           Container(
