@@ -73,6 +73,23 @@ Push is off until a Firebase config exists. Without `android/app/google-services
 
 Phones without Google Play services use polling. Enable the sender on the [backend](../backend/README.md#notifikasi-push-fcm). The console notification test checks Android delivery. To exercise alert sync, use a data-only wake after a signed alert has been saved on a test backend.
 
+FlutterFire CLI workspace files are kept local. The Android build loads its native configuration from `google-services.json`.
+
+## Offline maps
+
+Open **Pengaturan > Peta offline** to see the Indonesia and Magelang-Sleman packs, download progress and the network policy. The Indonesia pack covers zoom 0-9. The regional pack provides local detail. The app streams missing tiles when a connection is available.
+
+## Debug location
+
+Use an Android debug build and select SIAGA as the mock location app in Developer options. Send the coordinates from ADB:
+
+```sh
+adb shell am broadcast -n id.teliseng.tel_iseng/.MockLocationReceiver --es lat -7.62 --es lng 110.37
+adb shell am broadcast -n id.teliseng.tel_iseng/.MockLocationReceiver --ez off true
+```
+
+The debug receiver requires Android's `DUMP` permission, which ADB shell has. Release builds omit the receiver.
+
 ## Map orientation
 
 Tap the compass to select **Utara di atas** or **Ikuti arah HP**. Android follows the device's magnetic heading, including while the phone is stationary. The map stays north-up until a heading is available. GPS readings and distances appear after a device location fix.
