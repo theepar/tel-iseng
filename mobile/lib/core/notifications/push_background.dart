@@ -9,6 +9,7 @@ import '../identity/device_identity.dart';
 import '../storage/local_store.dart';
 import '../sync/sync_service.dart';
 import 'alert_notifier.dart';
+import 'alert_style.dart';
 import 'notification_service.dart';
 
 bool isAlertWake(Map<String, dynamic> data) =>
@@ -29,17 +30,20 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
 Future<void> runBackgroundSync({
   SyncService? sync,
   NotificationService? notifications,
+  AlarmPrefs? prefs,
 }) async {
   try {
     final notifier = notifications ?? NotificationService();
     var service = sync;
+    var alarm = prefs ?? const AlarmPrefs();
     if (service == null) {
       final store = await LocalStore.open();
+      alarm = prefs ?? AlarmPrefs.fromStore(store);
       final api = ApiClient(identity: DeviceIdentity.ephemeral());
       service = SyncService(api, store);
     }
     final result = await service.sync();
-    await notifyNewAlerts(notifier, result.newAlerts);
+    await notifyNewAlerts(notifier, result.newAlerts, prefs: alarm);
   } catch (e) {
     debugPrint('push background sync failed: $e');
   }

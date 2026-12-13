@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'alert_style.dart';
 import 'simulation_schedule.dart';
 
 class NotificationService {
@@ -8,8 +9,8 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
-  static const _channelId = 'siaga_alerts';
-  static const _channelName = 'Peringatan bencana';
+  static final _channelId = AlertStyle.standard.channelId;
+  static final _channelName = AlertStyle.standard.channelName;
   static const _channelDescription =
       'Peringatan resmi gunung api dan gempa bumi';
 
@@ -38,7 +39,7 @@ class NotificationService {
             AndroidFlutterLocalNotificationsPlugin
           >()
           ?.createNotificationChannel(
-            const AndroidNotificationChannel(
+            AndroidNotificationChannel(
               _channelId,
               _channelName,
               description: _channelDescription,
@@ -155,6 +156,8 @@ class NotificationService {
     required int id,
     required String title,
     required String body,
+    AlertStyle style = AlertStyle.standard,
+    Duration? timeout,
   }) async {
     if (!_supported) return;
     await init();
@@ -164,16 +167,9 @@ class NotificationService {
         id: id,
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channelId,
-            _channelName,
-            channelDescription: _channelDescription,
-            importance: Importance.max,
-            priority: Priority.high,
-            category: AndroidNotificationCategory.alarm,
-          ),
-          iOS: DarwinNotificationDetails(
+        notificationDetails: NotificationDetails(
+          android: style.androidDetails(timeout: timeout),
+          iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentSound: true,
           ),

@@ -20,6 +20,7 @@ import 'models/models.dart';
 import '../features/posko/data/forum_service.dart';
 import 'location/location_service.dart';
 import 'notifications/alert_notifier.dart';
+import 'notifications/alert_style.dart';
 import 'notifications/notification_service.dart';
 import 'notifications/push_service.dart';
 import 'notifications/simulation_schedule.dart';
@@ -316,7 +317,13 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       if (result.newAlerts.isNotEmpty) {
         unawaited(
           _notifyGate
-              .then((_) => notifyNewAlerts(notifications, result.newAlerts))
+              .then(
+                (_) => notifyNewAlerts(
+                  notifications,
+                  result.newAlerts,
+                  prefs: AlarmPrefs.fromStore(store),
+                ),
+              )
               .catchError((Object e) {
                 debugPrint('alert notification failed: $e');
               }),
@@ -602,9 +609,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   HazardSummary? get latestHazard {
-    final list = _collectAllHazards(
-      onlyEvacuation: false,
-    ).where((h) => h.isCurrent || h.requiresEvacuation).toList();
+    final list = _collectAllHazards(onlyEvacuation: false)
+        .where((h) => h.isCurrent || h.requiresEvacuation)
+        .toList();
     if (list.isEmpty) return null;
     final gps = gpsPosition;
     list.sort((a, b) {

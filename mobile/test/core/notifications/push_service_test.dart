@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tel_iseng/core/models/models.dart';
+import 'package:tel_iseng/core/notifications/alert_style.dart';
 import 'package:tel_iseng/core/notifications/alert_notifier.dart';
 import 'package:tel_iseng/core/notifications/notification_service.dart';
 import 'package:tel_iseng/core/notifications/push_service.dart';
@@ -40,13 +41,17 @@ class FakeTransport implements PushTransport {
 
 class RecordingNotifications extends NotificationService {
   final List<({int id, String title, String body})> shown = [];
+  final List<AlertStyle> styles = [];
 
   @override
   Future<void> show({
     required int id,
     required String title,
     required String body,
+    AlertStyle style = AlertStyle.standard,
+    Duration? timeout,
   }) async {
+    styles.add(style);
     shown.add((id: id, title: title, body: body));
   }
 }

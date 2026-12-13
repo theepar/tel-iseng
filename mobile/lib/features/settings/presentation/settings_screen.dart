@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
+import '../../../core/notifications/alert_style.dart';
 import '../../../core/notifications/simulation_schedule.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/strings/app_strings.dart';
@@ -245,7 +246,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmTestAlarm() async {
     final ok = await _confirmAction(
       title: 'Uji Simulasi Alarm Darurat',
-      message: 'Perangkat akan membunyikan sirine dan getaran pola SOS untuk menguji kesiapan alarm.',
+      message: AppStrings.settingsTestAlarmPreview(
+        siren: _bypassDnd,
+        sos: _flashAndVibrate,
+      ),
     );
     if (!mounted || !ok) return;
     final notifications = AppData.instance.notifications;
@@ -254,6 +258,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       id: 1,
       title: 'Uji Alarm ${AppStrings.appName}',
       body: 'Ini simulasi. Notifikasi peringatan berfungsi.',
+      style: AlertStyle.forAlert(
+        severe: true,
+        prefs: AlarmPrefs(bypass: _bypassDnd, sosVibration: _flashAndVibrate),
+      ),
+      timeout: const Duration(seconds: 15),
     );
     if (!mounted) return;
     _showSnack(AppStrings.settingsTestAlarmMsg);

@@ -361,13 +361,27 @@ abstract final class AppStrings {
       'Peringatan dini Gunung Api, Gempa Bumi, Tsunami & Gerakan Tanah';
   static const String settingsBypassDnd = 'Bypass Mode Senyap / DND';
   static const String settingsBypassDndDesc =
-      'Sirine tetap berbunyi untuk status Awas & Gempa M ≥ 5.5';
-  static const String settingsFlashSos = 'Getaran Pola Darurat & Flash';
+      'Awas, gempa M ≥ 5.5, atau potensi tsunami berbunyi lewat volume alarm, juga saat senyap. Tidak tembus mode Hening Total.';
+  static const String settingsFlashSos = 'Getaran Pola Darurat (SOS)';
   static const String settingsFlashSosDesc =
-      'Pola getaran SOS berulang saat peringatan aktif';
+      'Getaran SOS berulang sampai peringatan bahaya dibuka atau ditutup';
   static const String settingsTestAlarm = 'Uji Simulasi Alarm Darurat';
   static const String settingsTestAlarmMsg =
-      'Simulasi alarm darurat diuji (sirine & getaran SOS).';
+      'Uji alarm dikirim. Cek suara dan getarannya.';
+  static String settingsTestAlarmPreview({
+    required bool siren,
+    required bool sos,
+  }) {
+    if (!siren && !sos) {
+      return 'Hanya notifikasi biasa. Aktifkan sirine atau getaran SOS untuk alarm penuh.';
+    }
+    final what = [
+      if (siren) 'sirine lewat volume alarm',
+      if (sos) 'getaran pola SOS',
+    ].join(' dan ');
+    return 'Perangkat akan membunyikan $what, berhenti sendiri setelah 15 detik.';
+  }
+
   static const String settingsQuickSection = 'Pengaturan & Dialog Cepat';
   static const String settingsChecklistTitle = 'Checklist Tas Siaga Bencana';
   static const String settingsChecklistHint = 'Tambah perlengkapan siaga...';
