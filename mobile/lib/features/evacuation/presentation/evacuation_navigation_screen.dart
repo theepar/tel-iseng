@@ -194,7 +194,12 @@ class _EvacuationNavigationScreenState
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          28 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: ListenableBuilder(
           listenable: _session,
           builder: (context, _) {
