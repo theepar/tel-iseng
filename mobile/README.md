@@ -77,7 +77,7 @@ FlutterFire CLI workspace files are kept local. The Android build loads its nati
 
 ## Offline maps
 
-Open **Pengaturan > Peta offline** to see the Indonesia and Magelang-Sleman packs, download progress and the network policy. The Indonesia pack covers zoom 0-9. The regional pack provides local detail. The app streams missing tiles when a connection is available.
+Open **Pengaturan > Peta offline** to see or download the Indonesia basemap at zoom 0-9. The app streams missing tiles when a connection is available and can still read previously installed regional tiles.
 
 ## Debug location
 

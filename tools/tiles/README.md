@@ -127,9 +127,9 @@ python -I tools/tiles/render_tiles.py indonesia --server http://127.0.0.1:8080 -
 ```
 
 Copy the finished file to `backend/data/tiles/indonesia.mbtiles`. The backend advertises it as `basemap` at
-`GET /api/regions` and as `base_tiles` in sync. The app downloads it separately from the Magelang-Sleman pack.
-Downloaded tiles take priority over streaming tiles. In **Pengaturan > Peta offline**, users can check each
-download and choose the network policy for large files. Outside the region pack, zoom out to level 9 for
+`GET /api/regions` and as `base_tiles` in sync. New app builds offer the Indonesia packet for download.
+Downloaded and previously installed regional tiles take priority over streaming tiles. In **Pengaturan > Peta offline**,
+users can check the Indonesia download and choose the network policy when it exceeds the large-file threshold. Zoom out to level 9 for
 offline coverage when the tile cache has no street-level imagery.
 
 Tests cover tile math, MBTiles packaging and localhost-only rendering. Generated map files stay outside Git.

@@ -42,14 +42,10 @@ class _OfflineMapsContents extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final stored = data.baseTiles.installedBytes + data.tiles.installedBytes;
-    final downloading =
-        data.baseTiles.state == OfflineTilesState.downloading ||
-        data.tiles.state == OfflineTilesState.downloading;
-    final canDownload =
-        !downloading &&
-        (_needsDownload(data.baseTiles, data.baseTilesSizeBytes) ||
-            _needsDownload(data.tiles, data.tilesSizeBytes));
+    final stored = data.baseTiles.installedBytes;
+    final size = data.baseTilesSizeBytes;
+    final downloading = data.baseTiles.state == OfflineTilesState.downloading;
+    final canDownload = !downloading && _needsDownload(data.baseTiles, size);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       shrinkWrap: true,
@@ -92,67 +88,63 @@ class _OfflineMapsContents extends StatelessWidget {
             border: Border.all(color: AppColors.divider),
             borderRadius: BorderRadius.circular(18),
           ),
-          child: Column(
-            children: [
-              _PackStatus(
-                title: 'Indonesia',
-                detail: 'Peta dasar · Zoom 0–9',
-                tiles: data.baseTiles,
-                size: data.baseTilesSizeBytes,
-              ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              _PackStatus(
-                title: 'Magelang–Sleman',
-                detail: 'Peta detail · Zoom 10–16',
-                tiles: data.tiles,
-                size: data.tilesSizeBytes,
-              ),
-            ],
+          child: _PackStatus(
+            title: 'Indonesia',
+            detail: 'Peta dasar · Zoom 0–9',
+            tiles: data.baseTiles,
+            size: size,
           ),
         ),
-        const SizedBox(height: 20),
-        Text(
-          'Jaringan unduhan',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
         const Text(
-          'Berlaku untuk unduhan 25 MB ke atas.',
+          'Detail jalan dimuat saat online.',
           style: TextStyle(color: AppColors.textSecondary),
         ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<TileNetwork>(
-          initialValue: data.tileNetwork,
-          isExpanded: true,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: const Color(0xFFF5F7FA),
-            prefixIcon: const Icon(Icons.wifi_outlined),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
+        if (size >= TilePolicy.largeBytes) ...[
+          const SizedBox(height: 20),
+          Text(
+            'Jaringan unduhan',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
           ),
-          items: const [
-            DropdownMenuItem(
-              value: TileNetwork.ask,
-              child: Text('Tanya saat pakai data seluler'),
+          const SizedBox(height: 4),
+          const Text(
+            'Berlaku untuk unduhan 25 MB ke atas.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<TileNetwork>(
+            initialValue: data.tileNetwork,
+            isExpanded: true,
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: const Color(0xFFF5F7FA),
+              prefixIcon: const Icon(Icons.wifi_outlined),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
             ),
-            DropdownMenuItem(
-              value: TileNetwork.wifiOnly,
-              child: Text('Wi-Fi saja'),
-            ),
-            DropdownMenuItem(
-              value: TileNetwork.anyNetwork,
-              child: Text('Semua jaringan'),
-            ),
-          ],
-          onChanged: (value) {
-            if (value != null) data.setTileNetwork(value);
-          },
-        ),
+            items: const [
+              DropdownMenuItem(
+                value: TileNetwork.ask,
+                child: Text('Tanya saat pakai data seluler'),
+              ),
+              DropdownMenuItem(
+                value: TileNetwork.wifiOnly,
+                child: Text('Wi-Fi saja'),
+              ),
+              DropdownMenuItem(
+                value: TileNetwork.anyNetwork,
+                child: Text('Semua jaringan'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) data.setTileNetwork(value);
+            },
+          ),
+        ],
         if (canDownload) ...[
           const SizedBox(height: 16),
           if (data.online)

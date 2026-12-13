@@ -455,14 +455,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     baseTiles.progress,
   );
 
-  Future<void> _ensureTiles({bool force = false}) async {
-    await baseTiles.ensure(sync.baseTiles, force: force);
-    await tiles.ensure(sync.tiles, force: force);
-  }
+  Future<void> _ensureTiles({bool force = false}) =>
+      baseTiles.ensure(sync.baseTiles, force: force);
 
   TileNetwork get tileNetwork => tilePolicy.network;
-
-  int get tilesSizeBytes => _sizeOf(sync.tiles);
 
   int get baseTilesSizeBytes => _sizeOf(sync.baseTiles);
 
