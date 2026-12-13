@@ -94,6 +94,26 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
     }
   }
 
+  Future<void> _pickPeer() async {
+    if (_devices.isEmpty || _link != _Link.idle) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => _PeerPickerSheet(devices: _devices, selectedId: _peer),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _peer = picked;
+      _error = null;
+      _draft.clear();
+    });
+  }
+
   Future<void> _openLink(String method) async {
     final peer = _peer;
     if (peer == null || _link != _Link.idle) return;
@@ -368,76 +388,60 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
                         ),
                         const SizedBox(height: 14),
                         if (_link == _Link.idle) ...[
-                          DropdownButtonFormField<String>(
-                            key: ValueKey(_peer),
-                            initialValue: _peer,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              labelText: 'Perangkat pasangan',
-                              filled: true,
-                              fillColor: const Color(0xFFF8FAFC),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: AppColors.divider,
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: AppColors.divider,
-                                ),
-                              ),
-                            ),
-                            items: [
-                              for (final MapEntry(:key, :value)
-                                  in _devices.entries)
-                                DropdownMenuItem(
-                                  value: key,
-                                  child: Text(value),
-                                ),
-                            ],
-                            onChanged: (value) => setState(() {
-                              _peer = value;
-                              _error = null;
-                              _draft.clear();
-                            }),
+                          _PeerSelectorTile(
+                            selectedName: _peer == null
+                                ? null
+                                : _devices[_peer],
+                            onTap: _pickPeer,
                           ),
                           const SizedBox(height: 12),
                           Row(
                             children: [
                               Expanded(
+                                flex: 6,
                                 child: SizedBox(
                                   height: 46,
                                   child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
+                                    ),
                                     onPressed: connectable
                                         ? () => _openLink('listen')
                                         : null,
                                     icon: const Icon(
                                       Icons.hearing_outlined,
-                                      size: 18,
+                                      size: 17,
                                     ),
                                     label: const Text(
                                       'Tunggu sambungan',
-                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                      style: TextStyle(fontSize: 13),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
                               Expanded(
+                                flex: 5,
                                 child: SizedBox(
                                   height: 46,
                                   child: FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
+                                    ),
                                     onPressed: connectable
                                         ? () => _openLink('connect')
                                         : null,
-                                    icon: const Icon(Icons.link, size: 18),
-                                    label: const Text('Sambungkan'),
+                                    icon: const Icon(Icons.link, size: 17),
+                                    label: const Text(
+                                      'Sambungkan',
+                                      maxLines: 1,
+                                      style: TextStyle(fontSize: 13),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -702,6 +706,220 @@ class _SetupCard extends StatelessWidget {
             SizedBox(width: double.infinity, height: 46, child: action!),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _PeerSelectorTile extends StatelessWidget {
+  const _PeerSelectorTile({required this.selectedName, required this.onTap});
+
+  final String? selectedName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSelection = selectedName != null && selectedName!.isNotEmpty;
+    return Material(
+      color: const Color(0xFFF8FAFC),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: hasSelection ? AppColors.primaryBlue : AppColors.divider,
+              width: hasSelection ? 1.4 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: hasSelection
+                      ? const Color(0xFFEFF6FF)
+                      : const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  hasSelection
+                      ? Icons.smartphone_rounded
+                      : Icons.devices_other_rounded,
+                  size: 20,
+                  color: hasSelection
+                      ? AppColors.primaryBlue
+                      : AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Perangkat pasangan',
+                      style: TextStyle(
+                        fontSize: hasSelection ? 11.5 : 14,
+                        fontWeight: hasSelection
+                            ? FontWeight.w600
+                            : FontWeight.w600,
+                        color: hasSelection
+                            ? AppColors.textMuted
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                    if (hasSelection) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        selectedName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Ketuk untuk memilih HP terpasang',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PeerPickerSheet extends StatelessWidget {
+  const _PeerPickerSheet({required this.devices, required this.selectedId});
+
+  final Map<String, String> devices;
+  final String? selectedId;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(18, 0, 18, 18 + bottomPad),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Pilih Perangkat Pasangan',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Pilih HP yang sudah dipasangkan lewat Bluetooth perangkat.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 14),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: devices.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (ctx, i) {
+                  final entry = devices.entries.elementAt(i);
+                  final selected = entry.key == selectedId;
+                  return Material(
+                    color: selected
+                        ? const Color(0xFFEFF6FF)
+                        : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      onTap: () => Navigator.of(ctx).pop(entry.key),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: selected
+                                ? AppColors.primaryBlue
+                                : AppColors.divider,
+                            width: selected ? 1.4 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AppColors.primaryBlue
+                                    : const Color(0xFFE2E8F0),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                Icons.bluetooth_rounded,
+                                size: 19,
+                                color: selected
+                                    ? Colors.white
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                entry.value,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            if (selected)
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                color: AppColors.primaryBlue,
+                                size: 20,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
