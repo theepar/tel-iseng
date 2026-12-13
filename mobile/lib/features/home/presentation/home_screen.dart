@@ -391,7 +391,6 @@ class _HomeScreenState extends State<HomeScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: Reveal.list([
               _MapPill(
-                icon: Icons.sos_rounded,
                 label: AppStrings.sosButton,
                 color: AppColors.iconRed,
                 onPressed: _openSos,
@@ -482,13 +481,13 @@ class _HomeScreenState extends State<HomeScreen>
 
 class _MapPill extends StatelessWidget {
   const _MapPill({
-    required this.icon,
+    this.icon,
     required this.label,
     required this.onPressed,
     this.color,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final VoidCallback onPressed;
   final Color? color;
@@ -505,12 +504,17 @@ class _MapPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         onTap: onPressed,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: EdgeInsets.symmetric(
+            horizontal: icon == null ? 16 : 12,
+            vertical: 9,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 18, color: ink),
-              const SizedBox(width: 6),
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: ink),
+                const SizedBox(width: 6),
+              ],
               Text(
                 label,
                 style: TextStyle(
