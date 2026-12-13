@@ -20,8 +20,8 @@ abstract final class AppStrings {
   static const String mapLayerSubtitle =
       'Pilih satu jenis bencana. Ketuk lagi untuk menampilkan semua jenis.';
   static const String layerPeriodTitle = 'Waktu Kejadian';
-  static const String layerPeriodSubtitle =
-      'Status gunung api selalu tampil. Ketuk lagi untuk semua waktu.';
+  static const String layerPeriodSubtitle = 'Status gunung api selalu tampil.';
+  static const String periodAll = 'Semua waktu';
   static const String periodToday = '24 jam';
   static const String periodWeek = 'Minggu ini';
   static const String periodMonth = 'Bulan ini';

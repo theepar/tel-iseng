@@ -61,6 +61,8 @@ void showHazardLayerSheet({
 
   showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     sheetAnimationStyle: Motion.instance.overlayStyle,
     useRootNavigator: true,
     backgroundColor: AppColors.surfaceWhite,
@@ -179,6 +181,11 @@ void showHazardLayerSheet({
                             runSpacing: 10,
                             children: [
                               for (final (period, label, icon) in const [
+                                (
+                                  HazardPeriod.all,
+                                  AppStrings.periodAll,
+                                  Icons.date_range_outlined,
+                                ),
                                 (
                                   HazardPeriod.today,
                                   AppStrings.periodToday,

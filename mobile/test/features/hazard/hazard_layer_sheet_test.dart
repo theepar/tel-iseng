@@ -55,51 +55,55 @@ void main() {
     ]);
   });
 
-  testWidgets('layer sheet shows Tampilkan Semua chip and offers time periods', (
-    tester,
-  ) async {
-    final periods = <HazardPeriod>[];
+  testWidgets(
+    'layer sheet shows Tampilkan Semua chip and offers time periods',
+    (tester) async {
+      final periods = <HazardPeriod>[];
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => showHazardLayerSheet(
-                  context: context,
-                  selectedLayer: HazardLayerFilter.all,
-                  onLayerSelected: (_) {},
-                  onPeriodSelected: periods.add,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => showHazardLayerSheet(
+                    context: context,
+                    selectedLayer: HazardLayerFilter.all,
+                    onLayerSelected: (_) {},
+                    onPeriodSelected: periods.add,
+                  ),
+                  child: const Text('open'),
                 ),
-                child: const Text('open'),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Tampilkan Semua'), findsOneWidget);
-    await tester.tap(find.text(AppStrings.periodWeek));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(AppStrings.periodWeek));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(AppStrings.periodToday));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(AppStrings.periodMonth));
-    await tester.pumpAndSettle();
+      expect(find.text('Tampilkan Semua'), findsOneWidget);
+      await tester.tap(find.text(AppStrings.periodWeek));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.periodWeek));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.periodToday));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.periodMonth));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.periodAll));
+      await tester.pumpAndSettle();
 
-    expect(periods, [
-      HazardPeriod.week,
-      HazardPeriod.all,
-      HazardPeriod.today,
-      HazardPeriod.month,
-    ]);
-  });
+      expect(periods, [
+        HazardPeriod.week,
+        HazardPeriod.all,
+        HazardPeriod.today,
+        HazardPeriod.month,
+        HazardPeriod.all,
+      ]);
+    },
+  );
 
   test('periods follow the last 24 hours, the week and the month', () {
     final now = DateTime(2026, 12, 16, 10, 30);
