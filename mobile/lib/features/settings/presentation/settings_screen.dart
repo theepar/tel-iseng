@@ -9,6 +9,7 @@ import '../../../core/notifications/simulation_schedule.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/tiles/offline_tiles.dart';
 import '../../../core/motion/motion.dart';
 import 'offline_maps_sheet.dart';
 import 'usage_guide_screen.dart';
@@ -909,11 +910,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 10),
         if (!kIsWeb) ...[
-          _QuickActionTile(
-            icon: Icons.map_outlined,
-            title: 'Peta offline',
-            subtitle: 'Lihat status dan jaringan unduhan',
-            onTap: () => showOfflineMapsSheet(context, AppData.instance),
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              AppData.instance,
+              AppData.instance.vectorMaps,
+            ]),
+            builder: (context, _) {
+              final data = AppData.instance;
+              final maps = data.vectorMaps;
+              final activeVector = maps.packs
+                  .where((p) => p.tiles.state == OfflineTilesState.downloading)
+                  .firstOrNull;
+              final vectorReady = maps.packs.any(
+                (p) => p.tiles.state == OfflineTilesState.ready,
+              );
+              final tiles = data.tiles;
+              final base = data.baseTiles;
+              final downloading =
+                  activeVector?.tiles ??
+                  (tiles.state == OfflineTilesState.downloading
+                      ? tiles
+                      : base.state == OfflineTilesState.downloading
+                      ? base
+                      : null);
+              final subtitle = downloading != null
+                  ? 'Mengunduh ${activeVector?.name ?? 'peta'} ${((downloading.progress ?? 0) * 100).round()}%'
+                  : (vectorReady ||
+                        tiles.state == OfflineTilesState.ready ||
+                        base.state == OfflineTilesState.ready)
+                  ? 'Peta wilayah siap dipakai offline'
+                  : 'Lihat status dan jaringan unduhan';
+              return _QuickActionTile(
+                icon: Icons.map_outlined,
+                title: 'Peta offline',
+                subtitle: subtitle,
+                onTap: () => showOfflineMapsSheet(context, data),
+              );
+            },
           ),
           const SizedBox(height: 10),
         ],

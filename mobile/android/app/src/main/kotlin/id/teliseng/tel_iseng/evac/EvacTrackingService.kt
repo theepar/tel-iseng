@@ -64,7 +64,10 @@ class EvacTrackingService : Service(), LocationListener {
         (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(EvacNotifier.ID_ARRIVE)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         gpsOn = isGpsEnabled()
-        if (!tryStartForeground(EvacNotifier.trip(this, parsed.first, null, gpsOn))) {
+        val distanceM = intent.getDoubleExtra(EXTRA_DISTANCE_M, 0.0)
+        val durationS = intent.getDoubleExtra(EXTRA_DURATION_S, 0.0)
+        val initialSnap = seedInitialLocation() ?: engine?.seedFromRoute(distanceM, durationS)
+        if (!tryStartForeground(EvacNotifier.trip(this, parsed.first, initialSnap, gpsOn))) {
             EvacBridge.emitError("foreground_denied", "foreground service not allowed")
             finish("error")
             return
@@ -77,6 +80,29 @@ class EvacTrackingService : Service(), LocationListener {
         if (finished) return
         handler.postDelayed(timeoutTask, MAX_TRIP_MS)
         EvacBridge.emitState(parsed.first, engine?.lastSnapshot, gpsOn, running = true)
+    }
+
+    private fun seedInitialLocation(): Snapshot? {
+        val currentEngine = engine ?: return null
+        val lm = locationManager ?: return null
+        val now = System.currentTimeMillis()
+        var bestLoc: Location? = null
+        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
+            val loc = try { lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } catch (_: Exception) { null } ?: continue
+            val ageMs = (SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1_000_000L
+            if (ageMs <= SEED_MAX_AGE_MS && (bestLoc == null || loc.elapsedRealtimeNanos > bestLoc.elapsedRealtimeNanos)) {
+                bestLoc = loc
+            }
+        }
+        val loc = bestLoc ?: return null
+        val fix = Fix(
+            lat = loc.latitude,
+            lng = loc.longitude,
+            accuracyM = if (loc.hasAccuracy()) loc.accuracy.toDouble().coerceAtMost(90.0) else 25.0,
+            speedMps = if (loc.hasSpeed()) loc.speed.toDouble() else null,
+            timeMs = now,
+        )
+        return currentEngine.onFix(fix)
     }
 
     private fun parse(intent: Intent): Pair<TripSpec, RoutePath>? {
@@ -310,6 +336,7 @@ class EvacTrackingService : Service(), LocationListener {
         const val MIN_TIME_MS = 2000L
         const val MIN_DISTANCE_M = 8f
         const val MAX_FIX_AGE_MS = 30_000L
+        const val SEED_MAX_AGE_MS = 1_800_000L
         const val GPS_PREFERENCE_MS = 15_000L
         const val NOTIFY_MIN_INTERVAL_MS = 4_000L
         const val NOTIFY_MIN_DELTA_M = 10.0

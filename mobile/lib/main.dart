@@ -147,8 +147,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
   final Set<int> _opened = {0};
-  Timer? _prewarm;
-
   void _select(int index) => setState(() {
     _currentIndex = index;
     _opened.add(index);
@@ -161,27 +159,14 @@ class _AppShellState extends State<AppShell> {
       final launch = _pendingEvacLaunch;
       _pendingEvacLaunch = null;
       if (launch != null) _handleEvacLaunch(launch);
-      _prewarm = Timer(const Duration(seconds: 4), _prewarmNext);
     });
   }
 
-  void _prewarmNext() {
-    if (!mounted) return;
-    final next = [1, 2, 3].where((i) => !_opened.contains(i)).firstOrNull;
-    if (next == null) return;
-    setState(() => _opened.add(next));
-    _prewarm = Timer(const Duration(milliseconds: 900), _prewarmNext);
-  }
-
-  @override
-  void dispose() {
-    _prewarm?.cancel();
-    super.dispose();
-  }
-
-  Widget _tab(int index, Widget screen) => TickerMode(
-    enabled: _currentIndex == index,
-    child: _opened.contains(index) ? screen : const SizedBox.shrink(),
+  Widget _tab(int index, Widget screen) => RepaintBoundary(
+    child: TickerMode(
+      enabled: _currentIndex == index,
+      child: _opened.contains(index) ? screen : const SizedBox.shrink(),
+    ),
   );
 
   @override

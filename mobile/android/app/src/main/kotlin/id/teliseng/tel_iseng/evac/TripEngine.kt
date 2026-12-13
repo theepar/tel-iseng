@@ -42,6 +42,9 @@ class Snapshot(
     val lat: Double,
     val lng: Double,
     val accuracyM: Double,
+    val detectedMode: String = "Jalan kaki",
+    val nextTurnDir: String? = null,
+    val nextTurnDistM: Double? = null,
 )
 
 class TripConfig(
@@ -88,6 +91,32 @@ class TripEngine(
         offCount = 0
         arriveCount = 0
         bestRemaining = Double.MAX_VALUE
+    }
+
+    fun seedFromRoute(distanceM: Double, durationS: Double): Snapshot? {
+        if (lastSnapshot != null) return lastSnapshot
+        val routeLen = if (path.usable) path.length else 0.0
+        val rem = max(distanceM, routeLen)
+        if (rem <= 1.0) return null
+        val turn = if (path.usable) path.nextTurn(0.0) else null
+        val eta = if (durationS > 0.0) durationS else rem / effectiveSpeed()
+        val snap = Snapshot(
+            remainingM = rem,
+            totalM = rem,
+            progress = 0.0,
+            etaS = eta,
+            stage = Stage.START,
+            lateralM = 0.0,
+            offRoute = false,
+            lat = spec.destLat,
+            lng = spec.destLng,
+            accuracyM = 50.0,
+            detectedMode = detectMotionMode(),
+            nextTurnDir = turn?.direction,
+            nextTurnDistM = turn?.distanceM,
+        )
+        lastSnapshot = snap
+        return snap
     }
 
     fun onFix(fix: Fix): Snapshot? {
@@ -153,6 +182,7 @@ class TripEngine(
             }
         }
 
+        val turn = if (path.usable && !arrived) path.nextTurn(lastAlong) else null
         val snapshot = Snapshot(
             remainingM = if (arrived) 0.0 else remaining,
             totalM = total,
@@ -164,6 +194,9 @@ class TripEngine(
             lat = fix.lat,
             lng = fix.lng,
             accuracyM = fix.accuracyM,
+            detectedMode = detectMotionMode(),
+            nextTurnDir = turn?.direction,
+            nextTurnDistM = turn?.distanceM,
         )
         lastSnapshot = snapshot
         prev = fix
@@ -183,9 +216,27 @@ class TripEngine(
         }
     }
 
+    private fun detectMotionMode(): String {
+        if (speedEma >= 0.4) {
+            return when {
+                speedEma < 2.3 -> "Jalan kaki"
+                speedEma < 6.2 -> "Sepeda"
+                speedEma < 16.0 -> "Motor"
+                else -> "Mobil"
+            }
+        }
+        return when (spec.mode) {
+            "pedestrian" -> "Jalan kaki"
+            "bicycle" -> "Sepeda"
+            "motorcycle" -> "Motor"
+            "car" -> "Mobil"
+            else -> "Otomatis"
+        }
+    }
+
     private fun effectiveSpeed(): Double {
         val avg = spec.avgSpeedMps
-        val blended = if (speedEma >= 0.3) 0.5 * avg + 0.5 * speedEma else avg
+        val blended = if (speedEma >= 0.4) 0.75 * speedEma + 0.25 * avg else avg
         return blended.coerceIn(0.5, 40.0)
     }
 

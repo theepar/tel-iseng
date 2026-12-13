@@ -7,6 +7,38 @@ import '../../../core/theme/app_theme.dart';
 
 enum _Link { idle, connecting, listening, connected }
 
+enum _Transport { ble, wifi, classic }
+
+class _NearbyPeer {
+  const _NearbyPeer({
+    required this.id,
+    required this.name,
+    required this.transport,
+    this.rssi,
+  });
+
+  final String id;
+  final String name;
+  final _Transport transport;
+  final int? rssi;
+
+  static _NearbyPeer? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final name = raw['name'];
+    if (id is! String || name is! String) return null;
+    final transport = switch (raw['transport']) {
+      'ble' => _Transport.ble,
+      'wifi' => _Transport.wifi,
+      _ when id.startsWith('ble:') => _Transport.ble,
+      _ when id.startsWith('wifi:') => _Transport.wifi,
+      _ => _Transport.classic,
+    };
+    final rssi = raw['rssi'] is int ? raw['rssi'] as int : null;
+    return _NearbyPeer(id: id, name: name, transport: transport, rssi: rssi);
+  }
+}
+
 class NearbyChatScreen extends StatefulWidget {
   const NearbyChatScreen({super.key});
 
@@ -23,13 +55,16 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
   final _controller = ScrollController();
   final _conversations = <String, List<({bool outgoing, String text})>>{};
   StreamSubscription<Object?>? _subscription;
-  Map<String, String> _devices = const {};
+  Map<String, _NearbyPeer> _devices = const {};
   String? _peer;
   String? _error;
   bool _loaded = false;
   bool _supported = false;
   bool _allowed = false;
   bool _enabled = false;
+  bool _wifiSupported = false;
+  bool _wifiEnabled = false;
+  bool _scanning = false;
   bool _sending = false;
   _Link _link = _Link.idle;
 
@@ -39,7 +74,8 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
     WidgetsBinding.instance.addObserver(this);
     _subscription = _events.receiveBroadcastStream().listen(
       _onEvent,
-      onError: (Object _) => _showError('Sambungan Bluetooth terputus.'),
+      onError: (Object _) =>
+          _showError('Sambungan perangkat sekitar terputus.'),
     );
     unawaited(_refresh());
   }
@@ -49,28 +85,37 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
     if (state == AppLifecycleState.resumed) unawaited(_refresh());
   }
 
+  Map<String, _NearbyPeer> _parseDevices(Object? rawList) {
+    final items = rawList is List ? rawList : const [];
+    final out = <String, _NearbyPeer>{};
+    for (final raw in items) {
+      final parsed = _NearbyPeer.tryParse(raw);
+      if (parsed != null) out[parsed.id] = parsed;
+    }
+    return out;
+  }
+
   Future<void> _refresh() async {
     try {
       final info = await _methods.invokeMapMethod<Object?, Object?>('status');
       if (info == null || !mounted) return;
-      final devices = info['devices'] as List? ?? const [];
+      final parsed = _parseDevices(info['devices']);
       setState(() {
         _loaded = true;
         _supported = info['supported'] == true;
         _allowed = info['allowed'] == true;
         _enabled = info['enabled'] == true;
-        _devices = {
-          for (final device in devices.whereType<Map>())
-            if (device['id'] is String && device['name'] is String)
-              device['id'] as String: device['name'] as String,
-        };
+        _wifiSupported = info['wifiSupported'] == true;
+        _wifiEnabled = info['wifiEnabled'] == true;
+        _scanning = info['scanning'] == true;
+        _devices = parsed;
         if (!_devices.containsKey(_peer)) _peer = null;
       });
     } on MissingPluginException {
       if (mounted) setState(() => _loaded = true);
     } on PlatformException {
       if (mounted) setState(() => _loaded = true);
-      _showError('Bluetooth belum bisa dibuka. Coba lagi.');
+      _showError('Perangkat sekitar belum bisa dibuka. Coba lagi.');
     }
   }
 
@@ -78,11 +123,11 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
     try {
       final granted = await _methods.invokeMethod<bool>('permission');
       if (granted != true) {
-        _showError('Izinkan Perangkat sekitar di pengaturan aplikasi.');
+        _showError('Izinkan Perangkat sekitar & Wi-Fi di pengaturan aplikasi.');
       }
       await _refresh();
     } on PlatformException {
-      _showError('Izin Bluetooth belum tersedia.');
+      _showError('Izin perangkat sekitar belum tersedia.');
     }
   }
 
@@ -94,17 +139,46 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
     }
   }
 
+  Future<void> _openWifiSettings() async {
+    try {
+      await _methods.invokeMethod<void>('wifiSettings');
+    } on PlatformException {
+      _showError('Buka pengaturan Wi-Fi dari menu perangkat.');
+    }
+  }
+
+  Future<void> _toggleScan() async {
+    if (!_allowed || !_enabled || _link != _Link.idle) return;
+    try {
+      final next = !_scanning;
+      final active = await _methods.invokeMethod<bool>('scan', {
+        'enabled': next,
+      });
+      if (mounted) setState(() => _scanning = active == true);
+    } on MissingPluginException {
+      if (mounted) setState(() => _scanning = false);
+    } on PlatformException {
+      _showError('Pemindaian perangkat belum bisa dijalankan.');
+    }
+  }
+
   Future<void> _pickPeer() async {
     if (_devices.isEmpty || _link != _Link.idle) return;
     final picked = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       useRootNavigator: true,
       showDragHandle: true,
       backgroundColor: AppColors.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => _PeerPickerSheet(devices: _devices, selectedId: _peer),
+      builder: (ctx) => _PeerPickerSheet(
+        devices: _devices,
+        selectedId: _peer,
+        scanning: _scanning,
+        onScan: _toggleScan,
+      ),
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -127,7 +201,7 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
       if (!mounted) return;
       setState(() => _link = _Link.idle);
       _showError(
-        'Perangkat belum bisa disambungkan. Periksa Bluetooth di kedua HP.',
+        'Perangkat belum bisa disambungkan. Periksa Bluetooth/Wi-Fi Direct di kedua HP.',
       );
       unawaited(_refresh());
     }
@@ -148,11 +222,22 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
   void _onEvent(Object? event) {
     if (!mounted || event is! Map) return;
     switch (event['type']) {
+      case 'devices':
+        final parsed = _parseDevices(event['devices']);
+        setState(() {
+          _devices = parsed;
+          if (_peer != null && !_devices.containsKey(_peer)) {
+            _peer = null;
+          }
+        });
+      case 'scan_stopped':
+        setState(() => _scanning = false);
       case 'listening':
         setState(() => _link = _Link.listening);
       case 'connected':
         setState(() {
           _link = _Link.connected;
+          _scanning = false;
           _error = null;
         });
       case 'message':
@@ -219,12 +304,13 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
   @override
   Widget build(BuildContext context) {
     final messages = _conversations[_peer] ?? const [];
+    final activePeer = _peer == null ? null : _devices[_peer];
     final connectable = _peer != null && _link == _Link.idle;
     final status = switch (_link) {
-      _Link.idle => 'Pilih HP yang sudah dipasangkan.',
+      _Link.idle => 'Pilih perangkat',
       _Link.connecting => 'Membuka sambungan…',
       _Link.listening => 'Menunggu. Ketuk Sambungkan di HP satunya.',
-      _Link.connected => 'Terhubung ke ${_devices[_peer] ?? 'perangkat'}',
+      _Link.connected => 'Terhubung ke ${activePeer?.name ?? 'perangkat'}',
     };
     final statusColor = switch (_link) {
       _Link.connected => const Color(0xFF047857),
@@ -248,7 +334,7 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Chat Bluetooth',
+              'Chat Sekitar Offline',
               style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w800,
@@ -256,12 +342,23 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
               ),
             ),
             Text(
-              'Obrolan langsung tanpa internet',
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              'Bluetooth BLE, Klasik & Wi-Fi Direct tanpa internet',
+              style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ],
         ),
         actions: [
+          if (_supported && _wifiSupported)
+            IconButton(
+              tooltip: 'Pengaturan Wi-Fi',
+              onPressed: _openWifiSettings,
+              icon: Icon(
+                _wifiEnabled ? Icons.wifi_tethering : Icons.wifi_off_outlined,
+                color: _wifiEnabled
+                    ? AppColors.primaryBlue
+                    : AppColors.textMuted,
+              ),
+            ),
           if (_supported)
             IconButton(
               tooltip: 'Pengaturan Bluetooth',
@@ -276,7 +373,7 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
       ),
       body: Column(
         children: [
-          const _BluetoothNote(),
+          const _NearbyNote(),
           Expanded(
             child: ListView(
               controller: _controller,
@@ -293,14 +390,14 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
                 if (_loaded && !_supported)
                   const _SetupCard(
                     icon: Icons.bluetooth_disabled,
-                    title: 'Bluetooth tidak tersedia',
-                    body: 'Perangkat ini tidak mendukung sambungan Bluetooth.',
+                    title: 'Koneksi sekitar tidak tersedia',
+                    body: 'Perangkat ini tidak mendukung Bluetooth maupun Wi-Fi Direct.',
                   ),
                 if (_supported && !_allowed)
                   _SetupCard(
                     icon: Icons.security_outlined,
                     title: 'Izin perangkat sekitar diperlukan',
-                    body: 'Berikan izin agar SIAGA bisa mencari HP pasangan di dekat Anda.',
+                    body: 'Berikan izin agar SIAGA bisa memindai HP sekitar via Bluetooth BLE maupun Wi-Fi Direct.',
                     action: FilledButton.icon(
                       onPressed: _requestPermission,
                       icon: const Icon(Icons.check_circle_outline, size: 18),
@@ -310,26 +407,64 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
                 if (_allowed && !_enabled)
                   _SetupCard(
                     icon: Icons.bluetooth_disabled_outlined,
-                    title: 'Bluetooth belum menyala',
-                    body: 'Aktifkan Bluetooth untuk menyambung dan mengirim pesan di posko.',
-                    action: FilledButton.icon(
-                      onPressed: _openSettings,
-                      icon: const Icon(Icons.bluetooth, size: 18),
-                      label: const Text('Nyalakan Bluetooth'),
+                    title: 'Bluetooth / Wi-Fi belum aktif',
+                    body: 'Aktifkan Bluetooth atau Wi-Fi di perangkat untuk menyambung tanpa internet.',
+                    action: Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _openSettings,
+                            icon: const Icon(Icons.bluetooth, size: 18),
+                            label: const Text('Bluetooth'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _openWifiSettings,
+                            icon: const Icon(Icons.wifi, size: 18),
+                            label: const Text('Wi-Fi'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                if (_enabled && _devices.isEmpty)
+                if (_allowed && _enabled && _devices.isEmpty)
                   _SetupCard(
-                    icon: Icons.devices_other_outlined,
-                    title: 'Belum ada perangkat pasangan',
-                    body: 'Pasangkan kedua HP dari pengaturan Bluetooth, lalu buka Chat Bluetooth di keduanya.',
-                    action: OutlinedButton.icon(
-                      onPressed: _openSettings,
-                      icon: const Icon(Icons.settings_bluetooth, size: 18),
-                      label: const Text('Pasangkan perangkat'),
+                    icon: Icons.sensors_rounded,
+                    title: 'Belum ada perangkat terdeteksi',
+                    body: 'Pindai perangkat BLE & Wi-Fi Direct sekitar langsung dari sini, atau pilih perangkat yang sudah dipasangkan.',
+                    action: Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _toggleScan,
+                            icon: Icon(
+                              _scanning
+                                  ? Icons.stop_rounded
+                                  : Icons.sensors_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _scanning ? 'Hentikan pindai' : 'Pindai sekitar',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _openSettings,
+                            icon: const Icon(
+                              Icons.settings_bluetooth,
+                              size: 18,
+                            ),
+                            label: const Text('Pasangkan'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                if (_enabled && _devices.isNotEmpty)
+                if (_allowed && _enabled && _devices.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -353,45 +488,74 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
                       children: [
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: statusBg,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _link == _Link.connected
-                                        ? Icons.bluetooth_connected
-                                        : Icons.bluetooth_searching,
-                                    size: 15,
-                                    color: statusColor,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    status,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusBg,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _link == _Link.connected
+                                          ? Icons.link_rounded
+                                          : Icons.sensors_rounded,
+                                      size: 15,
                                       color: statusColor,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        status,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: statusColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
+                            if (_link == _Link.idle) ...[
+                              const SizedBox(width: 8),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  minimumSize: const Size(0, 32),
+                                ),
+                                onPressed: _toggleScan,
+                                icon: Icon(
+                                  _scanning
+                                      ? Icons.stop_circle_outlined
+                                      : Icons.sensors_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  _scanning ? 'Memindai…' : 'Pindai',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 14),
                         if (_link == _Link.idle) ...[
                           _PeerSelectorTile(
-                            selectedName: _peer == null
-                                ? null
-                                : _devices[_peer],
+                            peer: activePeer,
+                            totalPeers: _devices.length,
                             onTap: _pickPeer,
                           ),
                           const SizedBox(height: 12),
@@ -528,10 +692,10 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
                         horizontal: 14,
                         vertical: 10,
                       ),
-                      constraints: const BoxConstraints(maxWidth: 300),
+                      constraints: const BoxConstraints(maxWidth: 280),
                       decoration: BoxDecoration(
                         color: message.outgoing
-                            ? const Color(0xFFEFF6FF)
+                            ? AppColors.primaryBlue
                             : AppColors.surfaceWhite,
                         borderRadius: BorderRadius.only(
                           topLeft: const Radius.circular(16),
@@ -543,18 +707,18 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
                             message.outgoing ? 4 : 16,
                           ),
                         ),
-                        border: Border.all(
-                          color: message.outgoing
-                              ? const Color(0xFFBFDBFE)
-                              : AppColors.divider,
-                        ),
+                        border: message.outgoing
+                            ? null
+                            : Border.all(color: AppColors.divider),
                       ),
-                      child: SelectableText(
+                      child: Text(
                         message.text,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           height: 1.35,
-                          color: AppColors.textPrimary,
+                          color: message.outgoing
+                              ? Colors.white
+                              : AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -563,9 +727,11 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
             ),
           ),
           if (_link == _Link.connected)
-            Material(
-              color: AppColors.surfaceWhite,
-              elevation: 6,
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceWhite,
+                border: Border(top: BorderSide(color: AppColors.divider)),
+              ),
               child: SafeArea(
                 top: false,
                 child: Padding(
@@ -614,8 +780,8 @@ class _NearbyChatScreenState extends State<NearbyChatScreen>
   }
 }
 
-class _BluetoothNote extends StatelessWidget {
-  const _BluetoothNote();
+class _NearbyNote extends StatelessWidget {
+  const _NearbyNote();
 
   @override
   Widget build(BuildContext context) {
@@ -625,15 +791,11 @@ class _BluetoothNote extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: const Row(
         children: [
-          Icon(
-            Icons.bluetooth_connected,
-            size: 16,
-            color: AppColors.primaryBlue,
-          ),
+          Icon(Icons.sensors_rounded, size: 16, color: AppColors.primaryBlue),
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Terhubung langsung antar perangkat yang dipasangkan tanpa kuota atau sinyal seluler.',
+              'Mendukung Bluetooth Low Energy (BLE), Wi-Fi Direct tanpa internet, dan Bluetooth terpasang.',
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),
@@ -701,10 +863,7 @@ class _SetupCard extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
-          if (action != null) ...[
-            const SizedBox(height: 14),
-            SizedBox(width: double.infinity, height: 46, child: action!),
-          ],
+          if (action != null) ...[const SizedBox(height: 14), action!],
         ],
       ),
     );
@@ -712,14 +871,33 @@ class _SetupCard extends StatelessWidget {
 }
 
 class _PeerSelectorTile extends StatelessWidget {
-  const _PeerSelectorTile({required this.selectedName, required this.onTap});
+  const _PeerSelectorTile({
+    required this.peer,
+    required this.totalPeers,
+    required this.onTap,
+  });
 
-  final String? selectedName;
+  final _NearbyPeer? peer;
+  final int totalPeers;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final hasSelection = selectedName != null && selectedName!.isNotEmpty;
+    final hasSelection = peer != null;
+    final badge = switch (peer?.transport) {
+      _Transport.ble => ('BLE', AppColors.primaryBlue, const Color(0xFFEFF6FF)),
+      _Transport.wifi => (
+        'Wi-Fi Direct',
+        const Color(0xFF047857),
+        const Color(0xFFECFDF5),
+      ),
+      _Transport.classic => (
+        'Terpasang',
+        AppColors.textSecondary,
+        const Color(0xFFF1F5F9),
+      ),
+      null => null,
+    };
     return Material(
       color: const Color(0xFFF8FAFC),
       borderRadius: BorderRadius.circular(14),
@@ -747,9 +925,11 @@ class _PeerSelectorTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(
-                  hasSelection
-                      ? Icons.smartphone_rounded
-                      : Icons.devices_other_rounded,
+                  switch (peer?.transport) {
+                    _Transport.wifi => Icons.wifi_tethering_rounded,
+                    _Transport.ble => Icons.bluetooth_searching_rounded,
+                    _ => Icons.smartphone_rounded,
+                  },
                   size: 20,
                   color: hasSelection
                       ? AppColors.primaryBlue
@@ -761,40 +941,58 @@ class _PeerSelectorTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Perangkat pasangan',
+                          style: TextStyle(
+                            fontSize: hasSelection ? 11.5 : 14,
+                            fontWeight: FontWeight.w600,
+                            color: hasSelection
+                                ? AppColors.textMuted
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                        if (badge != null) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badge.$3,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              badge.$1,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: badge.$2,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
                     Text(
-                      'Perangkat pasangan',
+                      hasSelection
+                          ? peer!.name
+                          : 'Ketuk untuk memilih ($totalPeers ditemukan)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: hasSelection ? 11.5 : 14,
+                        fontSize: hasSelection ? 14.5 : 12,
                         fontWeight: hasSelection
-                            ? FontWeight.w600
-                            : FontWeight.w600,
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: hasSelection
-                            ? AppColors.textMuted
-                            : AppColors.textPrimary,
+                            ? AppColors.textPrimary
+                            : AppColors.textMuted,
                       ),
                     ),
-                    if (hasSelection) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        selectedName!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ] else ...[
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Ketuk untuk memilih HP terpasang',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -810,15 +1008,33 @@ class _PeerSelectorTile extends StatelessWidget {
   }
 }
 
-class _PeerPickerSheet extends StatelessWidget {
-  const _PeerPickerSheet({required this.devices, required this.selectedId});
+class _PeerPickerSheet extends StatefulWidget {
+  const _PeerPickerSheet({
+    required this.devices,
+    required this.selectedId,
+    required this.scanning,
+    required this.onScan,
+  });
 
-  final Map<String, String> devices;
+  final Map<String, _NearbyPeer> devices;
   final String? selectedId;
+  final bool scanning;
+  final VoidCallback onScan;
+
+  @override
+  State<_PeerPickerSheet> createState() => _PeerPickerSheetState();
+}
+
+class _PeerPickerSheetState extends State<_PeerPickerSheet> {
+  _Transport? _filter;
 
   @override
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final filtered = widget.devices.values
+        .where((p) => _filter == null || p.transport == _filter)
+        .toList();
+
     return SafeArea(
       top: false,
       child: Padding(
@@ -827,96 +1043,222 @@ class _PeerPickerSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Pilih Perangkat Pasangan',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Pilih HP yang sudah dipasangkan lewat Bluetooth perangkat.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 14),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 320),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: devices.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (ctx, i) {
-                  final entry = devices.entries.elementAt(i);
-                  final selected = entry.key == selectedId;
-                  return Material(
-                    color: selected
-                        ? const Color(0xFFEFF6FF)
-                        : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      onTap: () => Navigator.of(ctx).pop(entry.key),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: selected
-                                ? AppColors.primaryBlue
-                                : AppColors.divider,
-                            width: selected ? 1.4 : 1,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? AppColors.primaryBlue
-                                    : const Color(0xFFE2E8F0),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                Icons.bluetooth_rounded,
-                                size: 19,
-                                color: selected
-                                    ? Colors.white
-                                    : AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                entry.value,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                            if (selected)
-                              const Icon(
-                                Icons.check_circle_rounded,
-                                color: AppColors.primaryBlue,
-                                size: 20,
-                              ),
-                          ],
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pilih Perangkat Sekitar',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
                         ),
                       ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Tersedia lewat BLE, Wi-Fi Direct, maupun Bluetooth terpasang.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: widget.onScan,
+                  icon: Icon(
+                    widget.scanning
+                        ? Icons.stop_rounded
+                        : Icons.sensors_rounded,
+                    size: 16,
+                  ),
+                  label: Text(widget.scanning ? 'Stop' : 'Pindai'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final item in <(String, _Transport?)>[
+                    ('Semua', null),
+                    ('BLE', _Transport.ble),
+                    ('Wi-Fi Direct', _Transport.wifi),
+                    ('Terpasang', _Transport.classic),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(item.$1),
+                        selected: _filter == item.$2,
+                        selectedColor: const Color(0xFFEFF6FF),
+                        side: BorderSide(
+                          color: _filter == item.$2
+                              ? AppColors.primaryBlue
+                              : AppColors.divider,
+                        ),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _filter == item.$2
+                              ? AppColors.primaryBlue
+                              : AppColors.textSecondary,
+                        ),
+                        onSelected: (_) => setState(() => _filter = item.$2),
+                      ),
                     ),
-                  );
-                },
+                ],
               ),
+            ),
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: filtered.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Center(
+                        child: Text(
+                          'Tidak ada perangkat pada filter ini.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (ctx, i) {
+                        final peer = filtered[i];
+                        final selected = peer.id == widget.selectedId;
+                        final (
+                          tLabel,
+                          tFg,
+                          tBg,
+                          tIcon,
+                        ) = switch (peer.transport) {
+                          _Transport.ble => (
+                            peer.rssi != null
+                                ? 'BLE · ${peer.rssi} dBm'
+                                : 'BLE',
+                            AppColors.primaryBlue,
+                            const Color(0xFFEFF6FF),
+                            Icons.bluetooth_searching_rounded,
+                          ),
+                          _Transport.wifi => (
+                            'Wi-Fi Direct',
+                            const Color(0xFF047857),
+                            const Color(0xFFECFDF5),
+                            Icons.wifi_tethering_rounded,
+                          ),
+                          _Transport.classic => (
+                            'Terpasang',
+                            AppColors.textSecondary,
+                            const Color(0xFFF1F5F9),
+                            Icons.bluetooth_rounded,
+                          ),
+                        };
+                        return Material(
+                          color: selected
+                              ? const Color(0xFFEFF6FF)
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            onTap: () => Navigator.of(ctx).pop(peer.id),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: selected
+                                      ? AppColors.primaryBlue
+                                      : AppColors.divider,
+                                  width: selected ? 1.4 : 1,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? AppColors.primaryBlue
+                                          : const Color(0xFFE2E8F0),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      tIcon,
+                                      size: 19,
+                                      color: selected
+                                          ? Colors.white
+                                          : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          peer.name,
+                                          style: TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: selected
+                                                ? FontWeight.w700
+                                                : FontWeight.w600,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: tBg,
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            tLabel,
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: tFg,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (selected)
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: AppColors.primaryBlue,
+                                      size: 20,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),

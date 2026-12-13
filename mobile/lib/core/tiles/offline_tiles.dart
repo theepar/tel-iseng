@@ -18,6 +18,8 @@ abstract class OfflineTiles extends ChangeNotifier {
 
   int get installedBytes;
 
+  DateTime? get updatedAt => null;
+
   int get revision => 0;
 
   Future<void> init();

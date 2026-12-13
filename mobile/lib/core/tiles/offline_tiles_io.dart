@@ -56,6 +56,7 @@ class IoOfflineTiles extends OfflineTiles {
   int _minZoom = 0;
   int _maxZoom = 0;
   int _installedBytes = 0;
+  DateTime? _updatedAt;
   int _revision = 0;
   OfflineTilesState _state = OfflineTilesState.none;
   TileHold _hold = TileHold.none;
@@ -78,6 +79,9 @@ class IoOfflineTiles extends OfflineTiles {
 
   @override
   int get installedBytes => _installedBytes;
+
+  @override
+  DateTime? get updatedAt => _updatedAt;
 
   @override
   int get revision => _revision;
@@ -126,6 +130,7 @@ class IoOfflineTiles extends OfflineTiles {
     if (!file.existsSync()) {
       _state = OfflineTilesState.none;
       _installedBytes = 0;
+      _updatedAt = null;
       return;
     }
     try {
@@ -149,6 +154,7 @@ class IoOfflineTiles extends OfflineTiles {
         _maxZoom = (range.first['hi'] as int?) ?? -1;
       }
       _installedBytes = file.lengthSync();
+      _updatedAt = file.lastModifiedSync();
       _state = OfflineTilesState.ready;
       _revision++;
     } on Object catch (e) {
@@ -159,6 +165,7 @@ class IoOfflineTiles extends OfflineTiles {
       store.remove('$_k.installed');
       _state = OfflineTilesState.none;
       _installedBytes = 0;
+      _updatedAt = null;
     }
   }
 

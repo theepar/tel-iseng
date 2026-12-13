@@ -71,4 +71,77 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets(
+    'scans BLE and Wi-Fi Direct peers and connects over Wi-Fi Direct',
+    (tester) async {
+      const methods = MethodChannel('tel_iseng/nearby_chat');
+      const events = EventChannel('tel_iseng/nearby_chat_events');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      late MockStreamHandlerEventSink sink;
+      messenger.setMockStreamHandler(
+        events,
+        MockStreamHandler.inline(
+          onListen: (_, stream) {
+            sink = stream;
+          },
+        ),
+      );
+      messenger.setMockMethodCallHandler(methods, (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'status' => {
+            'supported': true,
+            'allowed': true,
+            'enabled': true,
+            'wifiSupported': true,
+            'wifiEnabled': true,
+            'scanning': false,
+            'devices': const [],
+          },
+          'scan' => true,
+          _ => null,
+        };
+      });
+      addTearDown(() {
+        messenger.setMockStreamHandler(events, null);
+        messenger.setMockMethodCallHandler(methods, null);
+      });
+
+      await tester.pumpWidget(const MaterialApp(home: NearbyChatScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Pindai sekitar'));
+      await tester.pumpAndSettle();
+      expect(calls.last.method, 'scan');
+
+      sink.success({
+        'type': 'devices',
+        'devices': [
+          {'id': 'ble:11:22', 'name': 'Galaxy S24', 'transport': 'ble', 'rssi': -48},
+          {'id': 'wifi:aa:bb', 'name': 'Redmi Note 12', 'transport': 'wifi'},
+        ],
+      });
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Perangkat pasangan'));
+      await tester.pumpAndSettle();
+      expect(find.text('BLE · -48 dBm'), findsOneWidget);
+      expect(find.text('Wi-Fi Direct'), findsWidgets);
+
+      await tester.tap(find.text('Redmi Note 12'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sambungkan'));
+      await tester.pumpAndSettle();
+      expect(calls.last.method, 'connect');
+      expect(calls.last.arguments, {'id': 'wifi:aa:bb'});
+
+      sink.success({'type': 'connected'});
+      await tester.pumpAndSettle();
+      expect(find.text('Terhubung ke Redmi Note 12'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

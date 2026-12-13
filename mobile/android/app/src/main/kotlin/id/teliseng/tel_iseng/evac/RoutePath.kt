@@ -1,6 +1,7 @@
 package id.teliseng.tel_iseng.evac
 
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
@@ -23,6 +24,8 @@ object Geo {
 }
 
 class Projection(val along: Double, val lateral: Double)
+
+class TurnInfo(val direction: String, val distanceM: Double)
 
 class RoutePath(lats: DoubleArray, lngs: DoubleArray) {
     private val lats: DoubleArray
@@ -76,6 +79,36 @@ class RoutePath(lats: DoubleArray, lngs: DoubleArray) {
             }
         }
         return best
+    }
+
+    fun nextTurn(along: Double): TurnInfo? {
+        if (size < 3) return null
+        val mLat = Geo.METERS_PER_DEGREE
+        val mLng = Geo.METERS_PER_DEGREE * cos(Math.toRadians(lats[0]))
+        for (i in 1 until size - 1) {
+            val vertexDist = cumulative[i]
+            if (vertexDist <= along + 5.0) continue
+            val v1x = (lngs[i] - lngs[i - 1]) * mLng
+            val v1y = (lats[i] - lats[i - 1]) * mLat
+            val v2x = (lngs[i + 1] - lngs[i]) * mLng
+            val v2y = (lats[i + 1] - lats[i]) * mLat
+            if (hypot(v1x, v1y) < 3.0 || hypot(v2x, v2y) < 3.0) continue
+            val a1 = atan2(v1y, v1x)
+            val a2 = atan2(v2y, v2x)
+            var delta = Math.toDegrees(a2 - a1)
+            while (delta > 180.0) delta -= 360.0
+            while (delta < -180.0) delta += 360.0
+            val absDelta = kotlin.math.abs(delta)
+            if (absDelta < 25.0) continue
+            val dir = when {
+                delta >= 55.0 -> "Belok kiri"
+                delta >= 25.0 -> "Serong kiri"
+                delta <= -55.0 -> "Belok kanan"
+                else -> "Serong kanan"
+            }
+            return TurnInfo(dir, (vertexDist - along).coerceAtLeast(0.0))
+        }
+        return null
     }
 
     companion object {

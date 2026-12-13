@@ -105,11 +105,10 @@ object EvacNotifier {
         snap == null && !gpsOn -> ctx.getString(R.string.evac_gps_off)
         snap == null -> ctx.getString(R.string.evac_searching)
         !gpsOn -> ctx.getString(R.string.evac_gps_off)
-        else -> ctx.getString(
-            R.string.evac_remaining,
-            formatDistance(snap.remainingM),
-            formatEta(ctx, snap.etaS),
-        )
+        snap.nextTurnDir != null && snap.nextTurnDistM != null ->
+            "${formatDistance(snap.nextTurnDistM)} ${snap.nextTurnDir} · ${formatDistance(snap.remainingM)} (${formatEta(ctx, snap.etaS)}) · ${snap.detectedMode}"
+        else ->
+            "${formatDistance(snap.remainingM)} lagi · ${formatEta(ctx, snap.etaS)} · ${snap.detectedMode}"
     }
 
     private fun openIntent(ctx: Context, action: String, spec: TripSpec, code: Int): PendingIntent {
@@ -199,7 +198,7 @@ object EvacNotifier {
         } else {
             builder.setShowWhen(false)
         }
-        if (snap != null) builder.setSubText(stageLabel(ctx, snap.stage))
+        if (snap != null) builder.setSubText("${stageLabel(ctx, snap.stage)} · ${snap.detectedMode}")
         val chip = chipText(ctx, snap) ?: if (gpsOn) "GPS..." else "GPS!"
         builder.setShortCriticalText(chip)
         builder.setRequestPromotedOngoing(true)
@@ -251,7 +250,7 @@ object EvacNotifier {
                 (snap.progress * PROGRESS_MAX).roundToInt().coerceIn(0, PROGRESS_MAX),
                 false,
             )
-            builder.setSubText(stageLabel(ctx, snap.stage))
+            builder.setSubText("${stageLabel(ctx, snap.stage)} · ${snap.detectedMode}")
         }
         return builder.build()
     }

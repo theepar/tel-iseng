@@ -23,6 +23,19 @@ class VectorPack {
   int get size => info['size_bytes'] as int;
   int get minZoom => info['min_zoom'] as int;
   int get maxZoom => info['max_zoom'] as int;
+
+  DateTime? get updatedAt {
+    final local = tiles.updatedAt;
+    if (local != null) return local;
+    final ver = info['version'];
+    if (ver is String && ver.contains('-')) {
+      final ns = int.tryParse(ver.split('-').first, radix: 16);
+      if (ns != null && ns > 0) {
+        return DateTime.fromMicrosecondsSinceEpoch(ns ~/ 1000);
+      }
+    }
+    return null;
+  }
 }
 
 class VectorMaps extends ChangeNotifier {

@@ -463,12 +463,16 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     baseTiles.progress,
   );
 
-  Future<void> _ensureTiles({bool force = false}) =>
-      baseTiles.ensure(sync.baseTiles, force: force);
+  Future<void> _ensureTiles({bool force = false}) => Future.wait([
+    tiles.ensure(sync.tiles, force: force),
+    baseTiles.ensure(sync.baseTiles, force: force),
+  ]);
 
   TileNetwork get tileNetwork => tilePolicy.network;
 
   int get baseTilesSizeBytes => _sizeOf(sync.baseTiles);
+
+  int get regionTilesSizeBytes => _sizeOf(sync.tiles);
 
   static int _sizeOf(Map<String, dynamic>? info) =>
       (info?['size_bytes'] as num?)?.toInt() ?? 0;
@@ -481,6 +485,36 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> downloadTilesNow() => _ensureTiles(force: true);
+
+  static const _islandSelectionKey = 'offline_maps.selected_islands';
+
+  Set<String> get selectedIslandPacks {
+    final raw = store.getJson(_islandSelectionKey);
+    if (raw is! List) return const {};
+    return raw.whereType<String>().toSet();
+  }
+
+  Future<void> toggleIslandPack(String islandId) async {
+    final next = selectedIslandPacks.toSet();
+    if (!next.add(islandId)) next.remove(islandId);
+    await store.setJson(_islandSelectionKey, next.toList()..sort());
+    notifyListeners();
+  }
+
+  Future<void> downloadSelectedIslands() async {
+    await _ensureTiles(force: true);
+    final selected = selectedIslandPacks;
+    for (final pack in vectorMaps.packs) {
+      final slug = pack.slug.toLowerCase();
+      if (selected.any(slug.contains)) {
+        if (pack.tiles.hold == TileHold.needsChoice) {
+          vectorMaps.approveCellular(pack);
+        } else {
+          vectorMaps.enqueue(pack);
+        }
+      }
+    }
+  }
 
   static const int defaultNearestRadiusKm = 15;
 
