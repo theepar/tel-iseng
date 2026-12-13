@@ -87,10 +87,10 @@ func (s *Store) HazardCheck(slug string, lat, lng float64) ([]hazard.Hit, error)
 	if pack == nil {
 		return nil, ErrNotFound
 	}
-	if !geo.InBBox(pack.Region.BBox, lat, lng) {
+	if !geo.InIndonesia(lat, lng) {
 		return nil, ErrOutsideRegion
 	}
-	if len(hazard.Rings(pack.HazardZones, hazard.PoskoKinds)) == 0 {
+	if !geo.InBBox(pack.Region.BBox, lat, lng) || len(hazard.Rings(pack.HazardZones, hazard.PoskoKinds)) == 0 {
 		return nil, ErrHazardUnavailable
 	}
 	hits := hazard.Check(pack.HazardZones, hazard.PoskoKinds, lat, lng)
@@ -111,7 +111,7 @@ func (s *Store) Submit(ctx context.Context, deviceID string, p Proposal, confirm
 		pack == nil || p.Lat == nil || p.Lng == nil {
 		return Shelter{}, ErrInvalid
 	}
-	if !geo.InBBox(pack.Region.BBox, *p.Lat, *p.Lng) {
+	if !geo.InIndonesia(*p.Lat, *p.Lng) {
 		return Shelter{}, ErrOutsideRegion
 	}
 

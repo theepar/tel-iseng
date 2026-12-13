@@ -426,6 +426,12 @@ class Alert {
   }
 }
 
+bool inIndonesia(LatLng point) =>
+    point.longitude >= 94.5 &&
+    point.latitude >= -11.5 &&
+    point.longitude <= 141.5 &&
+    point.latitude <= 6.5;
+
 class RoadClosure {
   const RoadClosure({
     required this.id,

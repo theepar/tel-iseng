@@ -1192,7 +1192,7 @@
             }
           },
           "400": {
-            "description": "Jenis tidak dikenal, lokasi di luar wilayah, atau body tidak terbaca. Kode error: bad_closure, bad_body.",
+            "description": "Jenis tidak dikenal, lokasi di luar Indonesia, atau body tidak terbaca. Kode error: bad_closure, bad_body.",
             "content": {
               "application/json": {
                 "schema": {

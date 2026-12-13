@@ -79,7 +79,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
       _check = null;
       _zone = point == null
           ? _Zone.pickPoint
-          : _outsideCoverage(point)
+          : !inIndonesia(point)
           ? _Zone.outside
           : _Zone.checking;
     });
@@ -89,9 +89,6 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
       () => _runCheck(point, seq),
     );
   }
-
-  bool _outsideCoverage(LatLng point) =>
-      _data.sync.pack?.region?.contains(point) == false;
 
   Future<void> _runCheck(LatLng point, int seq) async {
     try {
@@ -167,7 +164,7 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
       setState(() => _error = AppStrings.editorPickPoint);
       return;
     }
-    if (_zone == _Zone.outside || _outsideCoverage(point)) {
+    if (_zone == _Zone.outside || !inIndonesia(point)) {
       setState(() => _error = AppStrings.errOutsideRegion);
       return;
     }

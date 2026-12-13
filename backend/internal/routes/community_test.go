@@ -152,6 +152,12 @@ func TestHazardCheckIsPublic(t *testing.T) {
 	if code := ts.call(http.MethodGet, base+"?lat=0&lng=0", nil, nil, nil); code != http.StatusBadRequest {
 		t.Fatalf("outside the region: %d", code)
 	}
+	var elsewhere struct {
+		Error string `json:"error"`
+	}
+	if code := ts.call(http.MethodGet, base+"?lat=-6.2&lng=106.8", nil, nil, &elsewhere); code == http.StatusOK || elsewhere.Error != "hazard_data_unavailable" {
+		t.Fatalf("no zone data outside the pack: %d %+v", code, elsewhere)
+	}
 	if code := ts.call(http.MethodGet, "/api/regions/nowhere/hazard-check?lat=1&lng=1", nil, nil, nil); code != http.StatusNotFound {
 		t.Fatalf("unknown region: %d", code)
 	}

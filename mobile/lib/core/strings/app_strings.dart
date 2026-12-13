@@ -252,7 +252,7 @@ abstract final class AppStrings {
   static const String errNotFound = 'Data tidak ditemukan.';
   static const String errGeneric = 'Terjadi kendala. Coba lagi sebentar.';
   static const String errOutsideRegion =
-      'Titik di luar cakupan Magelang-Sleman. Pilih titik di dalam wilayah.';
+      'Titik di luar Indonesia. Pilih titik di dalam wilayah Indonesia.';
 
   static const String routeProfileTitle = 'Kebutuhan rombongan';
   static const String routeProfilePeople = 'Jumlah orang';

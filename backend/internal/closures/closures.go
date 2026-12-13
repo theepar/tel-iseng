@@ -70,7 +70,7 @@ func (s *Store) Report(ctx context.Context, slug, deviceID string, lat, lng floa
 	if reg == nil {
 		return nil, ErrNotFound
 	}
-	if !slices.Contains(Kinds, kind) || math.IsNaN(lat) || math.IsNaN(lng) || !geo.InBBox(reg.Region.BBox, lat, lng) {
+	if !slices.Contains(Kinds, kind) || math.IsNaN(lat) || math.IsNaN(lng) || !geo.InIndonesia(lat, lng) {
 		return nil, ErrInvalid
 	}
 	now := s.Now().Unix()

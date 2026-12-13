@@ -215,7 +215,7 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 		}
 		if d != nil {
 			for _, c := range d.Items {
-				if c.State == "active" {
+				if c.State == "active" && geo.InBBox(pack.Region.BBox, c.Lat, c.Lng) {
 					blocked = append(blocked, hazard.ClosureRing(c.Lat, c.Lng))
 				}
 			}

@@ -36,6 +36,12 @@ func WalkMinutes(distanceM float64) int {
 	return int(math.Ceil(distanceM / (WalkSpeedKmh * 1000 / 60)))
 }
 
+var Indonesia = [4]float64{94.5, -11.5, 141.5, 6.5}
+
+func InIndonesia(lat, lng float64) bool {
+	return InBBox(Indonesia, lat, lng)
+}
+
 func InBBox(bbox [4]float64, lat, lng float64) bool {
 	return lng >= bbox[0] && lat >= bbox[1] && lng <= bbox[2] && lat <= bbox[3]
 }

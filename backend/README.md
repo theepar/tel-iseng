@@ -96,6 +96,7 @@ Nomor telepon di paket Magelang-Sleman mengikuti layanan resmi. [BPBD Magelang](
 
 - Laporan dalam radius 50 m dari laporan aktif dengan jenis sama dihitung sebagai konfirmasi, bukan laporan baru.
 - Laporan langsung tampil di peta sebagai `pending`. Saran rute baru menghindarinya setelah 2 perangkat berbeda mengonfirmasi (`active`). Laporan yang belum terkonfirmasi hilang setelah 2 jam.
+- Laporan jalan dan posko diterima di seluruh Indonesia. Peta zona bahaya hanya ada untuk wilayah paket. Di luar paket, cek zona menjawab `hazard_data_unavailable`, dan saran rute menolak dengan `out_of_region`.
 - Setiap penutupan memuat `confirmations` (setuju) dan `clears` (tidak setuju). Hanya jumlahnya yang dikirim, tanpa identitas pemberi suara.
 - `POST /api/regions/{slug}/closures/{closure}/votes` dengan `{"blocked":true}` memperpanjang penutupan 12 jam. Dengan `{"blocked":false}`, penutupan dihapus setelah 2 perangkat menyatakan jalan sudah dibuka.
 - Penutupan yang tidak dikonfirmasi ulang kedaluwarsa setelah 12 jam. Server membersihkannya saat ada permintaan, tanpa job latar belakang.
@@ -118,7 +119,7 @@ Tidak ada kelompok keluarga dan tidak ada persetujuan operator. Perangkat terdaf
 
 **Peringatan zona bahaya.** Zona yang dicek: KRB III, KRB II, lahar, longsor, dan tsunami. Bila titik berada di dalam salah satunya, `POST` dijawab `409` dengan `{"error":"inside_hazard_zone","message","hazards":[{"kind","name"}]}` dan **tidak membuat apa pun**. Aplikasi menampilkan `message` dan bertanya apakah pengguna yakin. Bila ya, kirim ulang dengan `"confirm_hazard": true`. Di luar zona bahaya, posko langsung dibuat tanpa pertanyaan. Pemeriksaan ini hanya geometri zona resmi dan tidak mengubah atau memprediksi status gunung api.
 
-Wajib: `request_id` (UUID buatan klien, aman diulang dan tidak membuat duplikat), `name`, `type` (`posko` atau `assembly_point`), `lat`, `lng` di dalam wilayah. Opsional: `address`, `description`, `needs`, `capacity`. Satu perangkat paling banyak punya 10 posko aktif (`409 posko_limit`). Batas buat: 5 per jam per perangkat dan 300 per jam per IP.
+Wajib: `request_id` (UUID buatan klien, aman diulang dan tidak membuat duplikat), `name`, `type` (`posko` atau `assembly_point`), `lat`, `lng` di dalam Indonesia. Opsional: `address`, `description`, `needs`, `capacity`. Satu perangkat paling banyak punya 10 posko aktif (`409 posko_limit`). Batas buat: 5 per jam per perangkat dan 300 per jam per IP.
 
 Respons pembuatan, ubah, tutup, dan `mine` memuat `forum_id` untuk posko bertipe `posko`. Forum langsung bisa dibaca, ditulis, dan dibuka lewat WebSocket begitu posko dibuat, tanpa menunggu sinkron. Penutupan juga langsung menutup forum.
 

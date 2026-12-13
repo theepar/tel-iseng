@@ -138,6 +138,15 @@ func TestPendingExpires(t *testing.T) {
 	}
 }
 
+func TestReportAnywhereInIndonesia(t *testing.T) {
+	s, _ := newStore(t)
+	for _, p := range [][2]float64{{-6.2, 106.8}, {5.55, 95.32}, {-2.53, 140.7}} {
+		if _, err := s.Report(context.Background(), slug, "dev-a", p[0], p[1], "flood"); err != nil {
+			t.Errorf("report at %v: %v", p, err)
+		}
+	}
+}
+
 func TestClosureValidation(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
@@ -147,7 +156,7 @@ func TestClosureValidation(t *testing.T) {
 		want       error
 	}{
 		{slug, "meteor", -7.6, 110.4, ErrInvalid},
-		{slug, "blocked", -6.2, 106.8, ErrInvalid},
+		{slug, "blocked", 35.6, 139.7, ErrInvalid},
 		{"nowhere", "blocked", -7.6, 110.4, ErrNotFound},
 	}
 	for _, c := range cases {
