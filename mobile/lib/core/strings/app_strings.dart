@@ -58,12 +58,23 @@ abstract final class AppStrings {
   static const String sosManageContacts = 'Kelola kontak';
   static String sosContactCount(int n) => '$n kontak darurat';
   static const String sosContactsTitle = 'Kontak Darurat SOS';
+  static const String sosContactsRecipients = 'Penerima pesan SOS';
+  static String sosContactsCapacity(int count, int limit) =>
+      '$count dari $limit';
   static const String sosContactsEmpty = 'Belum ada kontak darurat.';
   static const String sosContactsFull = 'Paling banyak 10 kontak.';
   static const String sosContactsPrivacy =
       'Kontak dan pesan hanya tersimpan di HP ini, tidak dikirim ke server.';
-  static const String sosMyName = 'Nama saya (ikut di pesan)';
+  static const String sosMyName = 'Nama pengirim (opsional)';
+  static const String sosContactSenderHint = 'Ditampilkan di pesan SOS.';
   static const String sosContactPick = 'Pilih dari kontak HP';
+  static const String sosContactPicking = 'Membuka kontak HP…';
+  static const String sosContactPickFailed = 'Kontak HP gagal dibuka.';
+  static const String sosContactAdded = 'Kontak ditambahkan.';
+  static const String sosContactUpdated = 'Kontak diperbarui.';
+  static const String sosContactRemoved = 'Kontak dihapus.';
+  static const String sosContactSaveFailed = 'Kontak gagal disimpan.';
+  static const String sosContactRemoveFailed = 'Kontak gagal dihapus.';
   static const String sosContactAdd = 'Tambah nomor';
   static const String sosContactEdit = 'Ubah kontak';
   static const String sosContactName = 'Nama';
@@ -397,6 +408,12 @@ abstract final class AppStrings {
   static const String settingsChecklistTitle = 'Checklist Tas Siaga Bencana';
   static const String settingsChecklistHint = 'Tambah perlengkapan siaga...';
   static const String settingsChecklistAddLabel = 'Tambah item checklist';
+  static const String settingsChecklistEmpty =
+      'Checklist kosong. Tambahkan perlengkapan yang dibutuhkan.';
+  static const String settingsChecklistUndo = 'Urungkan';
+  static String settingsChecklistAdded(String label) => '$label ditambahkan';
+  static String settingsChecklistRemove(String label) => 'Hapus $label';
+  static String settingsChecklistRemoved(String label) => '$label dihapus';
   static const String settingsPurgeMagma = 'Hapus data MAGMA';
   static const String settingsPurgeMagmaDesc =
       'Hapus cache status gunung api, VAR, dan peringatan lokal.';

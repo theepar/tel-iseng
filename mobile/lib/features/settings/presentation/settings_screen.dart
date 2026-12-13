@@ -97,12 +97,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     final store = AppData.instance.store;
     _preciseLocationEnabled = AppData.instance.useGps;
-    final saved = store.getMapList('settings.checklist');
-    if (saved.isNotEmpty) {
+    final saved = store.getJson('settings.checklist');
+    if (saved is List) {
       _checklist
         ..clear()
         ..addAll([
-          for (final item in saved)
+          for (final item in saved.whereType<Map>())
             (label: '${item['label'] ?? ''}', checked: item['checked'] == true),
         ]);
     }
@@ -161,6 +161,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _checklist.add((label: text, checked: false));
       _checklistController.clear();
     });
+    _showSnack(AppStrings.settingsChecklistAdded(text));
+  }
+
+  void _removeChecklistItem(int index) {
+    final item = _checklist[index];
+    setState(() => _checklist.removeAt(index));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showNotice(
+        SnackBar(
+          content: Text(
+            AppStrings.settingsChecklistRemoved(item.label),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          action: SnackBarAction(
+            label: AppStrings.settingsChecklistUndo,
+            onPressed: () {
+              if (!mounted) return;
+              final position = index.clamp(0, _checklist.length);
+              setState(() => _checklist.insert(position, item));
+            },
+          ),
+        ),
+      );
   }
 
   void _showSnack(String message) {
@@ -1105,12 +1130,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                '$completedCount/${_checklist.length} siap',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryBlue,
+              AnimatedSwitcher(
+                duration: Motion.d(const Duration(milliseconds: 180)),
+                child: Text(
+                  '$completedCount/${_checklist.length} siap',
+                  key: ValueKey((completedCount, _checklist.length)),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryBlue,
+                  ),
                 ),
               ),
             ],
@@ -1176,34 +1205,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           const SizedBox(height: 10),
+          if (_checklist.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                AppStrings.settingsChecklistEmpty,
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
           Material(
             color: Colors.transparent,
             child: Column(
               children: [
                 for (var i = 0; i < _checklist.length; i++)
-                  CheckboxListTile(
-                    key: Motion.toggleKey((i, _checklist[i].checked)),
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: AppColors.primaryBlue,
-                    value: _checklist[i].checked,
-                    onChanged: (value) {
-                      setState(() {
-                        _checklist[i] = (
-                          label: _checklist[i].label,
-                          checked: value ?? false,
-                        );
-                      });
-                    },
-                    title: Text(
-                      _checklist[i].label,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: AppColors.textPrimary,
-                        decoration: _checklist[i].checked
-                            ? TextDecoration.lineThrough
-                            : null,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CheckboxListTile(
+                          key: Motion.toggleKey((i, _checklist[i].checked)),
+                          contentPadding: EdgeInsets.zero,
+                          activeColor: AppColors.primaryBlue,
+                          value: _checklist[i].checked,
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setState(() {
+                              _checklist[i] = (
+                                label: _checklist[i].label,
+                                checked: value,
+                              );
+                            });
+                          },
+                          title: Text(
+                            _checklist[i].label,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: AppColors.textPrimary,
+                              decoration: _checklist[i].checked
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      IconButton(
+                        tooltip: AppStrings.settingsChecklistRemove(
+                          _checklist[i].label,
+                        ),
+                        onPressed: () => _removeChecklistItem(i),
+                        icon: const Icon(Icons.delete_outline, size: 21),
+                        color: AppColors.textSecondary,
+                      ),
+                    ],
                   ),
               ],
             ),

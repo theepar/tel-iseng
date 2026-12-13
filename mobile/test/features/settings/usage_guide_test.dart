@@ -9,6 +9,48 @@ import 'package:tel_iseng/features/settings/presentation/usage_guide_screen.dart
 import '../../support/fixtures.dart';
 
 void main() {
+  testWidgets('checklist supports undo and remembers an empty list', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 812);
+    addTearDown(tester.view.reset);
+    AppData.instance = await seededAppData();
+    final store = AppData.instance.store;
+    await store.setJson('settings.checklist', [
+      {'label': 'Senter', 'checked': true},
+    ]);
+    final settings = MaterialApp(
+      theme: AppTheme.light,
+      home: const SettingsScreen(embedded: true),
+    );
+    await tester.pumpWidget(settings);
+    await tester.tap(find.text(AppStrings.settingsTabChecklist));
+    await tester.pumpAndSettle();
+    expect(find.text('1/1 siap'), findsOneWidget);
+
+    final remove = find.byTooltip(AppStrings.settingsChecklistRemove('Senter'));
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.settingsChecklistEmpty), findsOneWidget);
+    expect(find.text('0/0 siap'), findsOneWidget);
+    expect(store.getMapList('settings.checklist'), isEmpty);
+    await tester.tap(find.text(AppStrings.settingsChecklistUndo));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
+
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(settings);
+    await tester.tap(find.text(AppStrings.settingsTabChecklist));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.settingsChecklistEmpty), findsOneWidget);
+  });
+
   testWidgets(
     'guide opens from Settings, searches steps and preserves the tab',
     (tester) async {
