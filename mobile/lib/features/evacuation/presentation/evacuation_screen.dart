@@ -12,6 +12,8 @@ import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../hazard/presentation/hazard_pin.dart';
+import '../../hazard/presentation/hazard_details.dart';
+import '../../hazard/data/volcano_krb.dart';
 import '../../hazard/presentation/volcano_krb_display.dart';
 import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
@@ -177,24 +179,37 @@ class _EvacuationScreenState extends State<EvacuationScreen>
     final route = option != null && option.points.length >= 2
         ? NavRoute.fromOption(option)
         : null;
+    final nationalUpdate =
+        hazard != null &&
+        !_userPicked &&
+        (distanceKm == null ||
+            (distanceKm > data.nearestRadiusKm &&
+                distanceKm > hazard.safeRadiusKm));
+    final showPlan = plan != null && (showShelter || route != null);
+    final emptyStatus = gps == null
+        ? AppStrings.tripNeedLocation
+        : showShelter
+        ? 'Belum ada data posko atau titik evakuasi di sekitar lokasi Anda.'
+        : 'Rute dari lokasi Anda belum tersedia.';
     final card = showDistance
         ? _SafeDistanceGpsCard(
             hazard: hazard,
             distanceKm: distanceKm,
             userPosition: gps,
-            nationalUpdate:
-                hazard != null &&
-                !_userPicked &&
-                (distanceKm == null ||
-                    (distanceKm > data.nearestRadiusKm &&
-                        distanceKm > hazard.safeRadiusKm)),
+            nationalUpdate: nationalUpdate,
+          )
+        : !showPlan
+        ? _HazardInformationCard(
+            hazard: selected,
+            nationalUpdate: nationalUpdate,
+            status: emptyStatus,
           )
         : Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!showShelter && route != null) ...[
                 _EvacuationMetricsCard(
-                  timeValue: plan!.timeLabel,
+                  timeValue: plan.timeLabel,
                   distanceValue: plan.distanceLabel,
                   capacityValue: plan.capacityLabel,
                 ),
@@ -207,11 +222,6 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                     ? AppStrings.evacuationTitle
                     : AppStrings.evacuationCardTitle,
                 plan: plan,
-                status: gps == null
-                    ? AppStrings.tripNeedLocation
-                    : showShelter
-                    ? 'Belum ada data posko atau titik evakuasi di sekitar lokasi Anda.'
-                    : 'Rute dari lokasi Anda belum tersedia.',
                 showCapacity: showShelter,
                 actionLabel: route != null
                     ? AppStrings.evacuationStartButton
@@ -256,7 +266,10 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                   ),
                 ],
               ),
-            if (showDistance && hazard != null)
+            if (hazard != null &&
+                (showDistance ||
+                    !showPlan ||
+                    VolcanoKrb.sourceName(hazard) != null))
               HazardSelectionCircle(hazard: hazard),
             MagmaMapLayer(
               filter: _selectedHazardLayer,
@@ -285,7 +298,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                       ),
                     ),
                   ),
-                if (plan != null)
+                if (showPlan)
                   Marker(
                     point: plan.point,
                     width: 38,
@@ -612,15 +625,13 @@ class _EvacuationRouteCard extends StatelessWidget {
   const _EvacuationRouteCard({
     required this.title,
     required this.plan,
-    required this.status,
     required this.showCapacity,
     required this.actionLabel,
     required this.onAction,
   });
 
   final String title;
-  final EvacPlan? plan;
-  final String status;
+  final EvacPlan plan;
   final bool showCapacity;
   final String actionLabel;
   final VoidCallback onAction;
@@ -656,24 +667,22 @@ class _EvacuationRouteCard extends StatelessWidget {
           _RouteInfoRow(
             icon: Icons.location_on_outlined,
             iconColor: const Color(0xFFF59E0B),
-            text: plan?.addressLabel ?? status,
+            text: plan.addressLabel,
           ),
-          if (plan case final destination?) ...[
-            const SizedBox(height: 8),
-            if (showCapacity && destination.capacity > 0) ...[
-              _RouteInfoRow(
-                icon: Icons.people_outline,
-                iconColor: AppColors.primaryBlue,
-                text: 'Kapasitas ${destination.capacityLabel}',
-              ),
-              const SizedBox(height: 8),
-            ],
+          const SizedBox(height: 8),
+          if (showCapacity && plan.capacity > 0) ...[
             _RouteInfoRow(
-              icon: Icons.info_outline,
+              icon: Icons.people_outline,
               iconColor: AppColors.primaryBlue,
-              text: destination.noteLabel,
+              text: 'Kapasitas ${plan.capacityLabel}',
             ),
+            const SizedBox(height: 8),
           ],
+          _RouteInfoRow(
+            icon: Icons.info_outline,
+            iconColor: AppColors.primaryBlue,
+            text: plan.noteLabel,
+          ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
@@ -912,6 +921,96 @@ class _SafeDistanceGpsCard extends StatelessWidget {
             ),
           ],
           if (hazard != null) VolcanoKrbDisplay(hazard: hazard),
+        ],
+      ),
+    );
+  }
+}
+
+class _HazardInformationCard extends StatelessWidget {
+  const _HazardInformationCard({
+    required this.hazard,
+    required this.nationalUpdate,
+    required this.status,
+  });
+
+  final HazardSummary hazard;
+  final bool nationalUpdate;
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final area = hazard.hasHazardData ? hazardArea(hazard) : '';
+    final subtitle = [
+      if (area.isNotEmpty)
+        area
+      else if (hazard.regionLabel.isNotEmpty)
+        hazard.regionLabel,
+      if (hazard.timeValue != '-') hazard.timeValue,
+    ].join(' · ');
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hazard.hasHazardData)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE0F0FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                nationalUpdate ? 'Pembaruan nasional' : 'Informasi bahaya',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryBlue,
+                ),
+              ),
+            ),
+          if (hazard.hasHazardData) const SizedBox(height: 10),
+          Text(
+            hazard.name,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [if (subtitle.isNotEmpty) subtitle, hazard.advisoryText].join('\n'),
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.4,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          VolcanoKrbDisplay(hazard: hazard),
+          const SizedBox(height: 6),
+          Text(
+            status,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );

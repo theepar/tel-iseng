@@ -23,8 +23,14 @@ void main() {
     await tester.tap(find.text(AppStrings.navEvacuation));
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.evacuationShelterCardTitle), findsOneWidget);
+    expect(find.text('Pembaruan nasional'), findsOneWidget);
+    expect(find.text(_merapi), findsOneWidget);
+    expect(find.textContaining('Belum ada data posko'), findsOneWidget);
     expect(find.text(AppStrings.evacuationStartButton), findsNothing);
+    await tester.tap(find.text(AppStrings.evacuationPillRoute));
+    await tester.pumpAndSettle();
+    expect(find.text('Rute dari lokasi Anda belum tersedia.'), findsOneWidget);
+    expect(find.byType(PolylineLayer), findsNothing);
     await tester.tap(find.text(AppStrings.evacuationPillSafeDistance));
     await tester.pumpAndSettle();
 

@@ -46,14 +46,16 @@ void main() {
     expect(find.byType(PolylineLayer), findsNothing);
   });
 
-  testWidgets('without GPS each tab shows its own status', (tester) async {
+  testWidgets('without GPS both local tabs show hazard information', (
+    tester,
+  ) async {
     await openScreen(tester, await seededAppData(location: LocationService()));
 
-    expect(find.text(AppStrings.evacuationShelterCardTitle), findsOneWidget);
+    expect(find.text('Gunung Merapi'), findsOneWidget);
     expect(find.text(AppStrings.tripNeedLocation), findsOneWidget);
 
     await select(tester, AppStrings.evacuationPillRoute);
-    expect(find.text(AppStrings.evacuationCardTitle), findsOneWidget);
+    expect(find.text('Gunung Merapi'), findsOneWidget);
     expect(find.text(AppStrings.tripNeedLocation), findsOneWidget);
 
     await select(tester, AppStrings.evacuationPillSafeDistance);
