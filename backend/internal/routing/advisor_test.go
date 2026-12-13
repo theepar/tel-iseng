@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -29,6 +30,7 @@ type fakeValhalla struct {
 	matrixRings []int
 	routeRings  []int
 	noHeights   bool
+	noRouteTo   Point
 	slope       float64
 }
 
@@ -112,7 +114,7 @@ func newFake(t *testing.T) *fakeValhalla {
 		f.mu.Unlock()
 		locs := body["locations"].([]any)
 		from, to := point(locs[0]), point(locs[1])
-		if hazard.InAny(rings, from.Lat, from.Lng) || hazard.InAny(rings, to.Lat, to.Lng) {
+		if to == f.noRouteTo || hazard.InAny(rings, from.Lat, from.Lng) || hazard.InAny(rings, to.Lat, to.Lng) {
 			w.WriteHeader(http.StatusBadRequest)
 			json.NewEncoder(w).Encode(map[string]any{"error_code": 442, "error": "No path could be found for input"})
 			return
@@ -219,6 +221,24 @@ func TestAdviceRanksNearbyDestinationsAndAvoidsHazards(t *testing.T) {
 		if n != 1 {
 			t.Fatalf("every route call carries the hazard ring: %v", fake.routeRings)
 		}
+	}
+}
+
+func TestAdviceContinuesWhenTopDestinationHasNoRoute(t *testing.T) {
+	adv, fake, _ := newAdvisor(t)
+	fake.noRouteTo = Point{Lat: -7.6455, Lng: 110.3951}
+	advice, err := adv.Advise(context.Background(), slug, Input{Origin: outside, Mode: "pedestrian", Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	validDestinations := []string{"shl-tk-a", "shl-barak-1"}
+	if len(advice.Options) != 1 || !slices.Contains(validDestinations, advice.Options[0].Destination.ID) || !advice.Options[0].AvoidsHazards {
+		t.Fatalf("expected the next viable route without relaxing exclusions: %+v", advice.Options)
+	}
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if len(fake.routeRings) < 2 || slices.ContainsFunc(fake.routeRings, func(n int) bool { return n != 1 }) {
+		t.Fatalf("expected every route request to keep the exclusion: %v", fake.routeRings)
 	}
 }
 

@@ -334,10 +334,7 @@ func (a *Advisor) Advise(ctx context.Context, slug string, in Input) (*Advice, e
 			}
 		}
 		sort.SliceStable(reachable, func(i, j int) bool { return ranksBefore(reachable[i], reachable[j]) })
-		if len(reachable) > limit {
-			reachable = reachable[:limit]
-		}
-		advice.Options = a.routes(ctx, slug, mode, origin, reachable, exclude, advice.Origin.ElevationM)
+		advice.Options = a.routes(ctx, slug, mode, origin, reachable, exclude, advice.Origin.ElevationM, limit)
 	} else if len(cands) == 0 {
 		advice.Warnings = append(advice.Warnings, "Tidak ada posko atau titik kumpul aktif yang bisa dituju.")
 	} else {
@@ -470,30 +467,31 @@ func (a *Advisor) reach(ctx context.Context, mode string, origin Point, targets 
 	return out, avoids, nil
 }
 
-func (a *Advisor) routes(ctx context.Context, slug, mode string, origin Point, picked []*candidate, exclude []Ring, originHeight *float64) []Option {
-	options := make([]*Option, len(picked))
-	var wg sync.WaitGroup
-	for i, c := range picked {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			var ex []Ring
-			if c.avoids {
-				ex = exclude
-			}
-			leg, err := a.client.Route(ctx, mode, origin, Point{Lat: c.shelter.Lat, Lng: c.shelter.Lng}, ex)
-			if err != nil {
-				return
-			}
-			options[i] = buildOption(slug, c, leg, mode, originHeight, len(exclude) > 0)
-		}()
-	}
-	wg.Wait()
-	out := []Option{}
-	for _, o := range options {
-		if o != nil {
-			out = append(out, *o)
+func (a *Advisor) routes(ctx context.Context, slug, mode string, origin Point, ranked []*candidate, exclude []Ring, originHeight *float64, limit int) []Option {
+	out := make([]Option, 0, limit)
+	for len(ranked) > 0 && len(out) < limit && ctx.Err() == nil {
+		batchSize := min(limit-len(out), len(ranked))
+		batch := make([]*Option, batchSize)
+		var wg sync.WaitGroup
+		for i, c := range ranked[:batchSize] {
+			wg.Go(func() {
+				var ex []Ring
+				if c.avoids {
+					ex = exclude
+				}
+				leg, err := a.client.Route(ctx, mode, origin, Point{Lat: c.shelter.Lat, Lng: c.shelter.Lng}, ex)
+				if err == nil && len(leg.Coordinates) >= 2 {
+					batch[i] = buildOption(slug, c, leg, mode, originHeight, len(exclude) > 0)
+				}
+			})
 		}
+		wg.Wait()
+		for _, option := range batch {
+			if option != nil {
+				out = append(out, *option)
+			}
+		}
+		ranked = ranked[batchSize:]
 	}
 	return out
 }
