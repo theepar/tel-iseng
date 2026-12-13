@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/motion/motion.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/error_text.dart';
@@ -90,6 +91,7 @@ class _SectionListState extends State<_SectionList>
     with AutomaticKeepAliveClientMixin {
   late MagmaFeed _feed = savedMagmaFeed(widget.section);
   bool _loading = true;
+  bool _fetching = false;
   String _error = '';
   final Set<int> _revealed = {};
 
@@ -103,6 +105,9 @@ class _SectionListState extends State<_SectionList>
   }
 
   Future<void> _load() async {
+    if (_fetching) return;
+    _fetching = true;
+    if (!_loading) setState(() => _loading = true);
     try {
       final feed = await fetchMagmaFeed(widget.section);
       if (!mounted) return;
@@ -114,9 +119,13 @@ class _SectionListState extends State<_SectionList>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = apiErrorText(e);
+        _error = e is ApiException && e.statusCode >= 500
+            ? 'Data geologi dari server belum bisa dimuat.'
+            : apiErrorText(e);
         _loading = false;
       });
+    } finally {
+      _fetching = false;
     }
   }
 
@@ -159,9 +168,21 @@ class _SectionListState extends State<_SectionList>
                   Padding(
                     padding: const EdgeInsets.only(top: 40),
                     child: Center(
-                      child: Text(
-                        _error.isEmpty ? AppStrings.magmaEmpty : _error,
-                        textAlign: TextAlign.center,
+                      child: Column(
+                        children: [
+                          Text(
+                            _error.isEmpty ? AppStrings.magmaEmpty : _error,
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_error.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _load,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Coba lagi'),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),

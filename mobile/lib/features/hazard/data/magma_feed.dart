@@ -359,8 +359,52 @@ MagmaFeed _build(
   return MagmaFeed(items, fetchedAt: oldest, stale: stale);
 }
 
-MagmaFeed savedMagmaFeed(MagmaSection section) =>
-    _build(section, (name) => AppData.instance.store.getMap(_key(name)));
+MagmaFeed _withStatusFallback(
+  AppData data,
+  MagmaSection section,
+  MagmaFeed feed,
+) {
+  final status = data.sync.magma;
+  if (section != MagmaSection.summary ||
+      feed.items.any((item) => item.kind == MagmaKind.levels) ||
+      status == null ||
+      status.volcanoes.isEmpty) {
+    return feed;
+  }
+  final byLevel = <int, List<String>>{};
+  for (final volcano in status.volcanoes) {
+    if (volcano.level >= 1 && volcano.level <= 4 && volcano.name.isNotEmpty) {
+      (byLevel[volcano.level] ??= []).add(volcano.name);
+    }
+  }
+  if (byLevel.isEmpty) return feed;
+  return MagmaFeed(
+    [
+      for (final level in [4, 3, 2, 1])
+        if (byLevel[level] case final names?)
+          MagmaItem(
+            title: 'Level ${romanLevel(level)}',
+            headline: volcanoStatusLabel(level, ''),
+            kind: MagmaKind.levels,
+            level: level,
+            count: names.length,
+            names: names,
+          ),
+      ...feed.items,
+    ],
+    fetchedAt: status.fetchedAt ?? feed.fetchedAt,
+    stale: true,
+  );
+}
+
+MagmaFeed savedMagmaFeed(MagmaSection section) {
+  final data = AppData.instance;
+  return _withStatusFallback(
+    data,
+    section,
+    _build(section, (name) => data.store.getMap(_key(name))),
+  );
+}
 
 Future<MagmaFeed> fetchMagmaFeed(MagmaSection section) async {
   final data = AppData.instance;
@@ -380,10 +424,11 @@ Future<MagmaFeed> fetchMagmaFeed(MagmaSection section) async {
         }
       }(),
   ]);
-  final feed = _build(
+  final built = _build(
     section,
     (name) => fresh[name] ?? data.store.getMap(_key(name)),
   );
+  final feed = _withStatusFallback(data, section, built);
   final error = failure;
   if (error != null && feed.items.isEmpty) throw error;
   return error == null

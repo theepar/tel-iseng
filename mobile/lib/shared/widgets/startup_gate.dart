@@ -62,32 +62,29 @@ class _StartupGateState extends State<StartupGate> {
   }
 
   @override
-  Widget build(BuildContext context) => _ready
-      ? AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.dark,
-          child: widget.child,
-        )
-      : AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light,
-          child: Material(
-            color: SiagaLogo.blue,
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.dark,
+    child: _ready
+        ? widget.child
+        : Material(
+            color: Colors.white,
             child: Center(child: _waiting()),
           ),
-        );
+  );
 
   Widget _waiting() {
     if (_failed) {
       return FilledButton(
         onPressed: _start,
         style: FilledButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF003794),
+          backgroundColor: const Color(0xFF005FBA),
+          foregroundColor: Colors.white,
         ),
         child: const Text('Gagal memuat. Coba lagi'),
       );
     }
     return _splashHeld
         ? const SizedBox.shrink()
-        : const MotionSpinner(color: Colors.white);
+        : const MotionSpinner(color: SiagaLogo.blue);
   }
 }
