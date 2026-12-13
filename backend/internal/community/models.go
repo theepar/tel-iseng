@@ -26,6 +26,7 @@ type Shelter struct {
 	Lat        float64 `json:"lat"`
 	Lng        float64 `json:"lng"`
 	Details
-	State     string `json:"state"`
-	UpdatedAt int64  `json:"updated_at"`
+	State       string `json:"state"`
+	UpdatedAt   int64  `json:"updated_at"`
+	InheritedAt int64  `json:"inherited_at,omitempty"`
 }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/app_data.dart';
 import '../../../core/models/models.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/notifications/alert_style.dart';
 import '../../../core/notifications/simulation_schedule.dart';
 import '../../../core/utils/format.dart';
@@ -279,6 +280,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await AppData.instance.purgeMagmaCache();
     if (!mounted) return;
     _showSnack(AppStrings.settingsPurgeMagmaDone);
+  }
+
+  bool _deletingAccount = false;
+
+  Future<void> _confirmDeleteAccount() async {
+    if (_deletingAccount) return;
+    final ok = await _confirmAction(
+      title: AppStrings.settingsDeleteAccount,
+      message: AppStrings.settingsDeleteAccountConfirm,
+      confirmLabel: AppStrings.settingsConfirmDelete,
+      isDestructive: true,
+    );
+    if (!mounted || !ok) return;
+    _deletingAccount = true;
+    try {
+      final result = await AppData.instance.deleteAccount();
+      if (!mounted) return;
+      _showSnack(
+        AppStrings.settingsDeleteAccountDone(result.transferred, result.closed),
+      );
+    } on ApiException {
+      if (!mounted) return;
+      _showSnack(AppStrings.settingsDeleteAccountFailed);
+    } finally {
+      _deletingAccount = false;
+    }
   }
 
   void _openNearestRadiusSheet() {
@@ -1008,6 +1035,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: AppStrings.settingsPurgeMagma,
           subtitle: AppStrings.settingsPurgeMagmaDesc,
           onTap: _confirmPurgeMagma,
+        ),
+        const SizedBox(height: 10),
+        _QuickActionTile(
+          icon: Icons.person_remove_outlined,
+          iconColor: AppColors.iconRed,
+          iconBg: const Color(0xFFFFF1F2),
+          title: AppStrings.settingsDeleteAccount,
+          subtitle: AppStrings.settingsDeleteAccountDesc,
+          onTap: _confirmDeleteAccount,
         ),
         const SizedBox(height: 22),
         ListenableBuilder(

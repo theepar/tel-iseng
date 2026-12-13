@@ -80,6 +80,16 @@ func Level(confirmations, clears int) int {
 	return 1
 }
 
+func stateFor(confirms, opens int) string {
+	switch {
+	case opens >= ClearVotes && opens >= confirms:
+		return "open"
+	case Level(confirms, opens) >= RouteMinLevel:
+		return "active"
+	}
+	return "pending"
+}
+
 func (s *Store) known(slug string) bool {
 	return s.regions.Get(slug) != nil
 }
@@ -300,13 +310,7 @@ func vote(ctx context.Context, tx *sql.Tx, id, deviceID string, blocked bool, no
 		return nil, err
 	}
 
-	newState := "pending"
-	switch {
-	case opens >= ClearVotes && opens >= confirms:
-		newState = "open"
-	case Level(confirms, opens) >= RouteMinLevel:
-		newState = "active"
-	}
+	newState := stateFor(confirms, opens)
 	newExpires := created + int64(TTL/time.Second)
 
 	if changed || seq == 0 || newState != state || newExpires != expires {

@@ -33,11 +33,17 @@ class ApiResponse {
 }
 
 class ApiClient {
-  ApiClient({required this.identity, http.Client? client, String? baseUrl})
-    : _http = client ?? http.Client(),
-      _base = Uri.parse(baseUrl ?? AppConfig.apiBaseUrl);
+  ApiClient({
+    required DeviceIdentity identity,
+    http.Client? client,
+    String? baseUrl,
+  }) : _identity = identity,
+       _http = client ?? http.Client(),
+       _base = Uri.parse(baseUrl ?? AppConfig.apiBaseUrl);
 
-  final DeviceIdentity identity;
+  DeviceIdentity _identity;
+  DeviceIdentity get identity => _identity;
+  Future<void>? _retiring;
   final http.Client _http;
   final Uri _base;
   bool _registered = false;
@@ -68,6 +74,32 @@ class ApiClient {
   Future<ApiResponse> patch(String path, {Object? body, bool signed = true}) =>
       _send('PATCH', path, body: body, signed: signed);
 
+  Future<Object?> retire(Future<DeviceIdentity> Function() replacement) async {
+    final gate = Completer<void>();
+    _retiring = gate.future;
+    try {
+      await _registering?.catchError((_) {});
+      Object? summary;
+      try {
+        final res = await _send(
+          'DELETE',
+          '/api/devices/me',
+          signed: true,
+          skipRegister: true,
+        );
+        summary = res.json;
+      } on ApiException catch (e) {
+        if (e.code != 'device_not_registered') rethrow;
+      }
+      _identity = await replacement();
+      _registered = false;
+      return summary;
+    } finally {
+      _retiring = null;
+      gate.complete();
+    }
+  }
+
   Future<void> ensureRegistered() {
     if (_registered) return Future.value();
     return _registering ??= _register().whenComplete(() => _registering = null);
@@ -93,8 +125,12 @@ class ApiClient {
     bool skipRegister = false,
     bool retried = false,
   }) async {
-    if (signed && !skipRegister) await ensureRegistered();
+    if (signed && !skipRegister) {
+      await _retiring;
+      await ensureRegistered();
+    }
 
+    final signer = _identity;
     final uri = _uri(path, query);
     final bytes = body == null ? <int>[] : utf8.encode(jsonEncode(body));
     final headers = <String, String>{'Accept': 'application/json'};
@@ -102,11 +138,7 @@ class ApiClient {
     if (signed) {
       final requestUri = uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
       headers.addAll(
-        identity.signHeaders(
-          method: method,
-          requestUri: requestUri,
-          body: bytes,
-        ),
+        signer.signHeaders(method: method, requestUri: requestUri, body: bytes),
       );
     }
 
@@ -149,6 +181,8 @@ class ApiClient {
     if (signed &&
         !skipRegister &&
         !retried &&
+        _retiring == null &&
+        identical(signer, _identity) &&
         code == 'device_not_registered') {
       _registered = false;
       await ensureRegistered();

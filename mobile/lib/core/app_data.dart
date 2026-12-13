@@ -56,7 +56,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   AppData._({
     required this.store,
     required this.api,
-    required this.identity,
     required this.sync,
     required this.sos,
     required this.forums,
@@ -73,7 +72,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   late final LocalStore store;
   late final ApiClient api;
-  late final DeviceIdentity identity;
+  DeviceIdentity get identity => api.identity;
   late final SyncService sync;
   late final SosService sos;
   late final ForumService forums;
@@ -108,7 +107,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final data = AppData._(
       store: store,
       api: api,
-      identity: identity,
       sync: SyncService(api, store),
       sos: SosService(api, store),
       forums: ForumService(api, store, baseUrl: 'http://127.0.0.1:9'),
@@ -140,11 +138,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       store: store,
     );
     final (core, _) = await (_loadCore(store), _initTiles(tiles)).wait;
-    final (identity, api, sync) = core;
+    final (api, sync) = core;
     final data = AppData._(
       store: store,
       api: api,
-      identity: identity,
       sync: sync,
       sos: SosService(api, store),
       forums: ForumService(api, store),
@@ -161,7 +158,41 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     data._start(firstScreenVisible);
   }
 
-  static Future<(DeviceIdentity, ApiClient, SyncService)> _loadCore(
+  static const personalKeys = [
+    'profile.display_name',
+    'profile.evac',
+    'forum.outbox',
+    'forum.rename',
+    'sos.contacts',
+    'sos.my_name',
+    'sos.queue',
+  ];
+
+  Future<AccountDeletion> deleteAccount({
+    Future<DeviceIdentity> Function()? replacement,
+  }) async {
+    final summary = await api.retire(replacement ?? _newIdentity);
+    for (final key in personalKeys) {
+      await store.setString(key, null);
+    }
+    notifyListeners();
+    return AccountDeletion.fromJson(summary);
+  }
+
+  static Future<DeviceIdentity> _newIdentity() async {
+    const storage = FlutterSecureStorage();
+    try {
+      await DeviceIdentity.forget(storage);
+      return await DeviceIdentity.loadOrCreate(storage);
+    } catch (e) {
+      debugPrint(
+        'secure storage unavailable, using a temporary device key: $e',
+      );
+      return DeviceIdentity.ephemeral();
+    }
+  }
+
+  static Future<(ApiClient, SyncService)> _loadCore(
     LocalStore store,
   ) async {
     DeviceIdentity identity;
@@ -178,7 +209,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final api = ApiClient(identity: identity);
     final sync = SyncService(api, store);
     sync.pack ??= await loadBundledPack(AppConfig.defaultRegionSlug);
-    return (identity, api, sync);
+    return (api, sync);
   }
 
   static Future<void> _initTiles(OfflineTiles tiles) async {

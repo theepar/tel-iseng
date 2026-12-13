@@ -36,7 +36,7 @@ func NewStore(db *sql.DB, regions *region.Store) *Store {
 }
 
 const shelterFields = `id, region_slug, name, kind, address, latitude, longitude,
-	capacity, description, needs, state, updated_at`
+	capacity, description, needs, state, updated_at, COALESCE(inherited_at, 0)`
 
 type scanner interface {
 	Scan(...any) error
@@ -45,7 +45,7 @@ type scanner interface {
 func readShelter(row scanner) (Shelter, error) {
 	var s Shelter
 	err := row.Scan(&s.ID, &s.RegionSlug, &s.Name, &s.Kind, &s.Address, &s.Lat, &s.Lng,
-		&s.Capacity, &s.Description, &s.Needs, &s.State, &s.UpdatedAt)
+		&s.Capacity, &s.Description, &s.Needs, &s.State, &s.UpdatedAt, &s.InheritedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s, ErrNotFound
 	}

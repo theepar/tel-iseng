@@ -47,10 +47,10 @@ func (s *Store) SetPresence(ctx context.Context, deviceID, forumID, displayName 
 	if status != "open" {
 		return ErrClosed
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO forum_presence (forum_id, device_id, name, lat, lng, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(forum_id, device_id)
+	_, err = s.db.ExecContext(ctx, `INSERT INTO forum_presence (forum_id, device_id, name, lat, lng, updated_at, first_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(forum_id, device_id)
 		DO UPDATE SET name = excluded.name, lat = excluded.lat, lng = excluded.lng, updated_at = excluded.updated_at`,
-		forumID, deviceID, name, lat, lng, s.Now().Unix())
+		forumID, deviceID, name, lat, lng, s.Now().Unix(), s.Now().Unix())
 	return err
 }
 
@@ -81,7 +81,7 @@ func (s *Store) Members(ctx context.Context, deviceID, forumID string) (*Members
 	found := map[string]*Member{}
 
 	posted, err := s.db.QueryContext(ctx, `SELECT device_id, name, MAX(created_at) FROM forum_messages
-		WHERE forum_id = ? AND created_at > ? GROUP BY device_id`, forumID, now-int64(MessageRetention/time.Second))
+		WHERE forum_id = ? AND created_at > ? AND device_id <> '' GROUP BY device_id`, forumID, now-int64(MessageRetention/time.Second))
 	if err != nil {
 		return nil, err
 	}

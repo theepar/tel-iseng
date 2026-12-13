@@ -118,6 +118,9 @@ Tidak ada kelompok keluarga dan tidak ada persetujuan operator. Perangkat terdaf
 | `GET /api/poskos/mine` | Tanda tangan | Posko buatan perangkat ini, termasuk yang ditutup. |
 | `PUT /api/poskos/{id}` | Tanda tangan, pembuat | Ubah `description`, `needs`, `capacity`. |
 | `POST /api/poskos/{id}/archive` | Tanda tangan, pembuat | Tutup posko. Forumnya ikut ditutup. |
+| `DELETE /api/devices/me` | Tanda tangan | Hapus akun. Posko aktif pindah tangan atau ditutup. |
+
+**Hapus akun.** Posko aktif diserahkan ke peserta forum paling awal: perangkat lain yang lebih dulu mengirim pesan atau membagikan lokasi di forum posko itu dan masih punya sisa jatah posko. Penerima langsung menjadi pemilik (`inherited_at` terisi) dan boleh menutupnya. Bila tidak ada peserta, atau itu titik kumpul tanpa forum, posko ditutup. Pesan forum tetap ada dengan nama `Akun dihapus` tanpa tag perangkat. Lokasi forum dan suara laporan jalan perangkat itu dihapus. Laporan jalan yang tidak punya konfirmasi lagi ikut berakhir.
 
 **Peringatan zona bahaya.** Zona yang dicek: KRB III, KRB II, lahar, longsor, dan tsunami. Bila titik berada di dalam salah satunya, `POST` dijawab `409` dengan `{"error":"inside_hazard_zone","message","hazards":[{"kind","name"}]}` dan **tidak membuat apa pun**. Aplikasi menampilkan `message` dan bertanya apakah pengguna yakin. Bila ya, kirim ulang dengan `"confirm_hazard": true`. Di luar zona bahaya, posko langsung dibuat tanpa pertanyaan. Pemeriksaan ini hanya geometri zona resmi dan tidak mengubah atau memprediksi status gunung api.
 
@@ -323,7 +326,7 @@ Swagger memuat parameter, skema respons, dan kode HTTP untuk 25 operasi.
 | Penutupan jalan | `GET /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures`, `POST /api/regions/{slug}/closures/{closure}/votes` | Baca publik. Lapor dan suara memakai tanda tangan perangkat. |
 | Bahaya | `GET /api/magma/status`, `GET /api/alerts`, `GET /api/magma/var/{code}` | Status dan peringatan publik. VAR untuk perangkat di `MAGMA_ALLOWED_DEVICE_IDS`. |
 | Kunci peringatan | `GET /api/alerts/public-key` | Publik |
-| Perangkat | `POST /api/devices/register` | Tanda tangan dengan kunci P-256 yang sedang didaftarkan. Dibatasi 1000 per jam per IP. |
+| Perangkat | `POST /api/devices/register`, `DELETE /api/devices/me` | Daftar: tanda tangan dengan kunci P-256 yang sedang didaftarkan, dibatasi 1000 per jam per IP. Hapus akun: tanda tangan perangkat. |
 | Saran rute | `GET /api/regions/{slug}/route-advice` | Publik |
 | Forum posko | `GET /api/regions/{slug}/forums`, `GET/POST /api/forums/{id}/messages`, `GET /api/forums/{id}/ws` | Baca publik. Kirim pesan memakai tanda tangan perangkat. Forum dibuat server per posko. |
 | Posko | `GET /api/regions/{slug}/hazard-check` (publik), `POST /api/regions/{slug}/poskos`, `GET /api/poskos/mine`, `PUT /api/poskos/{id}`, `POST /api/poskos/{id}/archive` | Cek bahaya publik. Lainnya tanda tangan perangkat. |

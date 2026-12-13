@@ -3,7 +3,7 @@ package httpx
 import "net/http"
 
 const (
-	corsMethods = "GET, POST, PUT, PATCH, OPTIONS"
+	corsMethods = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 	corsHeaders = "Content-Type, X-Device-Id, X-Timestamp, X-Signature, Range"
 	corsExpose  = "Retry-After, Content-Range, Accept-Ranges, Content-Length"
 	corsMaxAge  = "86400"

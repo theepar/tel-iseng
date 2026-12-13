@@ -119,6 +119,8 @@ abstract final class AppStrings {
       'Ketuk posko untuk membuka forumnya. Siapa pun boleh ikut tanpa mendaftar.';
   static const String poskoCreate = 'Buat posko';
   static const String poskoMineTitle = 'Posko saya';
+  static const String poskoInherited =
+      'Diserahkan kepada Anda karena pembuat lama menghapus akunnya.';
   static const String poskoNearbyTitle = 'Posko di sekitar';
   static const String poskoEmpty = 'Belum ada posko di wilayah ini.';
   static const String poskoEmptyHint =
@@ -413,6 +415,17 @@ abstract final class AppStrings {
   static const String settingsPurgeMagmaDesc =
       'Hapus cache status gunung api, VAR, dan peringatan lokal.';
   static const String settingsPurgeMagmaDone = 'Data MAGMA lokal dihapus.';
+  static const String settingsDeleteAccount = 'Hapus akun';
+  static const String settingsDeleteAccountDesc =
+      'Serahkan posko Anda dan hapus identitas perangkat ini.';
+  static const String settingsDeleteAccountConfirm =
+      'Posko aktif Anda diserahkan ke peserta forum paling awal, atau ditutup '
+      'bila tidak ada. Pesan forum tetap ada dengan nama "Akun dihapus". '
+      'Profil dan kontak darurat di HP ini ikut dihapus. Tidak bisa dibatalkan.';
+  static const String settingsDeleteAccountFailed =
+      'Gagal menghapus akun. Periksa internet lalu coba lagi.';
+  static String settingsDeleteAccountDone(int transferred, int closed) =>
+      'Akun dihapus. Posko diserahkan: $transferred, ditutup: $closed.';
   static const String settingsEmergencyContactsTitle = 'Call Center Darurat';
   static const String settingsEmergencyContactsSubtitle =
       'Ketuk nomor untuk menyalin';

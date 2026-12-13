@@ -73,6 +73,11 @@ class DeviceIdentity {
     }
   }
 
+  static Future<void> forget(FlutterSecureStorage storage) async {
+    await storage.delete(key: _storageKey);
+    await storage.delete(key: _publicStorageKey);
+  }
+
   static DeviceIdentity ephemeral() => _fromPrivate(_generate());
 
   static BigInt _generate() {

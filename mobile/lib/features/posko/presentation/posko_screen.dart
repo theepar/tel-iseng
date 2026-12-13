@@ -504,6 +504,18 @@ class _MineCard extends StatelessWidget {
                 ),
               ),
             ),
+          if (posko.inherited)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                AppStrings.poskoInherited,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryBlue,
+                ),
+              ),
+            ),
           if (needs.isNotEmpty) ...[
             const SizedBox(height: 10),
             Wrap(

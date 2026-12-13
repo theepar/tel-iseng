@@ -646,6 +646,7 @@ class CommunityPosko {
     required this.state,
     required this.updatedAt,
     this.serverForumId = '',
+    this.inheritedAt = 0,
   });
 
   final String id;
@@ -660,8 +661,10 @@ class CommunityPosko {
   final int capacity;
   final String state;
   final int updatedAt;
+  final int inheritedAt;
 
   bool get published => state == 'published';
+  bool get inherited => inheritedAt > 0;
 
   String get forumId =>
       serverForumId.isNotEmpty ? serverForumId : '$regionSlug:$id';
@@ -679,7 +682,23 @@ class CommunityPosko {
     state: _s(j['state']),
     updatedAt: _i(j['updated_at']),
     serverForumId: _s(j['forum_id']),
+    inheritedAt: _i(j['inherited_at']),
   );
+}
+
+class AccountDeletion {
+  const AccountDeletion({this.transferred = 0, this.closed = 0});
+
+  final int transferred;
+  final int closed;
+
+  factory AccountDeletion.fromJson(Object? json) {
+    final j = json is Map ? json : const {};
+    return AccountDeletion(
+      transferred: _i(j['poskos_transferred']),
+      closed: _i(j['poskos_closed']),
+    );
+  }
 }
 
 class HazardHit {

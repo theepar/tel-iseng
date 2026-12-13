@@ -2438,6 +2438,98 @@
         "operationId": "get_api_alerts_public_key"
       }
     },
+    "/api/devices/me": {
+      "delete": {
+        "tags": [
+          "Perangkat"
+        ],
+        "summary": "Hapus akun perangkat",
+        "description": "Menghapus perangkat ini. Setiap posko aktif diserahkan ke peserta forum posko paling awal (yang mengirim pesan atau membagikan lokasi). Bila tidak ada, posko ditutup. Pesan forum tetap ada dengan nama Akun dihapus. Lokasi forum dan suara laporan jalan dihapus.\n\nWajib bertanda tangan.",
+        "security": [
+          {
+            "DeviceID": [],
+            "Timestamp": [],
+            "Signature": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Akun dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "poskos_transferred": {
+                      "type": "integer"
+                    },
+                    "poskos_closed": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "example": {
+                  "poskos_transferred": 1,
+                  "poskos_closed": 0
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Tanda tangan atau identitas perangkat tidak valid. Kode error: unsigned, device_not_registered, bad_timestamp, bad_signature.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "unsigned"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Permintaan yang sama sudah pernah diterima. Kode error: replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "replayed"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Terlalu banyak permintaan. Kode error: rate_limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "rate_limited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal menghapus akun. Kode error: internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "error": "internal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/devices/register": {
       "post": {
         "tags": [
@@ -5448,6 +5540,10 @@
           "region_slug": {
             "type": "string",
             "description": "Wilayah posko."
+          },
+          "inherited_at": {
+            "type": "integer",
+            "description": "Waktu posko diserahkan dari akun yang dihapus. Tidak ada bila posko buatan sendiri."
           },
           "state": {
             "type": "string",

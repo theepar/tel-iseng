@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/theepar/tel-iseng/backend/internal/account"
 	"github.com/theepar/tel-iseng/backend/internal/alerts"
 	"github.com/theepar/tel-iseng/backend/internal/auth"
 	"github.com/theepar/tel-iseng/backend/internal/closures"
@@ -93,6 +94,10 @@ func New(d Deps) http.Handler {
 		DeviceLimit: ratelimit.New(5, time.Hour), IPLimit: ratelimit.New(300, time.Hour),
 	}
 
+	accountAPI := controllers.Account{
+		Store: account.Store{DB: d.DB, Poskos: sites, Forums: d.Forum, Closures: closureStore}, Log: d.Log,
+	}
+
 	mux := http.NewServeMux()
 	deviceLimit := ratelimit.New(SignedPerDevicePerMinute, time.Minute)
 	signed := func(pattern string, handler http.HandlerFunc) {
@@ -144,6 +149,7 @@ func New(d Deps) http.Handler {
 		}
 		d.Auth.Register(w, r)
 	})
+	signed("DELETE /api/devices/me", accountAPI.Delete)
 	mux.HandleFunc("GET /api/regions/{slug}/sos-summary", communityAPI.SOSSummary)
 	mux.HandleFunc("GET /api/regions/{slug}/closures", closureAPI.Index)
 	signed("POST /api/regions/{slug}/closures", closureAPI.Report)
