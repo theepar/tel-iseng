@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../features/history/data/magma_history.dart';
+import '../features/history/data/safety_guide.dart';
 import '../features/hazard/data/magma_map.dart';
 import '../features/hazard/models/hazard_summary.dart';
 import 'network/api_client.dart';
@@ -404,51 +405,52 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       )
       .join(' ');
 
+  bool _sameEvent(MagmaPoint p, LatLng? point, DateTime? at) {
+    final own = parseMagmaTime(p.datetime);
+    return point != null &&
+        own != null &&
+        at != null &&
+        _km(point, p.point) < 0.5 &&
+        at.difference(own).inMinutes.abs() < 1;
+  }
+
+  String? _latestAdvice(MagmaPoint p, MagmaEvent? event) {
+    if (event == null || event.rekomendasi.isEmpty) return null;
+    final at = parseMagmaTime(event.datetime);
+    return _sameEvent(p, event.point, at) ? event.rekomendasi : null;
+  }
+
   String _richAdvisoryFor(MagmaPoint p, HazardKind kind) {
     final magma = sync.magma;
     if (magma != null) {
+      final latest = _latestAdvice(p, switch (kind) {
+        HazardKind.volcano => magma.eruption,
+        HazardKind.earthquake || HazardKind.tsunami => magma.earthquake,
+        HazardKind.landslide => magma.groundMovement,
+      });
+      if (latest != null) return latest;
       if (kind == HazardKind.volcano) {
-        final eruption = magma.eruption;
-        if (eruption != null &&
-            eruption.rekomendasi.isNotEmpty &&
-            eruption.point != null &&
-            _km(eruption.point!, p.point) < 5) {
-          return eruption.rekomendasi;
-        }
         for (final v in magma.volcanoes) {
           if (v.rekomendasi.isEmpty) continue;
           final sameName = v.name.toLowerCase() == p.name.toLowerCase();
           final near = v.point != null && _km(v.point!, p.point) < 5;
           if (sameName || near) return v.rekomendasi;
         }
-      } else if (kind == HazardKind.earthquake || kind == HazardKind.tsunami) {
-        final eq = magma.earthquake;
-        if (eq != null &&
-            eq.rekomendasi.isNotEmpty &&
-            eq.point != null &&
-            _km(eq.point!, p.point) < 5) {
-          return eq.rekomendasi;
-        }
-      } else if (kind == HazardKind.landslide) {
-        final gm = magma.groundMovement;
-        if (gm != null &&
-            gm.rekomendasi.isNotEmpty &&
-            gm.point != null &&
-            _km(gm.point!, p.point) < 5) {
-          return gm.rekomendasi;
-        }
       }
     }
     for (final e in MagmaHistoryStore.events.value) {
       if (e.summary.kind == kind &&
           e.summary.advisoryText.isNotEmpty &&
-          _km(e.summary.center, p.point) < 5) {
+          _sameEvent(p, e.summary.center, e.occurredAt)) {
         return e.summary.advisoryText;
       }
     }
-    return p.radiusKm > 0
-        ? 'Radius bahaya hingga ${formatKm(p.radiusKm)}. Ikuti arahan resmi petugas setempat.'
-        : 'Ikuti arahan resmi petugas setempat.';
+    return [
+      p.radiusKm > 0
+          ? 'Radius bahaya hingga ${formatKm(p.radiusKm)}. Ikuti arahan resmi petugas setempat.'
+          : 'Ikuti arahan resmi petugas setempat.',
+      if (kind == HazardKind.landslide) landslideGuide,
+    ].join('\n\n');
   }
 
   HazardSummary magmaSummary(MagmaPoint p) {
