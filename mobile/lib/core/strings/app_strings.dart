@@ -33,8 +33,6 @@ abstract final class AppStrings {
   static const String metricTimeLabel = 'Waktu';
   static const String metricScaleLabel = 'Skala';
   static const String metricDistanceLabel = 'Jarak';
-  static const String feltButtonLabel = 'Saya juga merasakannya';
-  static const String feltButtonConfirmed = 'Tercatat • Saya juga merasakannya';
 
   static const String sosTitle = 'Sinyal Darurat SOS';
   static const String sosInstruction =

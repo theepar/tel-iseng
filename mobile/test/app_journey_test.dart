@@ -45,7 +45,6 @@ void main() {
     expect(find.text(AppStrings.metricScaleLabel), findsOneWidget);
     expect(find.text(AppStrings.metricDistanceLabel), findsOneWidget);
     expect(find.text(_merapi), findsOneWidget);
-    expect(find.text(AppStrings.feltButtonLabel), findsNothing);
 
     expect(find.text(AppStrings.magmaAttribution), findsNothing);
     expect(find.textContaining(AppStrings.freshnessPrefix), findsOneWidget);
@@ -59,15 +58,14 @@ void main() {
     await tester.fling(find.text(_merapi), const Offset(0, -160), 800);
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.magmaAttribution), findsOneWidget);
-    expect(find.text(AppStrings.feltButtonLabel), findsNothing);
 
     await tester.fling(find.text(_merapi), const Offset(0, -160), 800);
     await tester.pumpAndSettle();
-    expect(find.text(AppStrings.feltButtonLabel), findsOneWidget);
+    expect(find.text(AppStrings.magmaAttribution), findsOneWidget);
+    expect(find.text('Saya juga merasakannya'), findsNothing);
 
     await tester.fling(find.text(_merapi), const Offset(0, 200), 800);
     await tester.pumpAndSettle();
-    expect(find.text(AppStrings.feltButtonLabel), findsNothing);
     expect(find.text(_merapi), findsOneWidget);
 
     await tester.fling(find.text(_merapi), const Offset(0, 200), 800);
