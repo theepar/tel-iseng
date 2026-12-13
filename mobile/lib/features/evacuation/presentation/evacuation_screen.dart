@@ -5,7 +5,6 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/app_data.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/data/magma_map.dart';
-import '../../hazard/models/hazard_style.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
@@ -402,7 +401,6 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                         : _selectedFilter == EvacuationFilter.safeDistance
                         ? _SafeDistanceGpsCard(
                             hazardName: selected.name,
-                            hazardKind: selected.kind,
                             distanceKm: gps == null
                                 ? null
                                 : _distanceToSelectedKm(selected, gps),
@@ -730,7 +728,6 @@ class _RouteInfoRow extends StatelessWidget {
 class _SafeDistanceGpsCard extends StatelessWidget {
   const _SafeDistanceGpsCard({
     required this.hazardName,
-    required this.hazardKind,
     required this.distanceKm,
     required this.safeRadiusKm,
     required this.userPosition,
@@ -738,7 +735,6 @@ class _SafeDistanceGpsCard extends StatelessWidget {
   });
 
   final String hazardName;
-  final HazardKind hazardKind;
   final double? distanceKm;
   final double safeRadiusKm;
   final LatLng? userPosition;
@@ -799,7 +795,7 @@ class _SafeDistanceGpsCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            '$hazardName · ${hazardKind.label}',
+            hazardName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

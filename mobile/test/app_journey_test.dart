@@ -106,7 +106,7 @@ void main() {
     await tester.tap(find.text(AppStrings.evacuationPillSafeDistance));
     await tester.pump();
     expect(find.text(AppStrings.safeDistanceTitle), findsOneWidget);
-    expect(find.textContaining(' · Gunung api'), findsOneWidget);
+    expect(find.textContaining(' · Gunung api'), findsNothing);
     expect(find.byIcon(Icons.verified_user), findsNothing);
     expect(find.text(AppStrings.safeDistanceAutoGps), findsOneWidget);
     expect(find.text(AppStrings.tripNeedLocation), findsNothing);
