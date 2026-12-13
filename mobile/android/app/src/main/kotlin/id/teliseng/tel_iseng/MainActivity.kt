@@ -13,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val mapHeading by lazy { MapHeading(this) }
     private val sosBridge by lazy { SosBridge(this) }
+    private val nearbyChat by lazy { NearbyChatBridge(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         EvacBridge.handleIntent(intent)
@@ -21,6 +22,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         EvacBridge.attach(flutterEngine, applicationContext)
+        nearbyChat.attach(flutterEngine.dartExecutor.binaryMessenger)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/map_heading")
             .setStreamHandler(mapHeading)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/sos")
@@ -88,6 +90,11 @@ class MainActivity : FlutterActivity() {
         mapHeading.resume()
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        nearbyChat.permissionResult(requestCode)
+    }
+
     override fun onPause() {
         mapHeading.pause()
         super.onPause()
@@ -95,6 +102,7 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         EvacBridge.detach()
+        nearbyChat.detach()
         mapHeading.onCancel(null)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "tel_iseng/map_heading")
             .setStreamHandler(null)

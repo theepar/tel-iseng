@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -14,6 +15,7 @@ import '../../evacuation/presentation/evac_trip_card.dart';
 import 'posko_edit_sheet.dart';
 import 'posko_editor_screen.dart';
 import 'posko_forum_screen.dart';
+import 'nearby_chat_screen.dart';
 
 class PoskoScreen extends StatefulWidget {
   const PoskoScreen({super.key});
@@ -222,6 +224,18 @@ class _PoskoScreenState extends State<PoskoScreen> {
                 ),
               ),
             ),
+            if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.bluetooth_connected),
+                label: const Text('Chat Bluetooth'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NearbyChatScreen(),
+                  ),
+                ),
+              ),
+            ],
             if (_mine.isNotEmpty) ...[
               const SizedBox(height: 22),
               const _Heading(AppStrings.poskoMineTitle),
