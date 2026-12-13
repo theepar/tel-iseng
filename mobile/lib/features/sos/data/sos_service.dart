@@ -8,7 +8,7 @@ class SosService {
   SosService(
     this._api,
     this._store, {
-    this.regionSlug = AppConfig.defaultRegionSlug,
+    this.regionSlug = AppConfig.regionalPackSlug,
   });
 
   final ApiClient _api;

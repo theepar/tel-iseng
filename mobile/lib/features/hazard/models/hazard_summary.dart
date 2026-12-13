@@ -29,6 +29,7 @@ class HazardSummary {
     this.routeNote,
     this.routeOption,
     this.area = '',
+    this.hasHazardData = true,
   });
 
   final String name;
@@ -56,4 +57,5 @@ class HazardSummary {
   final String? routeNote;
   final RouteOption? routeOption;
   final String area;
+  final bool hasHazardData;
 }

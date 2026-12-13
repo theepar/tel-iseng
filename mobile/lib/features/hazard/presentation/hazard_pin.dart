@@ -6,8 +6,10 @@ import 'package:flutter_map/flutter_map.dart';
 import '../../../core/accessibility/accessibility.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../data/volcano_krb.dart';
 import '../models/hazard_style.dart';
 import '../models/hazard_summary.dart';
+import 'volcano_krb_display.dart';
 
 Color _volcanoColor(HazardSummary hazard) {
   final scale = hazard.scaleValue.toLowerCase();
@@ -40,6 +42,15 @@ class HazardSelectionCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasKrbSource = VolcanoKrb.sourceName(hazard) != null;
+    final area = _liveArea(context, exact: hasKrbSource);
+    return hasKrbSource
+        ? VolcanoKrbDisplay(hazard: hazard, mapFallback: area)
+        : area;
+  }
+
+  Widget _liveArea(BuildContext context, {required bool exact}) {
+    if (exact && hazard.safeRadiusKm <= 0) return const SizedBox.shrink();
     final color = hazard.requiresEvacuation
         ? AppColors.iconRed
         : hazardPinColor(hazard);
@@ -51,7 +62,7 @@ class HazardSelectionCircle extends StatelessWidget {
     final radiusPx = hazard.safeRadiusKm > 0
         ? (hazard.safeRadiusKm * 1000) / metersPerPixel
         : 0.0;
-    if (radiusPx >= 36) {
+    if (exact || radiusPx >= 36) {
       return CircleLayer(
         circles: [
           CircleMarker(

@@ -67,7 +67,7 @@ class RouteService {
   RouteService(
     this._api,
     this._store, {
-    this.regionSlug = AppConfig.defaultRegionSlug,
+    this.regionSlug = AppConfig.regionalPackSlug,
   }) {
     final cached = _store.getMap(_key);
     final at = _store.getInt('$_key.at');

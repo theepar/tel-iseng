@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
+import '../../../core/config.dart';
 import '../../../core/models/models.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/utils/error_text.dart';
@@ -55,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen>
   bool _voting = false;
   bool _mapReady = false;
   bool _centerOnFirstFix = true;
+  LatLng? _lastAutoCenter;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
@@ -70,11 +72,12 @@ class _HomeScreenState extends State<HomeScreen>
 
   MapOptions _buildOptions(InteractionOptions interactions) => MapOptions(
     interactionOptions: interactions,
-    initialCenter:
-        AppData.instance.gpsPosition ??
-        AppData.instance.latestHazard?.center ??
-        AppData.instance.mapCenter,
-    initialZoom: _initialZoom,
+    initialCenter: AppData.instance.mapCenter,
+    initialZoom:
+        AppData.instance.hasGpsFix ||
+            AppData.instance.mapCenter != AppConfig.indonesiaCenter
+        ? _initialZoom
+        : _minZoom,
     minZoom: _minZoom,
     maxZoom: _maxZoom,
     onMapReady: () {
@@ -106,7 +109,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _onDataChanged() {
     if (!mounted) return;
-    _showFirstFix();
     setState(() {
       final place = _place;
       if (place is RoadClosure) {
@@ -118,6 +120,7 @@ class _HomeScreenState extends State<HomeScreen>
         _selectedHazard = AppData.instance.latestHazard;
       }
     });
+    _showFirstFix();
   }
 
   void _selectHazard(HazardSummary hazard) {
@@ -268,10 +271,18 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _showFirstFix() {
-    final point = AppData.instance.gpsPosition;
-    if (!_mapReady || !_centerOnFirstFix || point == null) return;
-    _centerOnFirstFix = false;
-    _camera.moveTo(point, _mapController.camera.zoom);
+    if (!_mapReady || !_centerOnFirstFix) return;
+    final data = AppData.instance;
+    final gps = data.gpsPosition;
+    final center = data.mapCenter;
+    final point =
+        gps ??
+        _selectedHazard?.center ??
+        (center == AppConfig.indonesiaCenter ? null : center);
+    if (point == null || (point == _lastAutoCenter && gps == null)) return;
+    _lastAutoCenter = point;
+    if (gps != null) _centerOnFirstFix = false;
+    _camera.moveTo(point, _initialZoom);
   }
 
   void _zoomBy(double delta) {

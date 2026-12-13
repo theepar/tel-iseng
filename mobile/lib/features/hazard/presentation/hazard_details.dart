@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../data/hazard_text.dart';
 import '../data/magma_map.dart';
 import '../models/hazard_summary.dart';
+import 'volcano_krb_display.dart';
 
 String hazardArea(HazardSummary summary) => summary.area.isNotEmpty
     ? summary.area
@@ -84,6 +85,7 @@ class HazardDetails extends StatelessWidget {
             ),
           ],
         ),
+        VolcanoKrbDisplay(hazard: summary),
         if (blocks.isNotEmpty) ...[
           const SizedBox(height: 14),
           const Text(

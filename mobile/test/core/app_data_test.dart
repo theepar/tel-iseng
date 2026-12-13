@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tel_iseng/core/app_data.dart';
+import 'package:tel_iseng/core/config.dart';
 import 'package:tel_iseng/core/location/location_service.dart';
 import 'package:tel_iseng/core/models/models.dart';
 import 'package:tel_iseng/core/storage/local_store.dart';
@@ -123,10 +124,7 @@ void main() {
     );
 
     expect(data.shelterById('osm-1')?.name, 'Lapangan Banteng');
-    expect(
-      data.evacuationTarget.shelterPoint,
-      const LatLng(-6.17, 106.835),
-    );
+    expect(data.evacuationTarget.shelterPoint, const LatLng(-6.17, 106.835));
   });
 
   test('an old hazard shows its age, not only a clock time', () async {
@@ -286,10 +284,56 @@ void main() {
     expect(data.latestHazard, isNull);
     final target = data.evacuationTarget;
     expect(target.requiresEvacuation, isFalse);
-    expect(target.name, 'Magelang + Sleman');
+    expect(target.name, 'Data bahaya belum tersedia');
+    expect(target.hasHazardData, isFalse);
+    expect(target.regionLabel, isEmpty);
+    expect(data.mapCenter, AppConfig.indonesiaCenter);
     expect(target.distanceValue, '-');
     expect(target.evacTime, isNull);
   });
+
+  test(
+    'evacuation uses a nearby event or the latest nationwide event',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await LocalStore.open();
+      await store.setJson('sync.magelang-sleman.pack', _pack());
+      final now = DateTime.now().toUtc();
+      await store.setJson('sync.magelang-sleman.magma', {
+        'volcano_levels': [],
+        'latest_earthquake': {
+          'id': 'palu',
+          'datetime': now.subtract(const Duration(hours: 2)).toIso8601String(),
+          'lat': -0.9,
+          'lng': 119.9,
+          'magnitude': 5.2,
+          'kabupaten_kota': 'Kota Palu',
+        },
+        'latest_ground_movement': {
+          'id': 'sigi',
+          'datetime': now
+              .subtract(const Duration(minutes: 15))
+              .toIso8601String(),
+          'lat': -1.55,
+          'lng': 120.05,
+          'kabupaten_kota': 'Kabupaten Sigi',
+        },
+      });
+
+      final nearPalu = AppData.offline(
+        store,
+        location: _FixedLocation(const LatLng(-0.89, 119.85)),
+      );
+      expect(nearPalu.evacuationTarget.name, 'Gempa M 5.2');
+      expect(nearPalu.evacuationTarget.area, 'Kota Palu');
+
+      final farFromBoth = AppData.offline(store, location: _FixedLocation());
+      expect(farFromBoth.evacuationTarget.area, 'Kabupaten Sigi');
+      final withoutGps = AppData.offline(store);
+      expect(withoutGps.evacuationTarget.area, 'Kabupaten Sigi');
+      expect(withoutGps.mapCenter, const LatLng(-1.55, 120.05));
+    },
+  );
 
   test('verified phone numbers replace obsolete emergency contacts', () async {
     SharedPreferences.setMockInitialValues({});
@@ -408,99 +452,103 @@ void main() {
     expect(summary.name, 'Gempa Tenggara Pacitan');
   });
 
-  test('evacuationTarget picks closest Siaga/Awas hazard and ignores Normal/Waspada', () async {
-    SharedPreferences.setMockInitialValues({});
-    final store = await LocalStore.open();
-    await store.setJson('sync.magelang-sleman.pack', {
-      ..._pack(),
-      'region': {
-        'slug': 'magelang-sleman',
-        'name': 'Magelang + Sleman',
-        'center': [110.4, -7.6],
-        'volcano_codes': ['IBU', 'MER'],
-      },
-    });
-    await store.setJson('sync.magelang-sleman.magma', {
-      'fetched_at': '2026-12-11T10:00:00Z',
-      'volcano_levels': [
-        {
-          'code': 'IBU',
-          'name': 'Ibu',
-          'level': 3,
-          'status': 'Siaga',
-          'lat': 1.488,
-          'lng': 127.63,
+  test(
+    'evacuation shows a nearby volcano with its actual alert status',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await LocalStore.open();
+      await store.setJson('sync.magelang-sleman.pack', {
+        ..._pack(),
+        'region': {
+          'slug': 'magelang-sleman',
+          'name': 'Magelang + Sleman',
+          'center': [110.4, -7.6],
+          'volcano_codes': ['IBU', 'MER'],
         },
-        {
-          'code': 'MER',
-          'name': 'Merapi',
-          'level': 3,
-          'status': 'Siaga',
-          'lat': -7.54,
-          'lng': 110.44,
-        },
-      ],
-      'latest_earthquake': null,
-      'latest_eruption': null,
-      'latest_ground_movement': null,
-    });
+      });
+      await store.setJson('sync.magelang-sleman.magma', {
+        'fetched_at': '2026-12-11T10:00:00Z',
+        'volcano_levels': [
+          {
+            'code': 'IBU',
+            'name': 'Ibu',
+            'level': 3,
+            'status': 'Siaga',
+            'lat': 1.488,
+            'lng': 127.63,
+          },
+          {
+            'code': 'MER',
+            'name': 'Merapi',
+            'level': 3,
+            'status': 'Siaga',
+            'lat': -7.54,
+            'lng': 110.44,
+          },
+        ],
+        'latest_earthquake': null,
+        'latest_eruption': null,
+        'latest_ground_movement': null,
+      });
 
-    final nearMerapi = AppData.offline(
-      store,
-      location: _FixedLocation(const LatLng(-7.6, 110.4)),
-    );
-    expect(nearMerapi.evacuationTarget.name, 'Gunung Merapi');
+      final nearMerapi = AppData.offline(
+        store,
+        location: _FixedLocation(const LatLng(-7.6, 110.4)),
+      );
+      expect(nearMerapi.evacuationTarget.name, 'Gunung Merapi');
 
-    await store.setJson('sync.magelang-sleman.magma', {
-      'fetched_at': '2026-12-11T10:00:00Z',
-      'volcano_levels': [
-        {
-          'code': 'MER',
-          'name': 'Merapi',
-          'level': 3,
-          'status': 'Siaga',
-          'lat': -7.54,
-          'lng': 110.44,
-        },
-        {
-          'code': 'SMR',
-          'name': 'Semeru',
-          'level': 4,
-          'status': 'Awas',
-          'lat': -8.108,
-          'lng': 112.922,
-        },
-      ],
-      'latest_earthquake': null,
-      'latest_eruption': null,
-      'latest_ground_movement': null,
-    });
-    final nearSemeru = AppData.offline(
-      store,
-      location: _FixedLocation(const LatLng(-8.11, 112.92)),
-    );
-    expect(nearSemeru.evacuationTarget.name, 'Gunung Semeru');
+      await store.setJson('sync.magelang-sleman.magma', {
+        'fetched_at': '2026-12-11T10:00:00Z',
+        'volcano_levels': [
+          {
+            'code': 'MER',
+            'name': 'Merapi',
+            'level': 3,
+            'status': 'Siaga',
+            'lat': -7.54,
+            'lng': 110.44,
+          },
+          {
+            'code': 'SMR',
+            'name': 'Semeru',
+            'level': 4,
+            'status': 'Awas',
+            'lat': -8.108,
+            'lng': 112.922,
+          },
+        ],
+        'latest_earthquake': null,
+        'latest_eruption': null,
+        'latest_ground_movement': null,
+      });
+      final nearSemeru = AppData.offline(
+        store,
+        location: _FixedLocation(const LatLng(-8.11, 112.92)),
+      );
+      expect(nearSemeru.evacuationTarget.name, 'Gunung Semeru');
 
-    await store.setJson('sync.magelang-sleman.magma', {
-      'fetched_at': '2026-12-11T10:00:00Z',
-      'volcano_levels': [
-        {
-          'code': 'MER',
-          'name': 'Merapi',
-          'level': 2,
-          'status': 'Waspada',
-          'lat': -7.54,
-          'lng': 110.44,
-        },
-      ],
-      'latest_earthquake': null,
-      'latest_eruption': null,
-      'latest_ground_movement': null,
-    });
-    final waspadaOnly = AppData.offline(
-      store,
-      location: _FixedLocation(const LatLng(-7.6, 110.4)),
-    );
-    expect(waspadaOnly.evacuationTarget.requiresEvacuation, isFalse);
-  });
+      await store.setJson('sync.magelang-sleman.magma', {
+        'fetched_at': '2026-12-11T10:00:00Z',
+        'volcano_levels': [
+          {
+            'code': 'MER',
+            'name': 'Merapi',
+            'level': 2,
+            'status': 'Waspada',
+            'lat': -7.54,
+            'lng': 110.44,
+          },
+        ],
+        'latest_earthquake': null,
+        'latest_eruption': null,
+        'latest_ground_movement': null,
+      });
+      final waspadaOnly = AppData.offline(
+        store,
+        location: _FixedLocation(const LatLng(-7.6, 110.4)),
+      );
+      expect(waspadaOnly.evacuationTarget.requiresEvacuation, isFalse);
+      expect(waspadaOnly.evacuationTarget.name, 'Gunung Merapi');
+    },
+  );
 }

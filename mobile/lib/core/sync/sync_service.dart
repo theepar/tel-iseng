@@ -22,7 +22,7 @@ class SyncService {
   SyncService(
     this._api,
     this._store, {
-    this.regionSlug = AppConfig.defaultRegionSlug,
+    this.regionSlug = AppConfig.regionalPackSlug,
     RegionPack? bundledPack,
   }) {
     _load();

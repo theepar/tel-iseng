@@ -536,7 +536,10 @@ class _PoskoEditorScreenState extends State<PoskoEditorScreen>
                 ),
                 if (_zone == _Zone.outside)
                   TextButton(
-                    onPressed: () => _camera.moveTo(_data.mapCenter, 10.5),
+                    onPressed: () {
+                      final center = _data.regionalPackCenter;
+                      if (center != null) _camera.moveTo(center, 10.5);
+                    },
                     child: const Text(AppStrings.editorShowCoverage),
                   ),
               ],

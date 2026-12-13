@@ -8,11 +8,11 @@ class AppConfig {
     defaultValue: 'https://tel-iseng.my.id',
   );
 
-  static const String defaultRegionSlug = 'magelang-sleman';
+  static const String regionalPackSlug = 'magelang-sleman';
 
   static const String basemapSlug = 'indonesia';
 
-  static const LatLng fallbackCenter = LatLng(-7.6, 110.4);
+  static const LatLng indonesiaCenter = LatLng(-2.5, 118.0);
 
   static const Duration syncInterval = Duration(minutes: 3);
 

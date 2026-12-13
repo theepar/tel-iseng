@@ -3,13 +3,16 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_data.dart';
+import '../../../core/config.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../hazard/data/magma_map.dart';
+import '../../hazard/data/volcano_krb.dart';
 import '../../hazard/models/hazard_summary.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../hazard/presentation/hazard_layer_sheet.dart';
 import '../../hazard/presentation/hazard_pin.dart';
 import '../../hazard/presentation/hazard_details.dart';
+import '../../hazard/presentation/volcano_krb_display.dart';
 import '../../../shared/widgets/map_card.dart';
 import '../../../shared/widgets/map_controls.dart';
 import '../../../shared/widgets/map_compass.dart';
@@ -47,6 +50,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   bool _userPicked = false;
   bool _mapReady = false;
   bool _centerOnFirstFix = true;
+  LatLng? _lastAutoCenter;
 
   static const double _minZoom = 4.0;
   static const double _maxZoom = 18.0;
@@ -69,7 +73,6 @@ class _EvacuationScreenState extends State<EvacuationScreen>
 
   void _onDataChanged() {
     if (!mounted) return;
-    _showFirstFix();
     setState(() {
       final data = AppData.instance;
       if (!_userPicked && !_userDismissed) {
@@ -88,6 +91,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
         _selectedHazard = data.evacuationTarget;
       }
     });
+    _showFirstFix();
   }
 
   double _distanceToSelectedKm(HazardSummary hazard, LatLng gps) {
@@ -96,6 +100,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   }
 
   void _selectHazard(HazardSummary hazard) {
+    _centerOnFirstFix = false;
     setState(() {
       _userPicked = true;
       _userDismissed = false;
@@ -113,14 +118,15 @@ class _EvacuationScreenState extends State<EvacuationScreen>
   }
 
   void _showFirstFix() {
+    if (!_mapReady || !_centerOnFirstFix) return;
+    final gps = AppData.instance.gpsPosition;
+    final hazard = _selectedHazard;
     final point =
-        AppData.instance.gpsPosition ??
-        (_selectedHazard?.requiresEvacuation == true
-            ? _selectedHazard!.center
-            : null);
-    if (!_mapReady || !_centerOnFirstFix || point == null) return;
-    _centerOnFirstFix = false;
-    _camera.moveTo(point, _mapController.camera.zoom);
+        gps ?? (hazard?.hasHazardData == true ? hazard!.center : null);
+    if (point == null || (point == _lastAutoCenter && gps == null)) return;
+    _lastAutoCenter = point;
+    if (gps != null) _centerOnFirstFix = false;
+    _camera.moveTo(point, _initialZoom);
   }
 
   void _zoomBy(double delta) {
@@ -156,11 +162,10 @@ class _EvacuationScreenState extends State<EvacuationScreen>
           mapController: _mapController,
           options: MapOptions(
             interactionOptions: MapCompass.interactionsFor(context),
-            initialCenter:
-                gps ??
-                (hasActiveEvac ? selected.center : null) ??
-                AppData.instance.mapCenter,
-            initialZoom: _initialZoom,
+            initialCenter: gps ?? selected?.center ?? AppConfig.indonesiaCenter,
+            initialZoom: gps != null || selected?.hasHazardData == true
+                ? _initialZoom
+                : _minZoom,
             minZoom: _minZoom,
             maxZoom: _maxZoom,
             onMapReady: () {
@@ -193,7 +198,8 @@ class _EvacuationScreenState extends State<EvacuationScreen>
               ),
             if ((hasActiveEvac &&
                     _selectedFilter == EvacuationFilter.safeDistance) ||
-                (_userPicked && selected != null))
+                (_userPicked && selected != null) ||
+                (selected != null && VolcanoKrb.sourceName(selected) != null))
               HazardSelectionCircle(hazard: selected),
             MagmaMapLayer(
               filter: _selectedHazardLayer,
@@ -398,7 +404,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                     )),
                     onDismiss: _dismissCard,
                     child: !hasActiveEvac
-                        ? _NoEvacuationRequiredCard(hazard: selected)
+                        ? _HazardInformationCard(hazard: selected)
                         : _selectedFilter == EvacuationFilter.safeDistance
                         ? _SafeDistanceGpsCard(
                             hazardName: selected.name,
@@ -421,6 +427,7 @@ class _EvacuationScreenState extends State<EvacuationScreen>
                               ),
                               const SizedBox(height: 10),
                               _EvacuationRouteCard(
+                                hazardName: selected.name,
                                 title:
                                     _selectedFilter == EvacuationFilter.shelter
                                     ? AppStrings.evacuationShelterCardTitle
@@ -599,6 +606,7 @@ class _EvacMetricSlot extends StatelessWidget {
 
 class _EvacuationRouteCard extends StatelessWidget {
   const _EvacuationRouteCard({
+    required this.hazardName,
     required this.title,
     required this.address,
     required this.routeNote,
@@ -606,6 +614,7 @@ class _EvacuationRouteCard extends StatelessWidget {
   });
 
   final String title;
+  final String hazardName;
   final String address;
   final String routeNote;
   final VoidCallback? onStartNavigation;
@@ -635,6 +644,15 @@ class _EvacuationRouteCard extends StatelessWidget {
               fontSize: 16.5,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            hazardName,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 10),
@@ -910,13 +928,21 @@ class _SafeDistanceGpsCard extends StatelessWidget {
   }
 }
 
-class _NoEvacuationRequiredCard extends StatelessWidget {
-  const _NoEvacuationRequiredCard({required this.hazard});
+class _HazardInformationCard extends StatelessWidget {
+  const _HazardInformationCard({required this.hazard});
 
   final HazardSummary hazard;
 
   @override
   Widget build(BuildContext context) {
+    final area = hazard.hasHazardData ? hazardArea(hazard) : '';
+    final subtitle = [
+      if (area.isNotEmpty)
+        area
+      else if (hazard.regionLabel.isNotEmpty)
+        hazard.regionLabel,
+      if (hazard.timeValue != '-') hazard.timeValue,
+    ].join(' · ');
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -934,22 +960,23 @@ class _NoEvacuationRequiredCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE0F0FF),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Text(
-              'Tidak Ada Status Siaga Evakuasi',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryBlue,
+          if (hazard.hasHazardData)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE0F0FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'Informasi bahaya',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryBlue,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
+          if (hazard.hasHazardData) const SizedBox(height: 10),
           Text(
             hazard.name,
             style: const TextStyle(
@@ -960,12 +987,7 @@ class _NoEvacuationRequiredCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            [
-              hazardArea(hazard).isEmpty
-                  ? hazard.regionLabel
-                  : hazardArea(hazard),
-              hazard.advisoryText,
-            ].join('\n'),
+            [if (subtitle.isNotEmpty) subtitle, hazard.advisoryText].join('\n'),
             maxLines: 5,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -974,6 +996,7 @@ class _NoEvacuationRequiredCard extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
+          VolcanoKrbDisplay(hazard: hazard),
         ],
       ),
     );

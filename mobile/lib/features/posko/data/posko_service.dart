@@ -52,7 +52,7 @@ class PoskoCreateResult {
 }
 
 class PoskoService {
-  PoskoService(this._api, {this.regionSlug = AppConfig.defaultRegionSlug});
+  PoskoService(this._api, {this.regionSlug = AppConfig.regionalPackSlug});
 
   final ApiClient _api;
   final String regionSlug;

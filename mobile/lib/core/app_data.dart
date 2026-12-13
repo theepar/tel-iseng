@@ -202,9 +202,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  static Future<(ApiClient, SyncService)> _loadCore(
-    LocalStore store,
-  ) async {
+  static Future<(ApiClient, SyncService)> _loadCore(LocalStore store) async {
     DeviceIdentity identity;
     try {
       identity = await DeviceIdentity.loadOrCreate(
@@ -218,7 +216,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
     final api = ApiClient(identity: identity);
     final sync = SyncService(api, store);
-    sync.pack ??= await loadBundledPack(AppConfig.defaultRegionSlug);
+    sync.pack ??= await loadBundledPack(AppConfig.regionalPackSlug);
     return (api, sync);
   }
 
@@ -231,7 +229,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       policy: policy,
     );
     return (
-      region: pack(AppConfig.defaultRegionSlug),
+      region: pack(AppConfig.regionalPackSlug),
       base: pack(AppConfig.basemapSlug),
       policy: policy,
     );
@@ -509,7 +507,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   LatLng get userPosition {
     final gps = useGps ? location.position : null;
-    return gps ?? sync.pack?.region?.center ?? AppConfig.fallbackCenter;
+    return gps ?? sync.pack?.region?.center ?? AppConfig.indonesiaCenter;
   }
 
   LatLng? get gpsPosition => useGps ? location.position : null;
@@ -521,9 +519,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return gps == null ? '-' : formatKm(_km(gps, point));
   }
 
-  LatLng get mapCenter {
-    return sync.pack?.region?.center ?? AppConfig.fallbackCenter;
-  }
+  LatLng get mapCenter => gpsPosition ?? evacuationTarget.center;
+
+  LatLng? get regionalPackCenter => sync.pack?.region?.center;
 
   List<HazardSummary> get hazards => _hazards;
 
@@ -669,10 +667,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  List<HazardSummary> _collectAllHazards({required bool onlyEvacuation}) {
-    final list = _hazards
-        .where((h) => !onlyEvacuation || h.requiresEvacuation)
-        .toList();
+  List<HazardSummary> _collectAllHazards() {
+    final list = _hazards.toList();
     bool hasCandidate(String name, LatLng point) {
       final lower = name.toLowerCase();
       return list.any(
@@ -685,7 +681,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final now = DateTime.now();
       for (final v in magma.volcanoes) {
         if (v.point == null) continue;
-        if (onlyEvacuation && v.level < 3) continue;
         final name = 'Gunung ${v.name}';
         if (hasCandidate(name, v.point!)) continue;
         final at = parseMagmaTime(v.since);
@@ -724,11 +719,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     for (final p in MagmaMapStore.points.value) {
-      final needsEvac =
-          p.tsunami ||
-          p.kind == MagmaPointKind.eruption ||
-          (p.kind == MagmaPointKind.volcano && p.level >= 3);
-      if (onlyEvacuation && !needsEvac) continue;
       final summary = magmaSummary(p);
       if (hasCandidate(summary.name, summary.center)) continue;
       list.add(summary);
@@ -737,7 +727,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   HazardSummary? get latestHazard {
-    final list = _collectAllHazards(onlyEvacuation: false)
+    final list = _collectAllHazards()
         .where((h) => h.isCurrent || h.requiresEvacuation)
         .toList();
     if (list.isEmpty) return null;
@@ -753,33 +743,40 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   HazardSummary get evacuationTarget {
-    final active = _collectAllHazards(onlyEvacuation: true);
-    if (active.isNotEmpty) {
-      final gps = gpsPosition;
-      active.sort((a, b) {
-        if (gps != null) {
-          final byDist = _km(gps, a.center).compareTo(_km(gps, b.center));
-          if (byDist != 0) return byDist;
+    final hazards = _collectAllHazards()
+      ..sort((a, b) => a.occurredMinutesAgo.compareTo(b.occurredMinutesAgo));
+    final gps = gpsPosition;
+    if (gps != null) {
+      final radius = nearestRadiusKm;
+      HazardSummary? nearest;
+      double nearestKm = double.infinity;
+      for (final hazard in hazards) {
+        if (!hazard.isCurrent && !hazard.requiresEvacuation) continue;
+        final km = _km(gps, hazard.center);
+        if (km <= radius && km < nearestKm) {
+          nearest = hazard;
+          nearestKm = km;
         }
-        return a.occurredMinutesAgo.compareTo(b.occurredMinutesAgo);
-      });
-      return active.first;
+      }
+      if (nearest != null) return nearest;
     }
-    final region = sync.pack?.region;
-    final plan = _planFor(null, mapCenter);
+    if (hazards.isNotEmpty) return hazards.first;
+
+    final plan = gps == null ? null : _planFor(null, gps);
     return HazardSummary(
-      name: region?.name ?? 'Wilayah',
-      regionLabel: 'Tidak ada peringatan aktif',
-      coordsAndUpdated: '${formatCoords(mapCenter)} · ${_updatedLabel()}',
-      advisoryText: 'Belum ada status bahaya terbaru dari MAGMA. Tetap pantau informasi resmi BPBD.',
-      center: mapCenter,
+      name: 'Data bahaya belum tersedia',
+      regionLabel: '',
+      coordsAndUpdated: '',
+      advisoryText: 'Belum ada pembaruan bahaya yang dapat ditampilkan. Ikuti informasi resmi setempat.',
+      center: gps ?? AppConfig.indonesiaCenter,
       timeValue: '-',
       scaleValue: '-',
-      distanceValue: _distanceFromGps(mapCenter),
+      distanceValue: '-',
       kind: HazardKind.volcano,
       occurredMinutesAgo: 1 << 30,
       requiresEvacuation: false,
       safeRadiusKm: 0,
+      hasHazardData: false,
       shelterPoint: plan?.point,
       officialRoute: plan?.routePoints ?? const [],
       evacTime: plan?.timeLabel,
@@ -991,9 +988,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   List<Shelter>? _nearbyCache;
   bool _fetchingNearby = false;
 
-  List<Shelter> get _nearbyPoints => _nearbyCache ??= _parsePoints(
-    store.getMap(_nearbyKey)?['items'],
-  );
+  List<Shelter> get _nearbyPoints =>
+      _nearbyCache ??= _parsePoints(store.getMap(_nearbyKey)?['items']);
 
   static List<Shelter> _parsePoints(Object? items) => items is List
       ? items
@@ -1005,14 +1001,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   List<Shelter> get shelters {
     final pack = sync.pack;
     final nearby = _nearbyPoints;
-    if (!identical(pack, _sheltersFor) ||
-        !identical(nearby, _sheltersNearby)) {
+    if (!identical(pack, _sheltersFor) || !identical(nearby, _sheltersNearby)) {
       _sheltersFor = pack;
       _sheltersNearby = nearby;
-      _shelters = [
-        ...?pack?.shelters.where((s) => s.active),
-        ...nearby,
-      ];
+      _shelters = [...?pack?.shelters.where((s) => s.active), ...nearby];
     }
     return _shelters;
   }
@@ -1181,6 +1173,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       required HazardKind kind,
       required bool evacuate,
       required double radiusKm,
+      String area = '',
     }) {
       final plan = evacuate ? _planFor(kind, center) : null;
       final minutes = at == null
@@ -1206,6 +1199,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
             : formatRelativeShort(at, now),
         scaleValue: scale,
         distanceValue: _distanceFromGps(center),
+        area: area,
         kind: kind,
         occurredMinutesAgo: minutes,
         requiresEvacuation: evacuate,
@@ -1289,6 +1283,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           at: at,
           scale: mag.isEmpty ? '-' : mag,
           kind: eq.tsunami ? HazardKind.tsunami : HazardKind.earthquake,
+          area: eq.area,
           evacuate: eq.tsunami,
           radiusKm: 0,
         );
@@ -1312,6 +1307,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           at: at,
           scale: '-',
           kind: HazardKind.landslide,
+          area: gm.area,
           evacuate: false,
           radiusKm: 0,
         );
