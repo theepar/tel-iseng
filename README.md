@@ -4,6 +4,8 @@ SIAGA (Sistem Informasi Ancaman dan Navigasi Garda Aman) membantu warga melihat 
 
 [Status server](https://tel-iseng.my.id/healthz) · [Swagger](https://tel-iseng.my.id/swagger) · [Dokumentasi pengumpulan](docs/HACKATHON.md)
 
+**Video demo:** [Unduh siaga-demo.mp4 (rilis demo-v1)](https://github.com/theepar/tel-iseng_SIAGA/releases/download/demo-v1/siaga-demo.mp4)
+
 ## Skenario penggunaan
 
 - **Periksa bahaya.** Beranda, riwayat, dan Info MAGMA menampilkan informasi resmi PVMBG lengkap dengan radius bahaya serta waktu pembaruan.
